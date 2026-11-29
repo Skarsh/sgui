@@ -74,6 +74,15 @@ DEFAULT_TESTING_WINDOW_SIZE :: [2]i32{480, 360}
 MOCK_CHAR_WIDTH :: 10
 MOCK_LINE_HEIGHT :: 10
 
+count_children :: proc(elements: ^UI_Elements, parent_ref: UI_Element_Ref) -> int {
+	count := 0
+	iter := make_child_element_iterator(elements, parent_ref)
+	for _ in next_child_element(&iter) {
+		count += 1
+	}
+	return count
+}
+
 check_layout :: proc(
 	t: ^testing.T,
 	spec: Element_Spec,
@@ -88,15 +97,16 @@ check_layout :: proc(
 	build_spec(&env.ctx, spec)
 	end(&env.ctx)
 
-	root := env.ctx.root_element
+	child_count := count_children(env.ctx.elements, env.ctx.root_element_ref)
 	if testing.expectf(
 		t,
-		len(root.children) == 1,
+		child_count == 1,
 		"expected a single top-level element under root, got %d",
-		len(root.children),
+		child_count,
 		loc = loc,
 	) {
-		expect_layout(t, root.children[0], expected, loc = loc)
+		first_child := get_first_child(env.ctx.elements^, env.ctx.root_element_ref)
+		expect_layout(t, env.ctx.elements, first_child, expected, loc = loc)
 	}
 }
 
@@ -116,46 +126,54 @@ build_spec :: proc(ctx: ^Context, spec: Element_Spec, loc := #caller_location) {
 
 expect_layout :: proc(
 	t: ^testing.T,
-	element: ^UI_Element,
+	elements: ^UI_Elements,
+	ref: UI_Element_Ref,
 	expected: Expected_Element,
 	epsilon: f32 = EPSILON,
 	loc := #caller_location,
 ) {
+	pos := get_position(elements^, ref)
+	size := get_size(elements^, ref)
+
 	// Testing position
 	testing.expectf(
 		t,
-		base.approx_equal_vec2(element.position, expected.pos, epsilon),
+		base.approx_equal_vec2(pos, expected.pos, epsilon),
 		"element '%s': expected position %v, got %v",
 		expected.name,
 		expected.pos,
-		element.position,
+		pos,
 		loc = loc,
 	)
 
 	// Testing size
 	testing.expectf(
 		t,
-		base.approx_equal_vec2(element.size, expected.size, epsilon),
+		base.approx_equal_vec2(size, expected.size, epsilon),
 		"element '%s': expected size %v, got %v",
 		expected.name,
 		expected.size,
-		element.size,
+		size,
 		loc = loc,
 	)
 
 	// Testing children count
+	child_count := count_children(elements, ref)
 	if testing.expectf(
 		t,
-		len(element.children) == len(expected.children),
+		child_count == len(expected.children),
 		"element '%s': expected %d children, got %d",
 		expected.name,
 		len(expected.children),
-		len(element.children),
+		child_count,
 		loc = loc,
 	) {
 		// Testing children layout
-		for child, i in expected.children {
-			expect_layout(t, element.children[i], child, epsilon, loc)
+		iter := make_child_element_iterator(elements, ref)
+		for expected_child in expected.children {
+			child_ref, ok := next_child_element(&iter)
+			assert(ok)
+			expect_layout(t, elements, child_ref, expected_child, epsilon, loc)
 		}
 	}
 }

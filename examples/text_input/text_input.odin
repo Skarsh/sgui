@@ -64,7 +64,7 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 	)
 
 	text_input_comm := ui.text_input(ctx, data.buf, name = "text_input")
-	text_input_scroll_region := text_input_comm.element.scroll_region
+	text_input_scroll_region := ui.get_scroll_region(ctx.elements^, text_input_comm.element_ref)
 
 	ui.begin_container(
 		ctx,
@@ -81,7 +81,7 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 		make_info_str(
 			data.scroll_region_str_buf,
 			"text_input",
-			text_input_comm.element.size,
+			ui.get_size(ctx.elements^, text_input_comm.element_ref),
 			text_input_scroll_region,
 		),
 		ui.Style{background_fill = base.fill_color(60, 60, 60), alignment_x = .Center},

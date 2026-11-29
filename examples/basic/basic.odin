@@ -14,7 +14,7 @@ Data :: struct {}
 
 
 build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
-	ui.begin_2(ctx)
+	ui.begin(ctx)
 
 	ui.push_style(
 		ctx,
@@ -33,13 +33,13 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 	defer ui.pop_style(ctx)
 
 
-	ui.begin_container_2(
+	ui.begin_container(
 		ctx,
 		ui.Style{sizing_x = ui.sizing_percent(1.0), sizing_y = ui.sizing_percent(1.0)},
 		name = "main_container",
 	)
 
-	ui.begin_container_2(
+	ui.begin_container(
 		ctx,
 		ui.Style {
 			sizing_x = ui.sizing_fixed(200),
@@ -50,12 +50,12 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 		name = "color_container",
 	)
 
-	ui.end_container_2(ctx) //  color container
+	ui.end_container(ctx) //  color container
 
-	ui.end_container_2(ctx) // main container
+	ui.end_container(ctx) // main container
 
 
-	ui.end_2(ctx)
+	ui.end(ctx)
 }
 
 update_and_draw :: proc(ctx: ^ui.Context, data: ^Data) -> bool {

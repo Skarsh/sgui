@@ -84,220 +84,166 @@ Command_Shape :: struct {
 	data: Shape_Data,
 }
 
-draw_element :: proc(ctx: ^Context, element: ^UI_Element) {
+draw_element :: proc(ctx: ^Context, ref: UI_Element_Ref) {
 	draw_state := &ctx.draw_state
-	assert(draw_state != nil)
-	assert(element != nil)
+	elements := ctx.elements
 
-	if element != nil && draw_state != nil {
+	draw_state.current_clip_rect = get_clip_rect(elements^, ref)
 
-		draw_state.current_clip_rect = element.clip_rect
+	config := get_config(elements^, ref)
+	cap_flags := config.capability_flags
+	final_bg_fill := config.background_fill
+	last_comm := get_last_comm(elements^, ref)
+	hot := get_hot(elements^, ref)
+	active := get_active(elements^, ref)
 
-		cap_flags := element.config.capability_flags
-		final_bg_fill := element.config.background_fill
-
-		last_comm := element.last_comm
-
-		// TODO(Thomas): Click could have an embossed / debossed animation effect instead.
-		// There's lots left to figure out for hot and active too, it could be highlighted with
-		// a border instead or many other things. This is a temporary a solution.
-		switch fill in final_bg_fill {
-		case base.Color:
-			color := fill
-			if .Hot_Animation in cap_flags {
-				hot_color := default_color_style[.Hot]
-				color = base.lerp_color(color, hot_color, element.hot)
-			}
-
-			if .Active_Animation in cap_flags {
-				active_color := default_color_style[.Active]
-				color = base.lerp_color(color, active_color, element.active)
-			}
-
-			if .Click_Animation in cap_flags {
-				if last_comm.held {
-					color = default_color_style[.Click]
-				}
-			}
-			final_bg_fill = color
-		case base.Gradient:
-			gradient := fill
-
-			if .Hot_Animation in cap_flags {
-				hot_color := default_color_style[.Hot]
-				gradient.color_start = base.lerp_color(
-					gradient.color_start,
-					hot_color,
-					element.hot,
-				)
-				gradient.color_end = base.lerp_color(gradient.color_end, hot_color, element.hot)
-			}
-
-			if .Active_Animation in cap_flags {
-				active_color := default_color_style[.Active]
-				gradient.color_start = base.lerp_color(
-					gradient.color_start,
-					active_color,
-					element.active,
-				)
-				gradient.color_end = base.lerp_color(
-					gradient.color_end,
-					active_color,
-					element.active,
-				)
-			}
-
-			if .Click_Animation in cap_flags && last_comm.held {
-				final_bg_fill = default_color_style[.Click]
-			} else {
-				final_bg_fill = gradient
-			}
+	// TODO(Thomas): Click could have an embossed / debossed animation effect instead.
+	// There's lots left to figure out for hot and active too, it could be highlighted with
+	// a border instead or many other things. This is a temporary solution.
+	switch fill in final_bg_fill {
+	case base.Color:
+		color := fill
+		if .Hot_Animation in cap_flags {
+			color = base.lerp_color(color, default_color_style[.Hot], hot)
 		}
-
-		if .Background in cap_flags {
-			draw_rect(
-				draw_state,
-				element_rect(element^),
-				final_bg_fill,
-				element.config.layout.border_radius,
-				z_index = 0,
-			)
+		if .Active_Animation in cap_flags {
+			color = base.lerp_color(color, default_color_style[.Active], active)
 		}
-
-		if .Image in cap_flags {
-			if texture_id, has_texture := element.config.content.texture_id.?; has_texture {
-				draw_image(
-					draw_state,
-					element.position.x,
-					element.position.y,
-					element.size.x,
-					element.size.y,
-					texture_id,
-					// Base layer
-					z_index = 0,
-				)
-			}
+		if .Click_Animation in cap_flags && last_comm.held {
+			color = default_color_style[.Click]
 		}
+		final_bg_fill = color
+	case base.Gradient:
+		gradient := fill
+		if .Hot_Animation in cap_flags {
+			hot_color := default_color_style[.Hot]
+			gradient.color_start = base.lerp_color(gradient.color_start, hot_color, hot)
+			gradient.color_end = base.lerp_color(gradient.color_end, hot_color, hot)
+		}
+		if .Active_Animation in cap_flags {
+			active_color := default_color_style[.Active]
+			gradient.color_start = base.lerp_color(gradient.color_start, active_color, active)
+			gradient.color_end = base.lerp_color(gradient.color_end, active_color, active)
+		}
+		if .Click_Animation in cap_flags && last_comm.held {
+			final_bg_fill = default_color_style[.Click]
+		} else {
+			final_bg_fill = gradient
+		}
+	}
 
-		if .Text in cap_flags {
+	rect := element_rect(elements^, ref)
 
-			text_layout := element.text_layout_cache_entry.layout
+	if .Background in cap_flags {
+		draw_rect(draw_state, rect, final_bg_fill, config.layout.border_radius, z_index = 0)
+	}
 
-			start_pos := text_origin(element^, text_layout)
+	if .Image in cap_flags {
+		if texture_id, has_texture := config.content.texture_id.?; has_texture {
+			pos := get_position(elements^, ref)
+			size := get_size(elements^, ref)
+			draw_image(draw_state, pos.x, pos.y, size.x, size.y, texture_id, z_index = 0)
+		}
+	}
 
-			selection := element.text_state.selection
+	if .Text in cap_flags {
+		text_layout := get_text_layout_cache_entry(elements^, ref).layout
+		start_pos := text_origin(elements^, ref, text_layout)
+		text_state := get_text_state(elements^, ref)
+		selection := text_state.selection
 
-			is_focused := element.key != ui_key_null() && ctx.interaction.focused_id == element.key
+		key := get_key(elements^, ref)
+		is_focused := key != ui_key_null() && ctx.interaction.focused_id == key
+		show_text_interaction :=
+			is_focused && .Selectable in cap_flags && text_state.variant != nil
 
-			show_text_interaction :=
-				is_focused &&
-				.Selectable in element.config.capability_flags &&
-				element.text_state.variant != nil
-
-
-			for row in text_layout.rows {
-				// Draw selection
-				if show_text_interaction {
-					sel_rect := textpkg.text_layout_row_selection_rect(text_layout, row, selection)
-
-					draw_rect(
-						draw_state,
-						base.Rect {
-							x = i32(start_pos.x + sel_rect.x),
-							y = i32(start_pos.y + sel_rect.y),
-							w = i32(sel_rect.w),
-							h = i32(sel_rect.h),
-						},
-						base.fill_color(255, 255, 255, 128),
-						z_index = 0,
-					)
-				}
-
-				// Draw text
-				draw_text(
-					draw_state,
-					start_pos.x + row.pos.x,
-					start_pos.y + row.pos.y,
-					base.slice_from_range(text_layout.glyphs, row.glyph_range),
-					element.config.text_fill,
-					element.config.layout.font_id,
-					z_index = 0,
-				)
-			}
-
+		for row in text_layout.rows {
 			if show_text_interaction {
-				caret_byte_pos := element.text_state.selection.active
-
-				// TODO(Thomas): This should be configurable
-				CARET_WIDTH :: 2.0
-
-				//  TODO(Thomas): Bad way of doing this I think
-				caret_pos, caret_height := textpkg.text_layout_caret_pos(
-					text_layout,
-					caret_byte_pos,
-				)
-
-				// TODO(Thomas): HACK - This is a special case for when there
-				// is no rows, then the start_pos.y doesn't subtract the size
-				// of the text_layout / 2 as far as I can see.
-				// This works, but maybe there is a cleaner solution, something
-				// like paragraphs always producing one row, even if it's empty??
-				if len(text_layout.rows) == 0 {
-					// TODO(Thomas): Do more error handling here if the caret_height is not ok?
-					caret_height_ok: bool
-					caret_height, caret_height_ok = textpkg.font_line_height(
-						&ctx.text_system,
-						element.config.layout.font_id,
-					)
-					assert(caret_height_ok)
-					caret_pos.y -= caret_height / 2
-				}
-
+				sel_rect := textpkg.text_layout_row_selection_rect(text_layout, row, selection)
 				draw_rect(
 					draw_state,
 					base.Rect {
-						x = i32(start_pos.x + caret_pos.x),
-						y = i32(start_pos.y + caret_pos.y),
-						w = i32(CARET_WIDTH),
-						h = i32(caret_height),
+						x = i32(start_pos.x + sel_rect.x),
+						y = i32(start_pos.y + sel_rect.y),
+						w = i32(sel_rect.w),
+						h = i32(sel_rect.h),
 					},
-					element.config.text_fill,
+					base.fill_color(255, 255, 255, 128),
 					z_index = 0,
 				)
 			}
-		}
 
-		if .Shape in cap_flags {
-			draw_shape(
+			draw_text(
 				draw_state,
-				element_rect(element^),
-				element.config.content.shape_data,
+				start_pos.x + row.pos.x,
+				start_pos.y + row.pos.y,
+				base.slice_from_range(text_layout.glyphs, row.glyph_range),
+				config.text_fill,
+				config.layout.font_id,
 				z_index = 0,
 			)
 		}
 
-		border := element.config.layout.border
-		border_sum := border.left + border.right + border.top + border.bottom
-		if .Background in cap_flags && border_sum > EPSILON {
+		if show_text_interaction {
+			// TODO(Thomas): This should be configurable
+			CARET_WIDTH :: 2.0
+			//  TODO(Thomas): Bad way of doing this I think
+			caret_pos, caret_height := textpkg.text_layout_caret_pos(text_layout, selection.active)
+
+
+			// TODO(Thomas): HACK - This is a special case for when there
+			// is no rows, then the start_pos.y doesn't subtract the size
+			// of the text_layout / 2 as far as I can see.
+			// This works, but maybe there is a cleaner solution, something
+			// like paragraphs always producing one row, even if it's empty??
+			if len(text_layout.rows) == 0 {
+				caret_height_ok: bool
+				caret_height, caret_height_ok = textpkg.font_line_height(
+					&ctx.text_system,
+					config.layout.font_id,
+				)
+				assert(caret_height_ok)
+				caret_pos.y -= caret_height / 2
+			}
+
 			draw_rect(
 				draw_state,
-				element_rect(element^),
-				base.TRANSPARENT,
-				element.config.layout.border_radius,
-				element.config.layout.border,
-				element.config.border_fill,
-				z_index = 1,
+				base.Rect {
+					x = i32(start_pos.x + caret_pos.x),
+					y = i32(start_pos.y + caret_pos.y),
+					w = i32(CARET_WIDTH),
+					h = i32(caret_height),
+				},
+				config.text_fill,
+				z_index = 0,
 			)
 		}
+	}
 
-		for child in element.children {
-			draw_element(ctx, child)
-		}
+	if .Shape in cap_flags {
+		draw_shape(draw_state, rect, config.content.shape_data, z_index = 0)
+	}
+
+	border := config.layout.border
+	border_sum := border.left + border.right + border.top + border.bottom
+	if .Background in cap_flags && border_sum > EPSILON {
+		draw_rect(
+			draw_state,
+			rect,
+			base.TRANSPARENT,
+			config.layout.border_radius,
+			border,
+			config.border_fill,
+			z_index = 1,
+		)
 	}
 }
 
-draw_all_elements :: proc(ctx: ^Context) {
-	draw_element(ctx, ctx.root_element)
+draw_all_elements :: proc(ctx: ^Context, root_ref: UI_Element_Ref) {
+	iter := make_tree_iterator(ctx.elements, root_ref, .Pre_Order)
+	for ref in next_tree_element(&iter) {
+		draw_element(ctx, ref)
+	}
 }
 
 draw_rect :: proc(
