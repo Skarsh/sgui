@@ -128,20 +128,17 @@ deinit_element_resources :: proc(
 	ref: UI_Element_Ref,
 	persistent_allocator: mem.Allocator,
 ) {
-	if get_key(elements^, ref) == ui_key_null() {
+	elem := get_element_ptr(elements, ref)
+	if elem.key == ui_key_null() {
 		return
 	}
 
-	name := get_name(elements^, ref)
-	if name != "" {
-		delete(name, persistent_allocator)
+	if elem.name != "" {
+		delete(elem.name, persistent_allocator)
 	}
 
-	entry := get_text_layout_cache_entry(elements^, ref)
-	textpkg.deinit_text_layout(&entry.layout, persistent_allocator)
-
-	text_state := get_text_state(elements^, ref)
-	textpkg.deinit_text_state(&text_state)
+	textpkg.deinit_text_layout(&elem.text_layout_cache_entry.layout, persistent_allocator)
+	textpkg.deinit_text_state(&elem.text_state)
 }
 
 begin :: proc(ctx: ^Context) {
@@ -258,14 +255,13 @@ prune_dead_elements :: proc(
 ) {
 	iter := make_element_iterator(elements)
 	for ref in next_element(&iter) {
-		key := get_key(elements^, ref)
-		last_frame_idx := get_last_frame_idx(elements^, ref)
+		elem := get_element_ptr(elements, ref)
 
 		is_dead: bool
-		if key == ui_key_null() {
-			is_dead = last_frame_idx < frame_idx
+		if elem.key == ui_key_null() {
+			is_dead = elem.last_frame_idx < frame_idx
 		} else {
-			is_dead = last_frame_idx + 1 < frame_idx
+			is_dead = elem.last_frame_idx + 1 < frame_idx
 		}
 
 		if is_dead {

@@ -86,16 +86,13 @@ Command_Shape :: struct {
 
 draw_element :: proc(ctx: ^Context, ref: UI_Element_Ref) {
 	draw_state := &ctx.draw_state
-	elements := ctx.elements
+	elem := get_element_ptr(ctx.elements, ref)
 
-	draw_state.current_clip_rect = get_clip_rect(elements^, ref)
+	draw_state.current_clip_rect = elem.clip_rect
 
-	config := get_config(elements^, ref)
-	cap_flags := config.capability_flags
-	final_bg_fill := config.background_fill
-	last_comm := get_last_comm(elements^, ref)
-	hot := get_hot(elements^, ref)
-	active := get_active(elements^, ref)
+	cap_flags := elem.config.capability_flags
+	final_bg_fill := elem.config.background_fill
+	last_comm := elem.last_comm
 
 	// TODO(Thomas): Click could have an embossed / debossed animation effect instead.
 	// There's lots left to figure out for hot and active too, it could be highlighted with
@@ -104,10 +101,10 @@ draw_element :: proc(ctx: ^Context, ref: UI_Element_Ref) {
 	case base.Color:
 		color := fill
 		if .Hot_Animation in cap_flags {
-			color = base.lerp_color(color, default_color_style[.Hot], hot)
+			color = base.lerp_color(color, default_color_style[.Hot], elem.hot)
 		}
 		if .Active_Animation in cap_flags {
-			color = base.lerp_color(color, default_color_style[.Active], active)
+			color = base.lerp_color(color, default_color_style[.Active], elem.active)
 		}
 		if .Click_Animation in cap_flags && last_comm.held {
 			color = default_color_style[.Click]
@@ -117,13 +114,13 @@ draw_element :: proc(ctx: ^Context, ref: UI_Element_Ref) {
 		gradient := fill
 		if .Hot_Animation in cap_flags {
 			hot_color := default_color_style[.Hot]
-			gradient.color_start = base.lerp_color(gradient.color_start, hot_color, hot)
-			gradient.color_end = base.lerp_color(gradient.color_end, hot_color, hot)
+			gradient.color_start = base.lerp_color(gradient.color_start, hot_color, elem.hot)
+			gradient.color_end = base.lerp_color(gradient.color_end, hot_color, elem.hot)
 		}
 		if .Active_Animation in cap_flags {
 			active_color := default_color_style[.Active]
-			gradient.color_start = base.lerp_color(gradient.color_start, active_color, active)
-			gradient.color_end = base.lerp_color(gradient.color_end, active_color, active)
+			gradient.color_start = base.lerp_color(gradient.color_start, active_color, elem.active)
+			gradient.color_end = base.lerp_color(gradient.color_end, active_color, elem.active)
 		}
 		if .Click_Animation in cap_flags && last_comm.held {
 			final_bg_fill = default_color_style[.Click]
@@ -132,30 +129,34 @@ draw_element :: proc(ctx: ^Context, ref: UI_Element_Ref) {
 		}
 	}
 
-	rect := element_rect(elements^, ref)
+	rect := element_rect(ctx.elements, ref)
 
 	if .Background in cap_flags {
-		draw_rect(draw_state, rect, final_bg_fill, config.layout.border_radius, z_index = 0)
+		draw_rect(draw_state, rect, final_bg_fill, elem.config.layout.border_radius, z_index = 0)
 	}
 
 	if .Image in cap_flags {
-		if texture_id, has_texture := config.content.texture_id.?; has_texture {
-			pos := get_position(elements^, ref)
-			size := get_size(elements^, ref)
-			draw_image(draw_state, pos.x, pos.y, size.x, size.y, texture_id, z_index = 0)
+		if texture_id, has_texture := elem.config.content.texture_id.?; has_texture {
+			draw_image(
+				draw_state,
+				elem.position.x,
+				elem.position.y,
+				elem.size.x,
+				elem.size.y,
+				texture_id,
+				z_index = 0,
+			)
 		}
 	}
 
 	if .Text in cap_flags {
-		text_layout := get_text_layout_cache_entry(elements^, ref).layout
-		start_pos := text_origin(elements^, ref, text_layout)
-		text_state := get_text_state(elements^, ref)
-		selection := text_state.selection
+		text_layout := elem.text_layout_cache_entry.layout
+		start_pos := text_origin(ctx.elements, ref, text_layout)
+		selection := elem.text_state.selection
 
-		key := get_key(elements^, ref)
-		is_focused := key != ui_key_null() && ctx.interaction.focused_id == key
+		is_focused := elem.key != ui_key_null() && ctx.interaction.focused_id == elem.key
 		show_text_interaction :=
-			is_focused && .Selectable in cap_flags && text_state.variant != nil
+			is_focused && .Selectable in cap_flags && elem.text_state.variant != nil
 
 		for row in text_layout.rows {
 			if show_text_interaction {
@@ -178,8 +179,8 @@ draw_element :: proc(ctx: ^Context, ref: UI_Element_Ref) {
 				start_pos.x + row.pos.x,
 				start_pos.y + row.pos.y,
 				base.slice_from_range(text_layout.glyphs, row.glyph_range),
-				config.text_fill,
-				config.layout.font_id,
+				elem.config.text_fill,
+				elem.config.layout.font_id,
 				z_index = 0,
 			)
 		}
@@ -190,7 +191,6 @@ draw_element :: proc(ctx: ^Context, ref: UI_Element_Ref) {
 			//  TODO(Thomas): Bad way of doing this I think
 			caret_pos, caret_height := textpkg.text_layout_caret_pos(text_layout, selection.active)
 
-
 			// TODO(Thomas): HACK - This is a special case for when there
 			// is no rows, then the start_pos.y doesn't subtract the size
 			// of the text_layout / 2 as far as I can see.
@@ -200,7 +200,7 @@ draw_element :: proc(ctx: ^Context, ref: UI_Element_Ref) {
 				caret_height_ok: bool
 				caret_height, caret_height_ok = textpkg.font_line_height(
 					&ctx.text_system,
-					config.layout.font_id,
+					elem.config.layout.font_id,
 				)
 				assert(caret_height_ok)
 				caret_pos.y -= caret_height / 2
@@ -214,26 +214,26 @@ draw_element :: proc(ctx: ^Context, ref: UI_Element_Ref) {
 					w = i32(CARET_WIDTH),
 					h = i32(caret_height),
 				},
-				config.text_fill,
+				elem.config.text_fill,
 				z_index = 0,
 			)
 		}
 	}
 
 	if .Shape in cap_flags {
-		draw_shape(draw_state, rect, config.content.shape_data, z_index = 0)
+		draw_shape(draw_state, rect, elem.config.content.shape_data, z_index = 0)
 	}
 
-	border := config.layout.border
+	border := elem.config.layout.border
 	border_sum := border.left + border.right + border.top + border.bottom
 	if .Background in cap_flags && border_sum > EPSILON {
 		draw_rect(
 			draw_state,
 			rect,
 			base.TRANSPARENT,
-			config.layout.border_radius,
+			elem.config.layout.border_radius,
 			border,
-			config.border_fill,
+			elem.config.border_fill,
 			z_index = 1,
 		)
 	}

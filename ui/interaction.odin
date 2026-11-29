@@ -55,10 +55,11 @@ hit_test :: proc(
 
 	iter := make_tree_iterator(elements, root_ref, .Reverse_Post_Order)
 	for ref in next_tree_element(&iter) {
-		in_clip_rect := base.point_in_rect(pos, get_clip_rect(elements^, ref))
-		in_element_rect := base.point_in_rect(pos, element_rect(elements^, ref))
+		elem := get_element_ptr(elements, ref)
+		in_clip_rect := base.point_in_rect(pos, elem.clip_rect)
+		in_element_rect := base.point_in_rect(pos, element_rect(elements, ref))
 		if in_clip_rect && in_element_rect {
-			flags := get_config(elements^, ref).capability_flags
+			flags := elem.config.capability_flags
 
 			if result.clickable == NIL_REF && .Clickable in flags {
 				result.clickable = ref
@@ -90,7 +91,7 @@ hit_test :: proc(
 
 update_interaction_ids :: proc(
 	interaction: ^Interaction,
-	elements: UI_Elements,
+	elements: ^UI_Elements,
 	hit_result: Hit_Result,
 ) {
 	// Clear clicked id from previous frame
@@ -98,7 +99,7 @@ update_interaction_ids :: proc(
 
 	// hot_animation
 	if hit_result.hot_animation != NIL_REF {
-		interaction.hot_id = get_key(elements, hit_result.hot_animation)
+		interaction.hot_id = get_key(elements^, hit_result.hot_animation)
 	} else {
 		interaction.hot_id = {}
 	}
@@ -107,14 +108,14 @@ update_interaction_ids :: proc(
 	if base.is_mouse_pressed(interaction.input^, .Left) {
 		// clickable
 		if hit_result.clickable != NIL_REF {
-			interaction.pressed_id = get_key(elements, hit_result.clickable)
+			interaction.pressed_id = get_key(elements^, hit_result.clickable)
 		} else {
 			interaction.pressed_id = {}
 		}
 
 		// focusable
 		if hit_result.focusable != NIL_REF {
-			interaction.focused_id = get_key(elements, hit_result.focusable)
+			interaction.focused_id = get_key(elements^, hit_result.focusable)
 		} else {
 			interaction.focused_id = {}
 		}
@@ -122,7 +123,7 @@ update_interaction_ids :: proc(
 
 	if base.is_mouse_released(interaction.input^, .Left) {
 		if hit_result.clickable != NIL_REF &&
-		   get_key(elements, hit_result.clickable) == interaction.pressed_id {
+		   get_key(elements^, hit_result.clickable) == interaction.pressed_id {
 			interaction.clicked_id = interaction.pressed_id
 		}
 		interaction.pressed_id = {}
@@ -138,16 +139,17 @@ dispatch_mouse_to_focused :: proc(ctx: ^Context, focused_ref: UI_Element_Ref) {
 	held := base.is_mouse_down(it.input^, .Left)
 
 	if pressed || held {
+		focused := get_element_ptr(ctx.elements, focused_ref)
 		mouse_pos := base.Vec2{f32(it.input.mouse_pos.x), f32(it.input.mouse_pos.y)}
-		text_layout := get_text_layout_cache_entry(ctx.elements^, focused_ref).layout
-		origin := text_origin(ctx.elements^, focused_ref, text_layout)
+		text_layout := focused.text_layout_cache_entry.layout
+		origin := text_origin(ctx.elements, focused_ref, text_layout)
 		start_pos := mouse_pos - origin
 
 		byte_pos := textpkg.text_layout_byte_pos_from_point(text_layout, start_pos)
-
-		state := get_text_state(ctx.elements^, focused_ref)
-		textpkg.text_cursor_set_caret(&state, textpkg.Cursor_Set_Caret{byte_pos, !pressed})
-		set_text_state(ctx.elements, focused_ref, state)
+		textpkg.text_cursor_set_caret(
+			&focused.text_state,
+			textpkg.Cursor_Set_Caret{byte_pos, !pressed},
+		)
 	}
 }
 
@@ -189,15 +191,14 @@ copy_selection_to_clipboard :: proc(
 dispatch_keyboard_to_focused :: proc(ctx: ^Context, focused_ref: UI_Element_Ref) {
 	interaction := &ctx.interaction
 	frame_allocator := ctx.frame_allocator
-
-	state := get_text_state(ctx.elements^, focused_ref)
-	defer set_text_state(ctx.elements, focused_ref, state)
+	focused := get_element_ptr(ctx.elements, focused_ref)
+	state := &focused.text_state
 
 	// Text Input
 	if interaction.input.text_input.len > 0 {
 		text := string(interaction.input.text_input.data[:interaction.input.text_input.len])
 
-		text_buffer_error := textpkg.text_cursor_insert(&state, textpkg.Cursor_Insert{text = text})
+		text_buffer_error := textpkg.text_cursor_insert(state, textpkg.Cursor_Insert{text = text})
 
 		switch text_buffer_error {
 		case fixed_buffer.Fixed_Buffer_Error.None, .Buffer_Full:
@@ -212,7 +213,7 @@ dispatch_keyboard_to_focused :: proc(ctx: ^Context, focused_ref: UI_Element_Ref)
 	keys := interaction.input.key_pressed_bits
 
 	clipboard_command, text_handle_keys_error := textpkg.text_cursor_handle_keys(
-		&state,
+		state,
 		keys,
 		keymod,
 	)
@@ -229,7 +230,7 @@ dispatch_keyboard_to_focused :: proc(ctx: ^Context, focused_ref: UI_Element_Ref)
 	case .None:
 	case .Copy:
 		_, copy_error := copy_selection_to_clipboard(
-			&state,
+			state,
 			interaction.input.clipboard_text_procs,
 			frame_allocator,
 		)
@@ -248,7 +249,7 @@ dispatch_keyboard_to_focused :: proc(ctx: ^Context, focused_ref: UI_Element_Ref)
 		if clipboard_error == nil {
 			// We don't crash just because someone tries to copy paste very large text
 			text_insert_err := textpkg.text_cursor_insert(
-				&state,
+				state,
 				textpkg.Cursor_Insert{text = text_to_paste},
 			)
 			switch text_insert_err {
@@ -269,7 +270,7 @@ dispatch_keyboard_to_focused :: proc(ctx: ^Context, focused_ref: UI_Element_Ref)
 		switch _ in state.variant {
 		case textpkg.Text_Edit_State:
 			copied, copy_error := copy_selection_to_clipboard(
-				&state,
+				state,
 				interaction.input.clipboard_text_procs,
 				frame_allocator,
 			)
@@ -277,7 +278,7 @@ dispatch_keyboard_to_focused :: proc(ctx: ^Context, focused_ref: UI_Element_Ref)
 			if copy_error != nil {
 				log.error("Failed to cut")
 			} else if copied {
-				textpkg.text_cursor_delete(&state, textpkg.Cursor_Delete{translation = .Left})
+				textpkg.text_cursor_delete(state, textpkg.Cursor_Delete{translation = .Left})
 			}
 		case textpkg.Text_Read_Only_State:
 		// no-op
@@ -291,52 +292,45 @@ apply_scroll :: proc(
 	scrollable_ref: UI_Element_Ref,
 ) {
 	if scrollable_ref != NIL_REF {
+		scrollable := get_element_ptr(elements, scrollable_ref)
 		// Mouse wheel scrolling only makes sense in Y-axis
-		flags := get_config(elements^, scrollable_ref).capability_flags
-		if .Scrollable_Y in flags {
+		if .Scrollable_Y in scrollable.config.capability_flags {
 			if math.abs(interaction.input.scroll_delta.y) > 0 {
 				// TODO(Thomas): This should probably be per element
 				SCROLL_SPEED :: 30.0
 				offset_delta := f32(interaction.input.scroll_delta.y) * SCROLL_SPEED
 
-				scroll_region := get_scroll_region(elements^, scrollable_ref)
-				scroll_region.target_offset.y = math.clamp(
-					scroll_region.target_offset.y - offset_delta,
+				scrollable.scroll_region.target_offset.y = math.clamp(
+					scrollable.scroll_region.target_offset.y - offset_delta,
 					0,
-					scroll_region.max_offset.y,
+					scrollable.scroll_region.max_offset.y,
 				)
-				set_scroll_region(elements, scrollable_ref, scroll_region)
 			}
 		}
 	}
 }
 
-// TODO(Thomas): Think about using a get accessor to just get the element to retrieve
-// fields like key, config and hot here, so do not have to call get accessor unnecessarily.
 tween_animations :: proc(interaction: ^Interaction, elements: ^UI_Elements, dt: f32) {
 	FADE_SEC :: 0.2
 	rate := (dt / FADE_SEC)
 
 	for ref in small_array.slice(&interaction.animatable_element_refs) {
-		key := get_key(elements^, ref)
-		config := get_config(elements^, ref)
-		flags := config.capability_flags
-		hot := get_hot(elements^, ref)
-		active := get_active(elements^, ref)
+		elem := get_element_ptr(elements, ref)
+		flags := elem.config.capability_flags
 
 		if .Hot_Animation in flags {
-			if key == interaction.hot_id || key == interaction.pressed_id {
-				set_hot(elements, ref, math.clamp(hot + rate, 0, 1))
+			if elem.key == interaction.hot_id || elem.key == interaction.pressed_id {
+				elem.hot = math.clamp(elem.hot + rate, 0, 1)
 			} else {
-				set_hot(elements, ref, math.clamp(hot - rate, 0, 1))
+				elem.hot = math.clamp(elem.hot - rate, 0, 1)
 			}
 		}
 
 		if .Active_Animation in flags {
-			if key == interaction.pressed_id {
-				set_active(elements, ref, math.clamp(active + rate, 0, 1))
+			if elem.key == interaction.pressed_id {
+				elem.active = math.clamp(elem.active + rate, 0, 1)
 			} else {
-				set_active(elements, ref, math.clamp(active - rate, 0, 1))
+				elem.active = math.clamp(elem.active - rate, 0, 1)
 			}
 		}
 	}
@@ -348,16 +342,18 @@ process_interaction :: proc(ctx: ^Context) {
 	hit_result := hit_test(ctx.elements, ctx.root_element_ref, mouse_pos)
 
 	// update interaction ids, e.g. hot, pressed, focused
-	update_interaction_ids(&ctx.interaction, ctx.elements^, hit_result)
+	update_interaction_ids(&ctx.interaction, ctx.elements, hit_result)
 
 	if ctx.interaction.focused_id != ui_key_null() {
 		if focused_ref, found := find_element_by_key(ctx.elements^, ctx.interaction.focused_id);
-		   found &&
-		   get_last_frame_idx(ctx.elements^, focused_ref) == ctx.frame_idx &&
-		   .Selectable in get_config(ctx.elements^, focused_ref).capability_flags &&
-		   get_text_state(ctx.elements^, focused_ref).variant != nil {
-			dispatch_mouse_to_focused(ctx, focused_ref)
-			dispatch_keyboard_to_focused(ctx, focused_ref)
+		   found {
+			focused := get_element_ptr(ctx.elements, focused_ref)
+			if focused.last_frame_idx == ctx.frame_idx &&
+			   .Selectable in focused.config.capability_flags &&
+			   focused.text_state.variant != nil {
+				dispatch_mouse_to_focused(ctx, focused_ref)
+				dispatch_keyboard_to_focused(ctx, focused_ref)
+			}
 		}
 	}
 
@@ -366,34 +362,30 @@ process_interaction :: proc(ctx: ^Context) {
 	tween_animations(&ctx.interaction, ctx.elements, ctx.dt)
 }
 
-// TODO(Thomas): Think about using a get accessor to just get the element to retrieve
-// fields like key, config and hot here, so do not have to call get accessor unnecessarily.
 build_comm :: proc(
 	interaction: ^Interaction,
-	elements: UI_Elements,
+	elements: ^UI_Elements,
 	ref: UI_Element_Ref,
 ) -> Comm {
+	elem := get_element_ptr(elements, ref)
+
 	// The interaction ids use the null key to mean "nothing", so a null-key
 	// element would match them when there is no interaction at all, so we only
 	// set the element ref and leave the rest cleared.
-	key := get_key(elements, ref)
-	if key == ui_key_null() {
+	if elem.key == ui_key_null() {
 		return Comm{element_ref = ref}
 	}
 
-	is_hot := key == interaction.hot_id
-	is_pressed := key == interaction.pressed_id
-	is_focused := key == interaction.focused_id
-	is_clicked := key == interaction.clicked_id
+	is_hot := elem.key == interaction.hot_id
+	is_pressed := elem.key == interaction.pressed_id
+	is_focused := elem.key == interaction.focused_id
+	is_clicked := elem.key == interaction.clicked_id
 
-	config := get_config(elements, ref)
-	flags := config.capability_flags
+	flags := elem.config.capability_flags
 
 	if .Hot_Animation in flags || .Active_Animation in flags {
 		small_array.append_elem(&interaction.animatable_element_refs, ref)
 	}
-
-	hot := get_hot(elements, ref)
 
 	return Comm {
 		element_ref = ref,
@@ -401,6 +393,6 @@ build_comm :: proc(
 		clicked = is_clicked,
 		active = is_focused,
 		hovering = is_hot || is_pressed,
-		hot = base.approx_equal(hot, 1.0, EPSILON),
+		hot = base.approx_equal(elem.hot, 1.0, EPSILON),
 	}
 }

@@ -136,21 +136,20 @@ element_equip_text :: proc(
 	text: string,
 	text_fill: base.Fill = {},
 ) {
-	config := get_config(elements^, ref)
-	config.capability_flags |= {.Text}
+	elem := get_element_ptr(elements, ref)
+	elem.config.capability_flags |= {.Text}
 
-	if config.text_fill == nil {
+	if elem.config.text_fill == nil {
 		if text_fill == nil {
-			config.text_fill = base.fill_color(255, 255, 255)
+			elem.config.text_fill = base.fill_color(255, 255, 255)
 		} else {
-			config.text_fill = text_fill
+			elem.config.text_fill = text_fill
 		}
 	}
 
-	config.content.text_data = Text_Data {
+	elem.config.content.text_data = Text_Data {
 		text = text,
 	}
-	set_config(elements, ref, config)
 }
 
 element_equip_shape :: proc(
@@ -158,10 +157,9 @@ element_equip_shape :: proc(
 	ref: UI_Element_Ref,
 	shape_data: Shape_Data,
 ) {
-	config := get_config(elements^, ref)
-	config.capability_flags |= {.Shape}
-	config.content.shape_data = shape_data
-	set_config(elements, ref, config)
+	elem := get_element_ptr(elements, ref)
+	elem.config.capability_flags |= {.Shape}
+	elem.config.content.shape_data = shape_data
 }
 
 element_equip_image :: proc(
@@ -169,10 +167,9 @@ element_equip_image :: proc(
 	ref: UI_Element_Ref,
 	texture_id: Texture_Id,
 ) {
-	config := get_config(elements^, ref)
-	config.capability_flags |= {.Image}
-	config.content.texture_id = texture_id
-	set_config(elements, ref, config)
+	elem := get_element_ptr(elements, ref)
+	elem.config.capability_flags |= {.Image}
+	elem.config.content.texture_id = texture_id
 }
 
 @(require_results)
@@ -180,14 +177,14 @@ calc_child_gap :: proc(elements: ^UI_Elements, ref: UI_Element_Ref) -> f32 {
 	flow_children: int
 	iter := make_child_element_iterator(elements, ref)
 	for child_ref in next_child_element(&iter) {
-		child_config := get_config(elements^, child_ref)
-		if child_config.layout.position_mode == .Flow {
+		child := get_element_ptr(elements, child_ref)
+		if child.config.layout.position_mode == .Flow {
 			flow_children += 1
 		}
 	}
 
-	child_gap := get_config(elements^, ref).layout.child_gap
-	result := max(f32(flow_children - 1), 0) * child_gap
+	elem := get_element_ptr(elements, ref)
+	result := max(f32(flow_children - 1), 0) * elem.config.layout.child_gap
 	assert(result >= 0, "child_gap must be >= 0")
 	return result
 }
@@ -205,19 +202,18 @@ calculate_element_size_for_axis :: proc(
 	ref: UI_Element_Ref,
 	axis: base.Axis2,
 ) -> f32 {
-	config := get_config(elements^, ref)
-	inset_sum := get_box_sum_for_axis(content_inset(config.layout), axis)
+	elem := get_element_ptr(elements, ref)
+	inset_sum := get_box_sum_for_axis(content_inset(elem.config.layout), axis)
 
 	content_size := measure_flow_content_size(elements, ref)[axis]
 	total_size := content_size + inset_sum
 
 	// text_content_size already includes padding and border
-	if .Text in config.capability_flags {
-		text_content_size := get_text_content_size(elements^, ref)
-		total_size = max(total_size, text_content_size[axis])
+	if .Text in elem.config.capability_flags {
+		total_size = max(total_size, elem.text_content_size[axis])
 	}
 
-	total_size = clamp_to_sizing(total_size, config.layout.sizing[axis])
+	total_size = clamp_to_sizing(total_size, elem.config.layout.sizing[axis])
 
 	assert(total_size >= 0)
 	return total_size
@@ -263,13 +259,14 @@ open_element :: proc(
 		}
 		element_ref = add_element(ctx.elements, key, final_config, cloned_name)
 	} else if cached_ref, found := find_element_by_key(ctx.elements^, key); found {
+		cached := get_element_ptr(ctx.elements, cached_ref)
 		fmt.assertf(
-			ctx.frame_idx > get_last_frame_idx(ctx.elements^, cached_ref),
+			ctx.frame_idx > cached.last_frame_idx,
 			"adding two elements with the same id / key on the same frame is not allowed: " +
 			"key %v, new element name %q, existing element name %q",
 			key.hash,
 			name,
-			get_name(ctx.elements^, cached_ref),
+			cached.name,
 		)
 		element_ref = cached_ref
 	} else {
@@ -284,25 +281,25 @@ open_element :: proc(
 
 	assert(element_ref != NIL_REF)
 
+	elem := get_element_ptr(ctx.elements, element_ref)
+
 	// Reset animations if this element was absent on the previous frame
 	// (check before updating last_frame_idx; using + 1 avoids u64 underflow at frame 0)
-	was_absent := get_last_frame_idx(ctx.elements^, element_ref) + 1 < ctx.frame_idx
+	was_absent := elem.last_frame_idx + 1 < ctx.frame_idx
 	if was_absent {
-		set_hot(ctx.elements, element_ref, 0)
-		set_active(ctx.elements, element_ref, 0)
+		elem.hot = 0
+		elem.active = 0
 	}
 
-	set_last_frame_idx(ctx.elements, element_ref, ctx.frame_idx)
-	set_config(ctx.elements, element_ref, final_config)
+	elem.last_frame_idx = ctx.frame_idx
+	elem.config = final_config
 
-	size := get_size(ctx.elements^, element_ref)
 	if final_config.layout.sizing.x.kind == .Fixed {
-		size.x = final_config.layout.sizing.x.value
+		elem.size.x = final_config.layout.sizing.x.value
 	}
 	if final_config.layout.sizing.y.kind == .Fixed {
-		size.y = final_config.layout.sizing.y.value
+		elem.size.y = final_config.layout.sizing.y.value
 	}
-	set_size(ctx.elements, element_ref, size)
 
 	if ctx.current_parent_ref != NIL_REF {
 		attach_child(ctx.elements, ctx.current_parent_ref, element_ref)
@@ -314,8 +311,7 @@ open_element :: proc(
 
 	ctx.current_parent_ref = element_ref
 
-	comm := build_comm(&ctx.interaction, ctx.elements^, element_ref)
-	set_last_comm(ctx.elements, element_ref, comm)
+	elem.last_comm = build_comm(&ctx.interaction, ctx.elements, element_ref)
 
 	return element_ref
 }
@@ -415,12 +411,10 @@ measure_intrinsic_size_for_axis :: proc(
 	iter := make_tree_iterator(elements, root_ref, .Post_Order)
 
 	for ref in next_tree_element(&iter) {
-		config := get_config(elements^, ref)
-		sizing_kind := config.layout.sizing[axis].kind
+		elem := get_element_ptr(elements, ref)
+		sizing_kind := elem.config.layout.sizing[axis].kind
 		if sizing_kind == .Fit || sizing_kind == .Grow {
-			size := get_size(elements^, ref)
-			size[axis] = calculate_element_size_for_axis(elements, ref, axis)
-			set_size(elements, ref, size)
+			elem.size[axis] = calculate_element_size_for_axis(elements, ref, axis)
 		}
 	}
 }
@@ -458,9 +452,9 @@ resolve_grow_sizes_for_children :: proc(
 	ref: UI_Element_Ref,
 	axis: base.Axis2,
 ) {
-	config := get_config(elements^, ref)
-	main_axis := is_main_axis(config.layout.layout_direction, axis)
-	content := content_box(elements^, ref)
+	elem := get_element_ptr(elements, ref)
+	main_axis := is_main_axis(elem.config.layout.layout_direction, axis)
+	content := content_box(elements, ref)
 	child_gap := calc_child_gap(elements, ref)
 	available := content.size[axis] - child_gap
 
@@ -468,23 +462,21 @@ resolve_grow_sizes_for_children :: proc(
 
 	iter := make_child_element_iterator(elements, ref)
 	for child_ref in next_child_element(&iter) {
-		child_config := get_config(elements^, child_ref)
-		margins := get_margin_sum_for_axis(child_config.layout.margin, axis)
-		sizing := child_config.layout.sizing[axis]
+		child := get_element_ptr(elements, child_ref)
+		margins := get_margin_sum_for_axis(child.config.layout.margin, axis)
+		sizing := child.config.layout.sizing[axis]
 
-		if main_axis && child_config.layout.position_mode == .Flow {
+		if main_axis && child.config.layout.position_mode == .Flow {
 			available -= margins
 			if sizing.kind == .Grow && sizing.grow_factor > 0 {
 				ok := small_array.append_elem(&sharing, child_ref)
 				assert(ok)
 			} else {
-				available -= get_size(elements^, child_ref)[axis]
+				available -= child.size[axis]
 			}
 		} else if sizing.kind == .Grow {
 			// Cross axis or anchored
-			size := get_size(elements^, child_ref)
-			size[axis] = clamp_to_sizing(content.size[axis] - margins, sizing)
-			set_size(elements, child_ref, size)
+			child.size[axis] = clamp_to_sizing(content.size[axis] - margins, sizing)
 		}
 	}
 
@@ -494,28 +486,28 @@ resolve_grow_sizes_for_children :: proc(
 	for len(unresolved) > 0 && progress {
 		sum_factors: f32 = 0
 		for child_ref in unresolved {
-			sum_factors += get_config(elements^, child_ref).layout.sizing[axis].grow_factor
+			child := get_element_ptr(elements, child_ref)
+			sum_factors += child.config.layout.sizing[axis].grow_factor
 		}
 
 		size_per_factor := available / sum_factors
 		total: f32 = 0
 
 		for child_ref in unresolved {
-			sizing := get_config(elements^, child_ref).layout.sizing[axis]
-			size := get_size(elements^, child_ref)
-			size[axis] = clamp_to_sizing(sizing.grow_factor * size_per_factor, sizing)
-			set_size(elements, child_ref, size)
-			total += size[axis]
+			child := get_element_ptr(elements, child_ref)
+			sizing := child.config.layout.sizing[axis]
+			child.size[axis] = clamp_to_sizing(sizing.grow_factor * size_per_factor, sizing)
+			total += child.size[axis]
 		}
 
 		too_big := total > available
 		kept := 0
 		for child_ref in unresolved {
-			sizing := get_config(elements^, child_ref).layout.sizing[axis]
-			child_size_axis := get_size(elements^, child_ref)[axis]
+			child := get_element_ptr(elements, child_ref)
+			sizing := child.config.layout.sizing[axis]
 			limit := too_big ? sizing.min_value : sizing.max_value
-			if child_size_axis == limit {
-				available -= child_size_axis
+			if child.size[axis] == limit {
+				available -= child.size[axis]
 			} else {
 				unresolved[kept] = child_ref
 				kept += 1
@@ -532,18 +524,17 @@ resolve_percentage_sizes_for_children :: proc(
 	ref: UI_Element_Ref,
 	axis: base.Axis2,
 ) {
-	content_available_size := content_box(elements^, ref).size
+	content_available_size := content_box(elements, ref).size
 
 	iter := make_child_element_iterator(elements, ref)
 	for child_ref in next_child_element(&iter) {
-		sizing_info := get_config(elements^, child_ref).layout.sizing[axis]
+		child := get_element_ptr(elements, child_ref)
+		sizing_info := child.config.layout.sizing[axis]
 		if sizing_info.kind == .Percentage {
-			size := get_size(elements^, child_ref)
-			size[axis] = clamp_to_sizing(
+			child.size[axis] = clamp_to_sizing(
 				content_available_size[axis] * sizing_info.value,
 				sizing_info,
 			)
-			set_size(elements, child_ref, size)
 		}
 	}
 }
@@ -569,29 +560,30 @@ resolve_dependent_sizes_for_axis :: proc(
 measure_text_sizes :: proc(ctx: ^Context, root_ref: UI_Element_Ref) {
 	iter := make_tree_iterator(ctx.elements, root_ref, .Pre_Order)
 	for ref in next_tree_element(&iter) {
-		config := get_config(ctx.elements^, ref)
+		elem := get_element_ptr(ctx.elements, ref)
 
-		if .Text in config.capability_flags {
+		if .Text in elem.config.capability_flags {
 			intrinsic := textpkg.measure_text_intrinsic(
-				config.content.text_data.text,
+				elem.config.content.text_data.text,
 				&ctx.text_system,
-				config.layout.font_id,
+				elem.config.layout.font_id,
 			)
 
-			text_content_size := intrinsic + get_box_sum(content_inset(config.layout))
-			set_text_content_size(ctx.elements, ref, text_content_size)
+			elem.text_content_size = intrinsic + get_box_sum(content_inset(elem.config.layout))
 
-			size := get_size(ctx.elements^, ref)
-
-			if config.layout.sizing.x.kind != .Fixed {
-				size.x = clamp_to_sizing(text_content_size.x, config.layout.sizing.x)
+			if elem.config.layout.sizing.x.kind != .Fixed {
+				elem.size.x = clamp_to_sizing(
+					elem.text_content_size.x,
+					elem.config.layout.sizing.x,
+				)
 			}
 
-			if config.layout.sizing.y.kind != .Fixed {
-				size.y = clamp_to_sizing(text_content_size.y, config.layout.sizing.y)
+			if elem.config.layout.sizing.y.kind != .Fixed {
+				elem.size.y = clamp_to_sizing(
+					elem.text_content_size.y,
+					elem.config.layout.sizing.y,
+				)
 			}
-
-			set_size(ctx.elements, ref, size)
 		}
 	}
 }
@@ -600,55 +592,56 @@ measure_text_sizes :: proc(ctx: ^Context, root_ref: UI_Element_Ref) {
 wrap_text :: proc(ctx: ^Context, root_ref: UI_Element_Ref) -> mem.Allocator_Error {
 	iter := make_tree_iterator(ctx.elements, root_ref, .Pre_Order)
 	for ref in next_tree_element(&iter) {
-		config := get_config(ctx.elements^, ref)
+		elem := get_element_ptr(ctx.elements, ref)
 
-		if .Text in config.capability_flags {
-			inset := content_inset(config.layout)
-			text := config.content.text_data.text
-			text_wrap_mode := config.layout.text_wrap_mode
-			size := get_size(ctx.elements^, ref)
+		if .Text in elem.config.capability_flags {
+			inset := content_inset(elem.config.layout)
+			text := elem.config.content.text_data.text
+			text_wrap_mode := elem.config.layout.text_wrap_mode
 
 			// Determine available width for text wrapping.
 			// Use parent's available space if it's more constrained than element's size.
-			wrap_width := content_box(ctx.elements^, ref).size.x
+			wrap_width := content_box(ctx.elements, ref).size.x
 
-			sizing_x_kind := config.layout.sizing.x.kind
+			sizing_x_kind := elem.config.layout.sizing.x.kind
 			parent_ref := get_parent(ctx.elements^, ref)
 
 			if parent_ref != NIL_REF {
-				parent_available := content_box(ctx.elements^, parent_ref).size
+				parent_available := content_box(ctx.elements, parent_ref).size
 
 				// If parent has less space, use that and account for text's own padding/border,
 				// unless text_wrap_mode is .None, then allow overflow.
-				if parent_available.x < size.x && text_wrap_mode != .None {
+				if parent_available.x < elem.size.x && text_wrap_mode != .None {
 					wrap_width = parent_available.x - get_box_sum_for_axis(inset, .X)
 				}
 
 				// Constrain element width to parent's available space for Fit sizing
 				// unless text_wrap_mode is .None.
 				if sizing_x_kind == .Fit && text_wrap_mode != .None {
-					if parent_available.x < size.x {
-						size.x = clamp_to_sizing(parent_available.x, config.layout.sizing.x)
+					if parent_available.x < elem.size.x {
+						elem.size.x = clamp_to_sizing(
+							parent_available.x,
+							elem.config.layout.sizing.x,
+						)
 					}
 				}
 			}
 
 			// Text layout
-			key := get_key(ctx.elements^, ref)
 			layout_allocator := ctx.persistent_allocator
-			if key == ui_key_null() {
+			if elem.key == ui_key_null() {
 				layout_allocator = ctx.frame_allocator
 			}
 
 			layout_params := textpkg.Text_Layout_Params {
 				wrap_width,
-				config.layout.font_id,
-				config.layout.text_alignment_x,
+				elem.config.layout.font_id,
+				elem.config.layout.text_alignment_x,
 				text_wrap_mode,
 			}
 
 			text_hash := hash.fnv64a(transmute([]u8)text)
-			entry := get_text_layout_cache_entry(ctx.elements^, ref)
+			entry := &elem.text_layout_cache_entry
 			text_layout: textpkg.Text_Layout
 
 			if entry.text_hash == text_hash && entry.params == layout_params {
@@ -667,26 +660,22 @@ wrap_text :: proc(ctx: ^Context, root_ref: UI_Element_Ref) -> mem.Allocator_Erro
 				// Deinit old layout only after the new layout succeeds
 				textpkg.deinit_text_layout(&entry.layout, layout_allocator)
 
-				set_text_layout_cache_entry(
-					ctx.elements,
-					ref,
-					{text_hash = text_hash, params = layout_params, layout = text_layout},
-				)
+				entry^ = {
+					text_hash = text_hash,
+					params    = layout_params,
+					layout    = text_layout,
+				}
 			}
 
 			// Update text_content_size.y based on wrapped height
 			final_height := text_layout.size.y + get_box_sum_for_axis(inset, .Y)
-			text_content_size := get_text_content_size(ctx.elements^, ref)
-			text_content_size.y = final_height
-			set_text_content_size(ctx.elements, ref, text_content_size)
+			elem.text_content_size.y = final_height
 
 			// Update element size for Fit and Grow sizing (not Fixed)
-			sizing_y_kind := config.layout.sizing.y.kind
+			sizing_y_kind := elem.config.layout.sizing.y.kind
 			if sizing_y_kind == .Fit || sizing_y_kind == .Grow {
-				size.y = clamp_to_sizing(final_height, config.layout.sizing.y)
+				elem.size.y = clamp_to_sizing(final_height, elem.config.layout.sizing.y)
 			}
-
-			set_size(ctx.elements, ref, size)
 		}
 	}
 
@@ -694,10 +683,14 @@ wrap_text :: proc(ctx: ^Context, root_ref: UI_Element_Ref) -> mem.Allocator_Erro
 }
 
 @(require_results)
-element_rect :: proc(elements: UI_Elements, ref: UI_Element_Ref) -> base.Rect {
-	pos := get_position(elements, ref)
-	size := get_size(elements, ref)
-	return base.Rect{i32(pos.x), i32(pos.y), i32(size.x), i32(size.y)}
+element_rect :: proc(elements: ^UI_Elements, ref: UI_Element_Ref) -> base.Rect {
+	elem := get_element_ptr(elements, ref)
+	return base.Rect {
+		i32(elem.position.x),
+		i32(elem.position.y),
+		i32(elem.size.x),
+		i32(elem.size.y),
+	}
 }
 
 @(require_results)
@@ -764,11 +757,10 @@ Content_Box :: struct {
 }
 
 @(require_results)
-content_box :: proc(elements: UI_Elements, ref: UI_Element_Ref) -> Content_Box {
-	config := get_config(elements, ref)
-	inset := content_inset(config.layout)
-	size := get_size(elements, ref)
-	pos := get_position(elements, ref)
+content_box :: proc(elements: ^UI_Elements, ref: UI_Element_Ref) -> Content_Box {
+	elem := get_element_ptr(elements, ref)
+	inset := content_inset(elem.config.layout)
+	size := elem.size
 
 	available := size - get_box_sum(inset)
 	result_size := base.Vec2 {
@@ -779,21 +771,21 @@ content_box :: proc(elements: UI_Elements, ref: UI_Element_Ref) -> Content_Box {
 	assert(result_size.x >= 0)
 	assert(result_size.y >= 0)
 
-	return Content_Box{origin = pos + {inset.left, inset.top}, size = result_size}
+	return Content_Box{origin = elem.position + {inset.left, inset.top}, size = result_size}
 }
 
 // Text origin in screen space
 @(require_results)
 text_origin :: proc(
-	elements: UI_Elements,
+	elements: ^UI_Elements,
 	ref: UI_Element_Ref,
 	text_layout: textpkg.Text_Layout,
 ) -> base.Vec2 {
+	elem := get_element_ptr(elements, ref)
 	box := content_box(elements, ref)
-	scroll_offset := get_scroll_region(elements, ref).offset
-	start_pos := box.origin - scroll_offset
+	start_pos := box.origin - elem.scroll_region.offset
 
-	switch get_config(elements, ref).layout.text_alignment_y {
+	switch elem.config.layout.text_alignment_y {
 	case .Top:
 	// No change
 	case .Center:
@@ -805,19 +797,18 @@ text_origin :: proc(
 }
 
 position_anchored_children :: proc(elements: ^UI_Elements, ref: UI_Element_Ref) {
-	box := content_box(elements^, ref)
+	box := content_box(elements, ref)
 
 	iter := make_child_element_iterator(elements, ref)
 	for child_ref in next_child_element(&iter) {
-		child_config := get_config(elements^, child_ref)
-		if child_config.layout.position_mode == .Anchored {
-			child_size := get_size(elements^, child_ref)
-			child_margin := child_config.layout.margin
-			relative_position := child_config.layout.relative_position
+		child := get_element_ptr(elements, child_ref)
+		if child.config.layout.position_mode == .Anchored {
+			child_margin := child.config.layout.margin
+			relative_position := child.config.layout.relative_position
 
 			factors := get_alignment_factors(
-				child_config.layout.alignment_x,
-				child_config.layout.alignment_y,
+				child.config.layout.alignment_x,
+				child.config.layout.alignment_y,
 			)
 			margin_size := get_box_sum(Box(child_margin))
 
@@ -826,9 +817,9 @@ position_anchored_children :: proc(elements: ^UI_Elements, ref: UI_Element_Ref) 
 			// when .Right for alignment_x. Same for .Top and .Bottom for alignment_y.
 			remaining :=
 				base.Vec2{child_margin.left, child_margin.top} +
-				(box.size - child_size - margin_size) * factors
+				(box.size - child.size - margin_size) * factors
 
-			set_position(elements, child_ref, box.origin + remaining + relative_position)
+			child.position = box.origin + remaining + relative_position
 		}
 	}
 }
@@ -840,22 +831,22 @@ measure_flow_content_size :: proc(
 ) -> (
 	content_size: base.Vec2,
 ) {
-	dir := get_config(elements^, ref).layout.layout_direction
+	elem := get_element_ptr(elements, ref)
+	dir := elem.config.layout.layout_direction
 	main_axis, cross_axis := get_main_and_cross_axis(dir)
 
 	iter := make_child_element_iterator(elements, ref)
 	for child_ref in next_child_element(&iter) {
-		child_config := get_config(elements^, child_ref)
-		if child_config.layout.position_mode == .Flow {
-			child_size := get_size(elements^, child_ref)
-			child_margin := child_config.layout.margin
+		child := get_element_ptr(elements, child_ref)
+		if child.config.layout.position_mode == .Flow {
+			child_margin := child.config.layout.margin
 			margin_main := get_margin_sum_for_axis(child_margin, main_axis)
 			margin_cross := get_margin_sum_for_axis(child_margin, cross_axis)
 
-			content_size[main_axis] += child_size[main_axis] + margin_main
+			content_size[main_axis] += child.size[main_axis] + margin_main
 			content_size[cross_axis] = max(
 				content_size[cross_axis],
-				child_size[cross_axis] + margin_cross,
+				child.size[cross_axis] + margin_cross,
 			)
 		}
 	}
@@ -865,15 +856,15 @@ measure_flow_content_size :: proc(
 }
 
 update_scroll_region :: proc(elements: ^UI_Elements, ref: UI_Element_Ref) {
-	config := get_config(elements^, ref)
-	flags := config.capability_flags
+	elem := get_element_ptr(elements, ref)
+	flags := elem.config.capability_flags
 
 	if .Scrollable_X in flags || .Scrollable_Y in flags {
-		available_size := content_box(elements^, ref).size
+		available_size := content_box(elements, ref).size
 		content_size := measure_flow_content_size(elements, ref)
 
 		if .Text in flags {
-			text_size := get_text_layout_cache_entry(elements^, ref).layout.size
+			text_size := elem.text_layout_cache_entry.layout.size
 			content_size.x = max(content_size.x, text_size.x)
 			content_size.y = max(content_size.y, text_size.y)
 		}
@@ -886,30 +877,31 @@ update_scroll_region :: proc(elements: ^UI_Elements, ref: UI_Element_Ref) {
 		if .Scrollable_X not_in flags do max_offset.x = 0
 		if .Scrollable_Y not_in flags do max_offset.y = 0
 
-		scroll_region := get_scroll_region(elements^, ref)
-		scroll_region.content_size = content_size
-		scroll_region.max_offset = max_offset
+		elem.scroll_region.content_size = content_size
+		elem.scroll_region.max_offset = max_offset
 		for axis in base.Axis2 {
-			scroll_region.offset[axis] = clamp(scroll_region.offset[axis], 0, max_offset[axis])
-			scroll_region.target_offset[axis] = clamp(
-				scroll_region.target_offset[axis],
+			elem.scroll_region.offset[axis] = clamp(
+				elem.scroll_region.offset[axis],
+				0,
+				max_offset[axis],
+			)
+			elem.scroll_region.target_offset[axis] = clamp(
+				elem.scroll_region.target_offset[axis],
 				0,
 				max_offset[axis],
 			)
 		}
-		set_scroll_region(elements, ref, scroll_region)
 	}
 }
 
 position_flow_children :: proc(elements: ^UI_Elements, ref: UI_Element_Ref) {
-	config := get_config(elements^, ref)
-	scroll_offset := get_scroll_region(elements^, ref).offset
+	elem := get_element_ptr(elements, ref)
 
 	// Setup Axes
-	dir := config.layout.layout_direction
+	dir := elem.config.layout.layout_direction
 	main_axis, cross_axis := get_main_and_cross_axis(dir)
 
-	box := content_box(elements^, ref)
+	box := content_box(elements, ref)
 	available_size := box.size
 
 	// Content size
@@ -918,45 +910,44 @@ position_flow_children :: proc(elements: ^UI_Elements, ref: UI_Element_Ref) {
 
 	// Determine starting position
 	start_pos := box.origin
-	align_factors := get_alignment_factors(config.layout.alignment_x, config.layout.alignment_y)
+	align_factors := get_alignment_factors(
+		elem.config.layout.alignment_x,
+		elem.config.layout.alignment_y,
+	)
 	main_pos := start_pos[main_axis] + (remaining_space_main * align_factors[main_axis])
 
 	// Adjust for scroll
-	main_pos -= scroll_offset[main_axis]
+	main_pos -= elem.scroll_region.offset[main_axis]
 
 	// Position children
 	iter := make_child_element_iterator(elements, ref)
 	for child_ref in next_child_element(&iter) {
-		child_config := get_config(elements^, child_ref)
-		if child_config.layout.position_mode == .Flow {
-			child_size := get_size(elements^, child_ref)
-			child_margin := child_config.layout.margin
+		child := get_element_ptr(elements, child_ref)
+		if child.config.layout.position_mode == .Flow {
+			child_margin := child.config.layout.margin
 			margin_main_start, margin_main_end := get_margin_for_axis(child_margin, main_axis)
 			margin_cross_start, margin_cross_end := get_margin_for_axis(child_margin, cross_axis)
 
-			child_pos: base.Vec2
 			// Main axis (apply start margin)
-			child_pos[main_axis] = main_pos + margin_main_start
+			child.position[main_axis] = main_pos + margin_main_start
 			main_pos +=
-				child_size[main_axis] +
+				child.size[main_axis] +
 				margin_main_start +
 				margin_main_end +
-				config.layout.child_gap
+				elem.config.layout.child_gap
 
 			// Cross axis (apply start margin)
 			remaining_space_cross :=
 				available_size[cross_axis] -
-				child_size[cross_axis] -
+				child.size[cross_axis] -
 				margin_cross_start -
 				margin_cross_end
 
-			child_pos[cross_axis] =
+			child.position[cross_axis] =
 				start_pos[cross_axis] +
 				margin_cross_start +
 				(remaining_space_cross * align_factors[cross_axis]) -
-				scroll_offset[cross_axis]
-
-			set_position(elements, child_ref, child_pos)
+				elem.scroll_region.offset[cross_axis]
 		}
 	}
 }
@@ -967,36 +958,37 @@ update_clip_rect :: proc(
 	ref: UI_Element_Ref,
 	window_size: base.Vector2i32,
 ) {
+	elem := get_element_ptr(elements, ref)
 	parent_ref := get_parent(elements^, ref)
 
 	// root element
 	if parent_ref == NIL_REF {
-		set_clip_rect(elements, ref, base.Rect{0, 0, window_size.x, window_size.y})
+		elem.clip_rect = base.Rect{0, 0, window_size.x, window_size.y}
 	} else {
-		parent_clip := get_clip_rect(elements^, parent_ref)
-		clip_config := get_config(elements^, ref).clip
+		parent := get_element_ptr(elements, parent_ref)
+		clip_config := elem.config.clip
 		should_clip := clip_config.clip_axes.x || clip_config.clip_axes.y
 
 		if should_clip {
-			new_constraint := element_rect(elements^, ref)
+			new_constraint := element_rect(elements, ref)
 
 			// NOTE(Thomas): If X clipping is disabled, we ignore the element's width constraint
 			// and use the parent's width constraint instead.
 			if !clip_config.clip_axes.x {
-				new_constraint.x = parent_clip.x
-				new_constraint.w = parent_clip.w
+				new_constraint.x = parent.clip_rect.x
+				new_constraint.w = parent.clip_rect.w
 			}
 
 			// NOTE(Thomas): If Y clipping is disabled, we ignore the element's height constraint
 			// and use the parent's height constraint instead.
 			if !clip_config.clip_axes.y {
-				new_constraint.y = parent_clip.y
-				new_constraint.h = parent_clip.h
+				new_constraint.y = parent.clip_rect.y
+				new_constraint.h = parent.clip_rect.h
 			}
 
-			set_clip_rect(elements, ref, base.intersect_rects(parent_clip, new_constraint))
+			elem.clip_rect = base.intersect_rects(parent.clip_rect, new_constraint)
 		} else {
-			set_clip_rect(elements, ref, parent_clip)
+			elem.clip_rect = parent.clip_rect
 		}
 	}
 }
@@ -1004,9 +996,8 @@ update_clip_rect :: proc(
 update_layout_geometry :: proc(ctx: ^Context, root_ref: UI_Element_Ref) {
 	iter := make_tree_iterator(ctx.elements, root_ref, .Pre_Order)
 	for ref in next_tree_element(&iter) {
-		scroll_region := get_scroll_region(ctx.elements^, ref)
-		base.animate_vec2(&scroll_region.offset, scroll_region.target_offset, ctx.dt, 20.0)
-		set_scroll_region(ctx.elements, ref, scroll_region)
+		elem := get_element_ptr(ctx.elements, ref)
+		base.animate_vec2(&elem.scroll_region.offset, elem.scroll_region.target_offset, ctx.dt, 20.0)
 
 		update_scroll_region(ctx.elements, ref)
 		position_flow_children(ctx.elements, ref)
@@ -1025,11 +1016,7 @@ get_element_by_key :: proc(ctx: ^Context, key: UI_Key) -> (UI_Element_Ref, bool)
 print_element_hierarchy :: proc(elements: ^UI_Elements, root_ref: UI_Element_Ref) {
 	iter := make_tree_iterator(elements, root_ref, .Pre_Order)
 	for ref in next_tree_element(&iter) {
-		log.infof(
-			"id: %v, size: %v, pos: %v",
-			get_name(elements^, ref),
-			get_size(elements^, ref),
-			get_position(elements^, ref),
-		)
+		elem := get_element_ptr(elements, ref)
+		log.infof("id: %v, size: %v, pos: %v", elem.name, elem.size, elem.position)
 	}
 }

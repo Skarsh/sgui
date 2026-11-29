@@ -26,17 +26,13 @@ text :: proc(
 	ref := open_element(ctx, key, style, default_theme().text, name = name)
 	element_equip_text(ctx.elements, ref, text)
 
-	config := get_config(ctx.elements^, ref)
-	if .Selectable in config.capability_flags {
+	elem := get_element_ptr(ctx.elements, ref)
+	if .Selectable in elem.config.capability_flags {
 		// TODO(Thomas): Think about whether changing the capabilities
 		// like a side-effect here is good, or if we just assert / log instead?
 		// Selection needs to be able to click and take focus for hit testing
-		config.capability_flags |= {.Clickable, .Focusable}
-		set_config(ctx.elements, ref, config)
-
-		text_state := get_text_state(ctx.elements^, ref)
-		textpkg.text_read_only_set_text(&text_state, text)
-		set_text_state(ctx.elements, ref, text_state)
+		elem.config.capability_flags |= {.Clickable, .Focusable}
+		textpkg.text_read_only_set_text(&elem.text_state, text)
 	}
 
 	close_element(ctx)
@@ -100,27 +96,26 @@ slider :: proc(
 
 	track_key := ui_key(ctx, id, loc)
 	track_ref := open_element(ctx, track_key, style, track_style, name = track_name)
-	slider_comm := get_last_comm(ctx.elements^, track_ref)
 
 	// Make thumb
 	thumb_key := ui_key_current_loc(track_key.hash)
 	thumb_ref := open_element(ctx, thumb_key, resolved_thumb, name = thumb_name)
-	thumb_comm := get_last_comm(ctx.elements^, thumb_ref)
 
-	track_config := get_config(ctx.elements^, track_ref)
-	inset := content_inset(track_config.layout)
+	track := get_element_ptr(ctx.elements, track_ref)
+	thumb := get_element_ptr(ctx.elements, thumb_ref)
+	slider_comm := track.last_comm
+
+	inset := content_inset(track.config.layout)
 
 	start_space := is_vert ? inset.top : inset.left
 	end_space := is_vert ? inset.bottom : inset.right
 
-	track_size := get_size(ctx.elements^, track_ref)
-	track_pos := get_position(ctx.elements^, track_ref)
-	travel_len := track_size[axis] - start_space - end_space - thumb_size[axis]
+	travel_len := track.size[axis] - start_space - end_space - thumb_size[axis]
 
 	range := max_val - min_val
-	if (slider_comm.clicked || thumb_comm.held) && travel_len > 0 {
+	if (track.last_comm.clicked || thumb.last_comm.held) && travel_len > 0 {
 		mouse_val := f32(ctx.interaction.input.mouse_pos[axis])
-		mouse_rel := mouse_val - track_pos[axis] - start_space
+		mouse_rel := mouse_val - track.position[axis] - start_space
 
 		// Calculate ratio (centering thumb on mouse)
 		ratio := (mouse_rel - thumb_size[axis] * 0.5) / travel_len
@@ -131,14 +126,12 @@ slider :: proc(
 	ratio := range != 0 ? math.clamp((value^ - min_val) / range, 0, 1) : 0.0
 	offset := ratio * travel_len
 
-	thumb_config := get_config(ctx.elements^, thumb_ref)
-	thumb_config.layout.relative_position = is_vert ? {0, offset} : {offset, 0}
-	set_config(ctx.elements, thumb_ref, thumb_config)
+	thumb.config.layout.relative_position = is_vert ? {0, offset} : {offset, 0}
 
-	slider_comm.held |= thumb_comm.held
-	slider_comm.clicked |= thumb_comm.clicked
-	slider_comm.active |= thumb_comm.active
-	slider_comm.hovering |= thumb_comm.hovering
+	slider_comm.held |= thumb.last_comm.held
+	slider_comm.clicked |= thumb.last_comm.clicked
+	slider_comm.active |= thumb.last_comm.active
+	slider_comm.hovering |= thumb.last_comm.hovering
 
 	close_element(ctx) // thumb
 	close_element(ctx) // track
@@ -158,15 +151,18 @@ scrollbar :: proc(
 ) -> Comm {
 	comm := Comm{}
 
-	scroll := get_scroll_region(ctx.elements^, target)
+	target_elem := get_element_ptr(ctx.elements, target)
+	scroll := &target_elem.scroll_region
+
 	if target != NIL_REF &&
 	   scroll.max_offset[axis] > 1.0 + EPSILON &&
 	   scroll.content_size[axis] > EPSILON {
-		viewport_len := get_size(ctx.elements^, target)[axis]
+		viewport_len := target_elem.size[axis]
 		content_len := scroll.content_size[axis]
 		max_offset := scroll.max_offset[axis]
 
-		offset := clamp(scroll.offset[axis], 0, max_offset)
+		offset := &scroll.offset[axis]
+		offset^ = clamp(offset^, 0, max_offset)
 
 		view_ratio := viewport_len / content_len
 		thumb_length := max(20.0, viewport_len * view_ratio)
@@ -202,7 +198,7 @@ scrollbar :: proc(
 
 		comm = slider(
 			ctx,
-			&offset,
+			offset,
 			0,
 			max_offset,
 			axis,
@@ -214,13 +210,11 @@ scrollbar :: proc(
 			loc = loc,
 		)
 
-		scroll.offset[axis] = offset
 		// Sync the target_offset if the user is interacting with the scrollbar.
 		// This prevents the layout animation from pulling the view back to the old position.
 		if comm.held || comm.clicked {
-			scroll.target_offset[axis] = offset
+			scroll.target_offset[axis] = offset^
 		}
-		set_scroll_region(ctx.elements, target, scroll)
 	}
 
 	return comm
@@ -236,13 +230,13 @@ text_input :: proc(
 ) -> Comm {
 	key := ui_key(ctx, id, loc)
 	ref := open_element(ctx, key, style, default_theme().text_input, name = name)
+	elem := get_element_ptr(ctx.elements, ref)
 
-	state := get_text_state(ctx.elements^, ref)
+	state := &elem.text_state
 	if state.variant == nil {
 		state.variant = textpkg.Text_Edit_State {
 			buffer = textpkg.Text_Buffer{buf = fixed_buffer.Fixed_Buffer{buf = buf}},
 		}
-		set_text_state(ctx.elements, ref, state)
 	}
 
 	edit, is_editable := &state.variant.(textpkg.Text_Edit_State)
@@ -262,32 +256,30 @@ text_input :: proc(
 	cursor_pos := state.selection.active
 	text_before_cursor := text_view[:cursor_pos]
 
-	font_id := get_config(ctx.elements^, ref).layout.font_id
-	intrinsic_size := textpkg.measure_text_intrinsic(text_before_cursor, &ctx.text_system, font_id)
+	intrinsic_size := textpkg.measure_text_intrinsic(
+		text_before_cursor,
+		&ctx.text_system,
+		elem.config.layout.font_id,
+	)
 	caret_x_offset := intrinsic_size.x
 
-	scroll_region := get_scroll_region(ctx.elements^, ref)
-	start := scroll_region.offset.x
-	end := start + content_box(ctx.elements^, ref).size.x
+	start := elem.scroll_region.offset.x
+	end := start + content_box(ctx.elements, ref).size.x
 
 	if caret_x_offset > end {
 		diff := caret_x_offset - end
-		scroll_region.offset.x += diff
-		scroll_region.target_offset.x += diff
-		set_scroll_region(ctx.elements, ref, scroll_region)
+		elem.scroll_region.offset.x += diff
+		elem.scroll_region.target_offset.x += diff
 	} else if caret_x_offset < start {
 		diff := start - caret_x_offset
-		scroll_region.offset.x -= diff
-		scroll_region.target_offset.x -= diff
-		set_scroll_region(ctx.elements, ref, scroll_region)
+		elem.scroll_region.offset.x -= diff
+		elem.scroll_region.target_offset.x -= diff
 	}
 
-	comm := get_last_comm(ctx.elements^, ref)
-	comm.text = text_view
-	set_last_comm(ctx.elements, ref, comm)
-
+	elem.last_comm.text = text_view
 	close_element(ctx)
-	return comm
+
+	return elem.last_comm
 }
 
 // TODO(Thomas): Should the .Shape capability always be added
@@ -304,9 +296,9 @@ checkbox :: proc(
 ) -> Comm {
 	key := ui_key(ctx, id, loc)
 	ref := open_element(ctx, key, style, default_theme().checkbox, name = name)
-	comm := get_last_comm(ctx.elements^, ref)
+	elem := get_element_ptr(ctx.elements, ref)
 
-	if comm.clicked {
+	if elem.last_comm.clicked {
 		checked^ = !checked^
 	}
 
@@ -315,7 +307,7 @@ checkbox :: proc(
 	}
 
 	close_element(ctx)
-	return comm
+	return elem.last_comm
 }
 
 image :: proc(

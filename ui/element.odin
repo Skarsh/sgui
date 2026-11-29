@@ -202,6 +202,13 @@ make_element_ref :: proc(elements: UI_Elements, slot: int) -> UI_Element_Ref {
 	return {idx = slot, gen = elements.gen[slot]}
 }
 
+// Never store the returned pointer across frames or expose it publicly
+@(private)
+@(require_results)
+get_element_ptr :: proc(elements: ^UI_Elements, ref: UI_Element_Ref) -> ^UI_Element {
+	return &elements.elements[deref(elements^, ref)]
+}
+
 @(require_results)
 find_element_by_key :: proc(elements: UI_Elements, key: UI_Key) -> (UI_Element_Ref, bool) {
 	if key == ui_key_null() {
