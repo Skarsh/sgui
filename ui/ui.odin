@@ -200,8 +200,8 @@ begin_2 :: proc(ctx: ^Context) {
 	// Widgets see the input from this frame.
 	// It is very important that this is the first thing that happens this frame
 	// to make sure that memory from the previous frame is valid for this to use.
-	if ctx.root_element != nil {
-		process_interaction(ctx)
+	if ctx.root_element_ref != NIL_REF {
+		process_interaction_2(ctx)
 	}
 
 	clear(&ctx.id_stack)

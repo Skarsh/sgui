@@ -1,13 +1,16 @@
 package ui
 
 import "core:container/small_array"
+import "core:fmt"
 import "core:hash"
+import "core:log"
 import "core:math"
 import "core:mem"
 import "core:testing"
 
 import base "../base"
 import textpkg "../text"
+import "../text/fixed_buffer"
 
 MAX_ELEMENTS :: 1024
 
@@ -750,13 +753,13 @@ tween_animations_2 :: proc(interaction: ^Interaction, elements: ^UI_Elements, dt
 			} else {
 				set_hot(elements, ref, math.clamp(hot - rate, 0, 1))
 			}
+		}
 
-			if .Active_Animation in flags {
-				if key == interaction.pressed_id {
-					set_active(elements, ref, math.clamp(active + rate, 0, 1))
-				} else {
-					set_active(elements, ref, math.clamp(active - rate, 0, 1))
-				}
+		if .Active_Animation in flags {
+			if key == interaction.pressed_id {
+				set_active(elements, ref, math.clamp(active + rate, 0, 1))
+			} else {
+				set_active(elements, ref, math.clamp(active - rate, 0, 1))
 			}
 		}
 	}
@@ -1467,6 +1470,263 @@ draw_all_elements_2 :: proc(ctx: ^Context, root_ref: UI_Element_Ref) {
 	for ref in next_tree_element(&iter) {
 		draw_element_2(ctx, ref)
 	}
+}
+
+Hit_Result_2 :: struct {
+	clickable:     UI_Element_Ref,
+	scrollable:    UI_Element_Ref,
+	focusable:     UI_Element_Ref,
+	hot_animation: UI_Element_Ref,
+}
+
+
+@(require_results)
+hit_test_2 :: proc(
+	elements: ^UI_Elements,
+	root_ref: UI_Element_Ref,
+	pos: base.Vector2i32,
+) -> Hit_Result_2 {
+
+	result: Hit_Result_2
+
+	iter := make_tree_iterator(elements, root_ref, .Reverse_Post_Order)
+	for ref in next_tree_element(&iter) {
+		in_clip_rect := base.point_in_rect(pos, get_clip_rect(elements^, ref))
+		in_element_rect := base.point_in_rect(pos, element_rect_2(elements^, ref))
+		if in_clip_rect && in_element_rect {
+			flags := get_config(elements^, ref).capability_flags
+
+			if result.clickable == NIL_REF && .Clickable in flags {
+				result.clickable = ref
+			}
+
+			if result.scrollable == NIL_REF && (.Scrollable_X in flags || .Scrollable_Y in flags) {
+				result.scrollable = ref
+			}
+
+			if result.focusable == NIL_REF && .Focusable in flags {
+				result.focusable = ref
+			}
+
+			if result.hot_animation == NIL_REF && .Hot_Animation in flags {
+				result.hot_animation = ref
+			}
+
+			if result.clickable != NIL_REF &&
+			   result.scrollable != NIL_REF &&
+			   result.focusable != NIL_REF &&
+			   result.hot_animation != NIL_REF {
+				break
+			}
+		}
+	}
+
+	return result
+}
+
+update_interaction_ids_2 :: proc(
+	interaction: ^Interaction,
+	elements: UI_Elements,
+	hit_result: Hit_Result_2,
+) {
+
+	interaction.clicked_id = {}
+
+	if hit_result.hot_animation != NIL_REF {
+		interaction.hot_id = get_key(elements, hit_result.hot_animation)
+	} else {
+		interaction.hot_id = {}
+	}
+
+	if base.is_mouse_pressed(interaction.input^, .Left) {
+		if hit_result.clickable != NIL_REF {
+			interaction.pressed_id = get_key(elements, hit_result.clickable)
+		} else {
+			interaction.pressed_id = {}
+		}
+
+		if hit_result.focusable != NIL_REF {
+			interaction.focused_id = get_key(elements, hit_result.focusable)
+		} else {
+			interaction.focused_id = {}
+		}
+	}
+
+	if base.is_mouse_released(interaction.input^, .Left) {
+		if hit_result.clickable != NIL_REF &&
+		   get_key(elements, hit_result.clickable) == interaction.pressed_id {
+			interaction.clicked_id = interaction.pressed_id
+		}
+		interaction.pressed_id = {}
+	}
+}
+
+apply_scroll_2 :: proc(
+	interaction: ^Interaction,
+	elements: ^UI_Elements,
+	scrollable_ref: UI_Element_Ref,
+) {
+	if scrollable_ref != NIL_REF {
+		flags := get_config(elements^, scrollable_ref).capability_flags
+		if .Scrollable_Y in flags {
+			if math.abs(interaction.input.scroll_delta.y) > 0 {
+				// TODO(Thomas): This should probably be per element
+				SCROLL_SPEED :: 30.0
+				offset_delta := f32(interaction.input.scroll_delta.y) * SCROLL_SPEED
+
+				scroll_region := get_scroll_region(elements^, scrollable_ref)
+				scroll_region.target_offset.y = math.clamp(
+					scroll_region.target_offset.y - offset_delta,
+					0,
+					scroll_region.max_offset.y,
+				)
+				set_scroll_region(elements, scrollable_ref, scroll_region)
+			}
+		}
+	}
+}
+
+dispatch_mouse_to_focused_2 :: proc(ctx: ^Context, focused_ref: UI_Element_Ref) {
+	it := &ctx.interaction
+
+	pressed := base.is_mouse_pressed(it.input^, .Left)
+	held := base.is_mouse_down(it.input^, .Left)
+
+	if pressed || held {
+		mouse_pos := base.Vec2{f32(it.input.mouse_pos.x), f32(it.input.mouse_pos.y)}
+		text_layout := get_text_layout_cache_entry(ctx.elements^, focused_ref).layout
+		origin := text_origin_2(ctx.elements^, focused_ref, text_layout)
+		start_pos := mouse_pos - origin
+
+		byte_pos := textpkg.text_layout_byte_pos_from_point(text_layout, start_pos)
+
+		state := get_text_state(ctx.elements^, focused_ref)
+		textpkg.text_cursor_set_caret(&state, textpkg.Cursor_Set_Caret{byte_pos, !pressed})
+		set_text_state(ctx.elements, focused_ref, state)
+	}
+}
+
+dispatch_keyboard_to_focused_2 :: proc(ctx: ^Context, focused_ref: UI_Element_Ref) {
+	interaction := &ctx.interaction
+	frame_allocator := ctx.frame_allocator
+
+	state := get_text_state(ctx.elements^, focused_ref)
+	defer set_text_state(ctx.elements, focused_ref, state)
+
+	// Text Input
+	if interaction.input.text_input.len > 0 {
+		text := string(interaction.input.text_input.data[:interaction.input.text_input.len])
+		text_buffer_error := textpkg.text_cursor_insert(&state, textpkg.Cursor_Insert{text = text})
+
+		switch text_buffer_error {
+		case fixed_buffer.Fixed_Buffer_Error.None, .Buffer_Full:
+		case mem.Allocator_Error.None:
+		case:
+			panic(fmt.tprintf("Error when inserting text into text buffer: %v", text_buffer_error))
+		}
+	}
+
+	// Key handling
+	keymod := interaction.input.keymod_down_bits
+	keys := interaction.input.key_pressed_bits
+
+	clipboard_command, text_handle_keys_error := textpkg.text_cursor_handle_keys(
+		&state,
+		keys,
+		keymod,
+	)
+
+	switch text_handle_keys_error {
+	case fixed_buffer.Fixed_Buffer_Error.None, .Buffer_Full:
+	case mem.Allocator_Error.None:
+	case:
+		panic(fmt.tprintf("Error when trying handling keys: %v", text_handle_keys_error))
+	}
+
+	switch clipboard_command {
+	case .None:
+	case .Copy:
+		_, copy_error := copy_selection_to_clipboard(
+			&state,
+			interaction.input.clipboard_text_procs,
+			frame_allocator,
+		)
+		if copy_error != nil {
+			log.error("Could not copy selection: ", copy_error)
+		}
+	case .Paste:
+		text_to_paste, clipboard_error :=
+			interaction.input.clipboard_text_procs.get_clipboard_text_proc(frame_allocator)
+		if clipboard_error == nil {
+			text_insert_err := textpkg.text_cursor_insert(
+				&state,
+				textpkg.Cursor_Insert{text = text_to_paste},
+			)
+			switch text_insert_err {
+			case fixed_buffer.Fixed_Buffer_Error.None, mem.Allocator_Error.None:
+			case .Buffer_Full:
+				log.error("Cannot paste because fixed buffer is full error:", text_insert_err)
+			case .Out_Of_Memory:
+				log.error("Cannot paste because of Out Of Memory error:", text_insert_err)
+			case:
+				panic(fmt.tprintf("Unexpected error, cannot proceed: %v", text_insert_err))
+			}
+		} else {
+			log.error("Failed to get clipboard text")
+		}
+	case .Cut:
+		switch v in state.variant {
+		case textpkg.Text_Edit_State:
+			copied, copy_error := copy_selection_to_clipboard(
+				&state,
+				interaction.input.clipboard_text_procs,
+				frame_allocator,
+			)
+			if copy_error != nil {
+				log.error("Failed to cut")
+			} else if copied {
+				textpkg.text_cursor_delete(&state, textpkg.Cursor_Delete{translation = .Left})
+			}
+		case textpkg.Text_Read_Only_State:
+		}
+	}
+}
+
+@(require_results)
+find_element_by_key :: proc(elements: UI_Elements, key: UI_Key) -> (UI_Element_Ref, bool) {
+	if key == ui_key_null() {
+		return NIL_REF, false
+	}
+
+	for i in 1 ..< MAX_ELEMENTS {
+		if elements.used[i] && elements.elements[i].key == key {
+			return make_element_ref(elements, i), true
+		}
+	}
+
+	return NIL_REF, false
+}
+
+process_interaction_2 :: proc(ctx: ^Context) {
+	mouse_pos := ctx.interaction.input.mouse_pos
+	hit_result := hit_test_2(ctx.elements, ctx.root_element_ref, mouse_pos)
+
+	update_interaction_ids_2(&ctx.interaction, ctx.elements^, hit_result)
+
+	if ctx.interaction.focused_id != ui_key_null() {
+		if focused_ref, found := find_element_by_key(ctx.elements^, ctx.interaction.focused_id);
+		   found &&
+		   get_last_frame_idx(ctx.elements^, focused_ref) == ctx.frame_idx &&
+		   .Selectable in get_config(ctx.elements^, focused_ref).capability_flags &&
+		   get_text_state(ctx.elements^, focused_ref).variant != nil {
+			dispatch_mouse_to_focused_2(ctx, focused_ref)
+			dispatch_keyboard_to_focused_2(ctx, focused_ref)
+		}
+	}
+
+	apply_scroll_2(&ctx.interaction, ctx.elements, hit_result.scrollable)
+
+	tween_animations_2(&ctx.interaction, ctx.elements, ctx.dt)
 }
 
 // ------------- Testing ------------- //
