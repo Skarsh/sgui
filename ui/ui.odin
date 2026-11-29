@@ -137,6 +137,10 @@ deinit :: proc(ctx: ^Context) {
 
 	// TODO(Thomas): The elements should probably be statically allocated and provided by the user
 	// so this is just temporary while refactoring to LAOTs is being done.
+	iter := make_element_iterator(ctx.elements)
+	for ref in next_element(&iter) {
+		deinit_element_resources_2(ctx.elements, ref, ctx.persistent_allocator)
+	}
 	free(ctx.elements, ctx.persistent_allocator)
 }
 
@@ -204,6 +208,8 @@ begin_2 :: proc(ctx: ^Context) {
 		process_interaction_2(ctx)
 	}
 
+	clear_hierarchy(ctx.elements)
+	ctx.root_element_ref = NIL_REF
 	clear(&ctx.id_stack)
 
 	ctx.frame_idx += 1
@@ -368,12 +374,8 @@ end_2 :: proc(ctx: ^Context) {
 
 	base.clear_input(ctx.interaction.input)
 
-	//prune_dead_elements(
-	//	&ctx.element_cache,
-	//	ctx.frame_idx,
-	//	ctx.persistent_allocator,
-	//	ctx.frame_allocator,
-	//)
+	prune_dead_elements_2(ctx.elements, ctx.frame_idx, ctx.persistent_allocator)
+
 }
 
 // Prunes dead elements from the cache and the hierarchy

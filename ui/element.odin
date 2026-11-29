@@ -6,6 +6,7 @@ import "core:hash"
 import "core:log"
 import "core:math"
 import "core:mem"
+import "core:strings"
 import "core:testing"
 
 import base "../base"
@@ -99,8 +100,39 @@ add_element :: proc(
 	}
 }
 
-// TODO(Thomas): Implement when needed, stubbed out for now
-remove_element :: proc(elements: ^UI_Elements, ref: UI_Element_Ref) {}
+remove_element :: proc(elements: ^UI_Elements, ref: UI_Element_Ref) {
+
+	slot := deref(elements^, ref)
+	current := &elements.elements[slot]
+
+	assert(current.first_child_idx == 0, "cannot remove element that still has children")
+
+	// Unlink from parent's circular sibling ring if attached
+	if current.parent_idx != 0 {
+		assert(current.next_sibling_idx != 0 && current.prev_sibling_idx != 0)
+		parent := &elements.elements[current.parent_idx]
+
+		if current.next_sibling_idx == slot &&
+		   current.next_sibling_idx == current.prev_sibling_idx {
+			// Only child
+			parent.first_child_idx = 0
+		} else {
+			if parent.first_child_idx == slot {
+				parent.first_child_idx = current.next_sibling_idx
+			}
+
+			prev_sib := &elements.elements[current.prev_sibling_idx]
+			prev_sib.next_sibling_idx = current.next_sibling_idx
+
+			next_sib := &elements.elements[current.next_sibling_idx]
+			next_sib.prev_sibling_idx = current.prev_sibling_idx
+		}
+	}
+
+	elements.used[slot] = false
+	elements.next_free[slot] = elements.first_free
+	elements.first_free = slot
+}
 
 attach_child :: proc(
 	elements: ^UI_Elements,
@@ -168,18 +200,28 @@ make_element_ref :: proc(elements: UI_Elements, slot: int) -> UI_Element_Ref {
 	return {idx = slot, gen = elements.gen[slot]}
 }
 
-NIL_REF: UI_Element_Ref = {}
+NIL_REF :: UI_Element_Ref{}
 
-// TODO(Thomas): Implement when needed, stubbed out for now
-Elements_Iterator :: struct {}
-
-// TODO(Thomas): Implement when needed, stubbed out for now
-make_element_iterator :: proc(elements: ^UI_Elements) -> Elements_Iterator {
-	return {}
+Elements_Iterator :: struct {
+	elements: ^UI_Elements,
+	idx:      int,
 }
 
-// TODO(Thomas): Implement when needed, stubbed out for now
+@(require_results)
+make_element_iterator :: proc(elements: ^UI_Elements) -> Elements_Iterator {
+	return {elements = elements, idx = 1}
+}
+
+@(require_results)
 next_element :: proc(iter: ^Elements_Iterator) -> (UI_Element_Ref, bool) {
+	for iter.idx < MAX_ELEMENTS {
+		current_idx := iter.idx
+		iter.idx += 1
+
+		if iter.elements.used[current_idx] {
+			return make_element_ref(iter.elements^, current_idx), true
+		}
+	}
 	return {}, false
 }
 
@@ -641,6 +683,38 @@ Comm_2 :: struct {
 	text:        string,
 }
 
+//@(require_results)
+//open_element_2 :: proc(
+//	ctx: ^Context,
+//	key: UI_Key,
+//	style: Style = {},
+//	default_style: Style = {},
+//	name: string = "",
+//) -> UI_Element_Ref {
+//
+//	final_config := resolve_style(ctx, style, default_style)
+//
+//	element_ref := add_element(ctx.elements, key, final_config, name)
+//
+//	assert(element_ref != NIL_REF)
+//
+//	if ctx.current_parent_ref != NIL_REF {
+//		attach_child(ctx.elements, ctx.current_parent_ref, element_ref)
+//	}
+//
+//	if !push(&ctx.element_ref_stack, element_ref) {
+//		panic("Unable to push element ref onto stack, panic")
+//	}
+//
+//	ctx.current_parent_ref = element_ref
+//
+//	comm := build_comm_2(&ctx.interaction, ctx.elements^, element_ref)
+//	set_last_comm(ctx.elements, element_ref, comm)
+//
+//	return element_ref
+//}
+
+// TODO(Thomas): No dynamic allocation is allowed, find a way to deal with this here.
 @(require_results)
 open_element_2 :: proc(
 	ctx: ^Context,
@@ -649,12 +723,69 @@ open_element_2 :: proc(
 	default_style: Style = {},
 	name: string = "",
 ) -> UI_Element_Ref {
-
 	final_config := resolve_style(ctx, style, default_style)
 
-	element_ref := add_element(ctx.elements, key, final_config, name)
+	for axis in base.Axis2 {
+		sizing := final_config.layout.sizing[axis]
+		fmt.assertf(
+			is_valid_sizing(sizing),
+			"invalid %v sizing for element %q: %v",
+			axis,
+			name,
+			sizing,
+		)
+	}
+
+	element_ref: UI_Element_Ref
+	if key == ui_key_null() {
+		cloned_name := ""
+		if name != "" {
+			alloc_err: mem.Allocator_Error
+			cloned_name, alloc_err = strings.clone(name, ctx.frame_allocator)
+			assert(alloc_err == .None)
+		}
+		element_ref = add_element(ctx.elements, key, final_config, cloned_name)
+	} else if cached_ref, found := find_element_by_key(ctx.elements^, key); found {
+		fmt.assertf(
+			ctx.frame_idx > get_last_frame_idx(ctx.elements^, cached_ref),
+			"adding two elements with the same id / key on the same frame is not allowed: " +
+			"key %v, new element name %q, existing element name %q",
+			key.hash,
+			name,
+			get_name(ctx.elements^, cached_ref),
+		)
+		element_ref = cached_ref
+	} else {
+		cloned_name := ""
+		if name != "" {
+			alloc_err: mem.Allocator_Error
+			cloned_name, alloc_err = strings.clone(name, ctx.persistent_allocator)
+			assert(alloc_err == .None)
+		}
+		element_ref = add_element(ctx.elements, key, final_config, cloned_name)
+	}
 
 	assert(element_ref != NIL_REF)
+
+	// Reset animations if this element was absent on the previous frame
+	// (check before updating last_frame_idx; using + 1 avoids u64 underflow at frame 0)
+	was_absent := get_last_frame_idx(ctx.elements^, element_ref) + 1 < ctx.frame_idx
+	if was_absent {
+		set_hot(ctx.elements, element_ref, 0)
+		set_active(ctx.elements, element_ref, 0)
+	}
+
+	set_last_frame_idx(ctx.elements, element_ref, ctx.frame_idx)
+	set_config(ctx.elements, element_ref, final_config)
+
+	size := get_size(ctx.elements^, element_ref)
+	if final_config.layout.sizing.x.kind == .Fixed {
+		size.x = final_config.layout.sizing.x.value
+	}
+	if final_config.layout.sizing.y.kind == .Fixed {
+		size.y = final_config.layout.sizing.y.value
+	}
+	set_size(ctx.elements, element_ref, size)
 
 	if ctx.current_parent_ref != NIL_REF {
 		attach_child(ctx.elements, ctx.current_parent_ref, element_ref)
@@ -671,6 +802,7 @@ open_element_2 :: proc(
 
 	return element_ref
 }
+
 
 close_element_2 :: proc(ctx: ^Context) {
 	ref, ok := pop(&ctx.element_ref_stack)
@@ -1729,6 +1861,63 @@ process_interaction_2 :: proc(ctx: ^Context) {
 	tween_animations_2(&ctx.interaction, ctx.elements, ctx.dt)
 }
 
+clear_hierarchy :: proc(elements: ^UI_Elements) {
+	for i in 1 ..< MAX_ELEMENTS {
+		if elements.used[i] {
+			elem := &elements.elements[i]
+			elem.parent_idx = 0
+			elem.first_child_idx = 0
+			elem.next_sibling_idx = 0
+			elem.prev_sibling_idx = 0
+		}
+	}
+}
+
+deinit_element_resources_2 :: proc(
+	elements: ^UI_Elements,
+	ref: UI_Element_Ref,
+	persistent_allocator: mem.Allocator,
+) {
+	if get_key(elements^, ref) == ui_key_null() {
+		return
+	}
+
+	name := get_name(elements^, ref)
+	if name != "" {
+		delete(name, persistent_allocator)
+	}
+
+	entry := get_text_layout_cache_entry(elements^, ref)
+	textpkg.deinit_text_layout(&entry.layout, persistent_allocator)
+
+	text_state := get_text_state(elements^, ref)
+	textpkg.deinit_text_state(&text_state)
+}
+
+prune_dead_elements_2 :: proc(
+	elements: ^UI_Elements,
+	frame_idx: u64,
+	persistent_allocator: mem.Allocator,
+) {
+	iter := make_element_iterator(elements)
+	for ref in next_element(&iter) {
+		key := get_key(elements^, ref)
+		last_frame_idx := get_last_frame_idx(elements^, ref)
+
+		is_dead: bool
+		if key == ui_key_null() {
+			is_dead = last_frame_idx < frame_idx
+		} else {
+			is_dead = last_frame_idx + 1 < frame_idx
+		}
+
+		if is_dead {
+			deinit_element_resources_2(elements, ref, persistent_allocator)
+			remove_element(elements, ref)
+		}
+	}
+}
+
 // ------------- Testing ------------- //
 
 @(private)
@@ -1837,6 +2026,75 @@ check_tree_traversal :: proc(
 		testing.expect_value(t, elem, NIL_REF, loc = loc)
 	}
 }
+
+@(private)
+check_live_elements :: proc(
+	t: ^testing.T,
+	elements: ^UI_Elements,
+	expected: []string,
+	loc := #caller_location,
+) {
+	iter := make_element_iterator(elements)
+
+	for expected_name in expected {
+		elem, ok := next_element(&iter)
+		if !testing.expect(t, ok, "elements iterator ended early", loc = loc) {
+			return
+		}
+
+		testing.expect_value(t, get_name(elements^, elem), expected_name, loc = loc)
+	}
+
+	for _ in 0 ..< 2 {
+		elem, ok := next_element(&iter)
+		testing.expect_value(t, ok, false, loc = loc)
+		testing.expect_value(t, elem, NIL_REF, loc = loc)
+	}
+}
+
+
+@(private)
+check_remove_children :: proc(
+	t: ^testing.T,
+	names: []string,
+	edges: []Tree_Edge,
+	to_remove: []string,
+	target: string,
+	expected_children: []string,
+	loc := #caller_location,
+) {
+	elements := new(UI_Elements)
+	defer free(elements)
+
+	build_test_tree(elements, names, edges)
+
+	for name in to_remove {
+		ref := find_ref_by_name(elements^, name)
+		remove_element(elements, ref)
+		testing.expect(
+			t,
+			!is_valid_ref(elements^, ref),
+			"removed ref should be invalid",
+			loc = loc,
+		)
+	}
+
+	target_ref := find_ref_by_name(elements^, target)
+	iter := make_child_element_iterator(elements, target_ref)
+
+	for expected_name in expected_children {
+		child, ok := next_child_element(&iter)
+		if !testing.expect(t, ok, "child iterator ended early after remove", loc = loc) {
+			return
+		}
+		testing.expect_value(t, get_name(elements^, child), expected_name, loc = loc)
+	}
+
+	child, ok := next_child_element(&iter)
+	testing.expect_value(t, ok, false, loc = loc)
+	testing.expect_value(t, child, NIL_REF, loc = loc)
+}
+
 
 @(test)
 test_child_iterator_no_children :: proc(t: ^testing.T) {
@@ -2085,4 +2343,51 @@ test_tree_iterator_reverse_postorder_subtree :: proc(t: ^testing.T) {
 
 	check_tree_traversal(t, .Reverse_Post_Order, names, edges, "a", {"a2_1", "a2", "a1", "a"})
 	check_tree_traversal(t, .Reverse_Post_Order, names, edges, "b", {"b"})
+}
+
+@(test)
+test_elements_iterator_and_generation_reuse :: proc(t: ^testing.T) {
+	elements := new(UI_Elements)
+	defer free(elements)
+	init_ui_elements(elements)
+
+	check_live_elements(t, elements, nil)
+
+	a := add_element(elements, {}, {}, "a")
+	b := add_element(elements, {}, {}, "b")
+	c := add_element(elements, {}, {}, "c")
+	check_live_elements(t, elements, {"a", "b", "c"})
+
+	remove_element(elements, b)
+	testing.expect(t, !is_valid_ref(elements^, b))
+	check_live_elements(t, elements, {"a", "c"})
+
+	// Reusing b's freed slot must bump generation so old ref b stays invalid
+	d := add_element(elements, {}, {}, "d")
+	testing.expect(t, is_valid_ref(elements^, d))
+	testing.expect(t, !is_valid_ref(elements^, b))
+	check_live_elements(t, elements, {"a", "d", "c"})
+
+	remove_element(elements, a)
+	remove_element(elements, c)
+	remove_element(elements, d)
+	check_live_elements(t, elements, nil)
+}
+
+@(test)
+test_remove_child_positions :: proc(t: ^testing.T) {
+	names := []string{"root", "a", "b", "c"}
+	edges := []Tree_Edge{{"root", "a"}, {"root", "b"}, {"root", "c"}}
+
+	// Remove first child
+	check_remove_children(t, names, edges, {"a"}, "root", {"b", "c"})
+
+	// Remove middle child
+	check_remove_children(t, names, edges, {"b"}, "root", {"a", "c"})
+
+	// Remove last child
+	check_remove_children(t, names, edges, {"c"}, "root", {"a", "b"})
+
+	// Remove all children
+	check_remove_children(t, names, edges, {"a", "b", "c"}, "root", nil)
 }
