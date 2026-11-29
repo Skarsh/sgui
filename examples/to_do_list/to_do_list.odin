@@ -218,7 +218,7 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 
 	ui.scrollbar(
 		ctx,
-		task_list_comm.element,
+		task_list_comm.element_ref,
 		.Y,
 		ui.Style {
 			sizing_x = ui.sizing_fixed(12),

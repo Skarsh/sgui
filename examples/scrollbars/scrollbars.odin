@@ -117,16 +117,16 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 		name = "horizontal_box_3",
 	)
 
-	horizontal_boxes_wrapper_element := horizontal_boxes_wrapper_comm.element
-	ui.scrollbar(ctx, horizontal_boxes_wrapper_element, .X, name = "horizontal_scrollbar")
+	horizontal_boxes_wrapper_ref := horizontal_boxes_wrapper_comm.element_ref
+	ui.scrollbar(ctx, horizontal_boxes_wrapper_ref, .X, name = "horizontal_scrollbar")
 
 	ui.end_container(ctx)
 
-	scroll_region := horizontal_boxes_wrapper_comm.element.scroll_region
+	scroll_region := ui.get_scroll_region(ctx.elements^, horizontal_boxes_wrapper_ref)
 	scroll_region_info_str := make_info_str(
 		data.horizontal_scroll_region_str_buf,
-		horizontal_boxes_wrapper_element.name,
-		horizontal_boxes_wrapper_element.size,
+		ui.get_name(ctx.elements^, horizontal_boxes_wrapper_ref),
+		ui.get_size(ctx.elements^, horizontal_boxes_wrapper_ref),
 		scroll_region,
 	)
 	ui.text(ctx, scroll_region_info_str, name = "scroll_box_1_scroll_region_info")
@@ -190,16 +190,16 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 		name = "vertical_box_3",
 	)
 
-	vertical_boxes_wrapper_element := vertical_boxes_wrapper_comm.element
-	ui.scrollbar(ctx, vertical_boxes_wrapper_element, name = "vertical_scrollbar", thickness = 15)
+	vertical_boxes_wrapper_ref := vertical_boxes_wrapper_comm.element_ref
+	ui.scrollbar(ctx, vertical_boxes_wrapper_ref, name = "vertical_scrollbar", thickness = 15)
 	ui.end_container(ctx)
 
-	vertical_boxes_scroll_region := vertical_boxes_wrapper_element.scroll_region
+	vertical_boxes_scroll_region := ui.get_scroll_region(ctx.elements^, vertical_boxes_wrapper_ref)
 
 	vertical_boxes_scroll_region_info_str := make_info_str(
 		data.vertical_scroll_region_str_buf,
-		vertical_boxes_wrapper_element.name,
-		vertical_boxes_wrapper_element.size,
+		ui.get_name(ctx.elements^, vertical_boxes_wrapper_ref),
+		ui.get_size(ctx.elements^, vertical_boxes_wrapper_ref),
 		vertical_boxes_scroll_region,
 	)
 

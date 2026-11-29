@@ -25,22 +25,22 @@ Color_Style :: [Color_Type]base.Color
 Context :: struct {
 	persistent_allocator: mem.Allocator,
 	frame_allocator:      mem.Allocator,
-	element_stack:        Stack(^UI_Element, ELEMENT_STACK_SIZE),
 	// Style stack for cascading styles. Use push_style/pop_style.
 	style_stack:          Stack(Style, STYLE_STACK_SIZE),
 	// Id stack for making unique keys
 	id_stack:             Stack(u64, ID_STACK_SIZE),
 	draw_state:           Draw_State,
-	current_parent:       ^UI_Element,
-	root_element:         ^UI_Element,
 	interaction:          Interaction,
-	element_cache:        map[UI_Key]^UI_Element,
 	frame_idx:            u64,
 	total_ns:             u64,
 	dt_ns:                u64,
 	dt:                   f32,
 	text_system:          textpkg.Text_System,
 	window_size:          [2]i32,
+	elements:             ^UI_Elements,
+	current_parent_ref:   UI_Element_Ref,
+	root_element_ref:     UI_Element_Ref,
+	element_ref_stack:    Stack(UI_Element_Ref, ELEMENT_STACK_SIZE),
 }
 
 Capability :: enum {
@@ -89,9 +89,11 @@ init :: proc(
 	ctx.frame_allocator = frame_allocator
 	ctx.window_size = screen_size
 
-	// TODO(Thomas): Pretty sure this can fail with allocation error as all other make procedures,
-	// and is actually returning the error in an upcoming Odin version?
-	ctx.element_cache = make(map[UI_Key]^UI_Element, persistent_allocator)
+	// TODO(Thomas): Not sure if allocating LAOTs array using persistent allocator is the best
+	// option, might be to have usage code specify the max number of elements, then pass in a
+	// statically allocated array.
+	ctx.elements = new(UI_Elements, persistent_allocator)
+	init_ui_elements(ctx.elements)
 
 	ts_err := textpkg.init_text_system(
 		&ctx.text_system,
@@ -102,46 +104,41 @@ init :: proc(
 	assert(ts_err == .None)
 
 	init_draw_state(&ctx.draw_state, draw_command_buffer)
-
-	init_interaction_alloc_err := init_interaction(&ctx.interaction, persistent_allocator)
-	assert(init_interaction_alloc_err == .None)
 }
 
 window_resize :: proc(ctx: ^Context, window_size: base.Vector2i32) {
 	ctx.window_size = window_size
 }
 
-// TODO(Thomas): When we figure out a better allocation scheme for persistent stuf
-// this can become better / cleaner.
 deinit :: proc(ctx: ^Context) {
-
 	// Deinit text system
 	textpkg.deinit_text_system(&ctx.text_system, ctx.persistent_allocator)
 
-	// Deinit interaction
-	deinit_interaction(&ctx.interaction)
-
-	for _, elem in ctx.element_cache {
-		if elem != nil {
-			free_element(elem, ctx.persistent_allocator)
-		}
+	// TODO(Thomas): The elements should probably be statically allocated and provided by the user
+	// so this is just temporary while refactoring to LAOTs is being done.
+	iter := make_element_iterator(ctx.elements)
+	for ref in next_element(&iter) {
+		deinit_element_resources(ctx.elements, ref, ctx.persistent_allocator)
 	}
-
-	delete(ctx.element_cache)
+	free(ctx.elements, ctx.persistent_allocator)
 }
 
-free_element :: proc(elem: ^UI_Element, allocator: mem.Allocator) {
-	if elem.children != nil {
-		delete(elem.children)
+deinit_element_resources :: proc(
+	elements: ^UI_Elements,
+	ref: UI_Element_Ref,
+	persistent_allocator: mem.Allocator,
+) {
+	elem := get_element_ptr(elements, ref)
+	if elem.key == ui_key_null() {
+		return
 	}
-	delete(elem.name)
 
-	textpkg.deinit_text_layout(&elem.text_layout_cache_entry.layout, allocator)
+	if elem.name != "" {
+		delete(elem.name, persistent_allocator)
+	}
 
+	textpkg.deinit_text_layout(&elem.text_layout_cache_entry.layout, persistent_allocator)
 	textpkg.deinit_text_state(&elem.text_state)
-
-	free_err := free(elem, allocator)
-	assert(free_err == .None)
 }
 
 begin :: proc(ctx: ^Context) {
@@ -149,10 +146,12 @@ begin :: proc(ctx: ^Context) {
 	// Widgets see the input from this frame.
 	// It is very important that this is the first thing that happens this frame
 	// to make sure that memory from the previous frame is valid for this to use.
-	if ctx.root_element != nil {
+	if ctx.root_element_ref != NIL_REF {
 		process_interaction(ctx)
 	}
 
+	clear_hierarchy(ctx.elements)
+	ctx.root_element_ref = NIL_REF
 	clear(&ctx.id_stack)
 
 	ctx.frame_idx += 1
@@ -164,7 +163,7 @@ begin :: proc(ctx: ^Context) {
 	reset_draw_state(&ctx.draw_state, ctx.window_size)
 
 	// Open the root element
-	root_element := open_element(
+	root_element_ref := open_element(
 		ctx,
 		ui_key_current_loc(),
 		Style {
@@ -175,14 +174,13 @@ begin :: proc(ctx: ^Context) {
 		name = "root",
 	)
 
-	//NOTE(Thomas): Root element size needs to be updated every frame, meaning not cached like other elements.
+	// NOTE(Thomas): Root element size needs to be updated every frame, meaning not cached like other elements.
 	// TODO(Thomas): We can maybe remove this special case by making the root be a NULL key type element, like a spacer.
-	if root_element != nil {
-		root_element.size.x = f32(ctx.window_size.x)
-		root_element.size.y = f32(ctx.window_size.y)
+	if root_element_ref != NIL_REF {
+		set_size(ctx.elements, root_element_ref, {f32(ctx.window_size.x), f32(ctx.window_size.y)})
 	}
 
-	ctx.root_element = root_element
+	ctx.root_element_ref = root_element_ref
 }
 
 end :: proc(ctx: ^Context) {
@@ -197,11 +195,11 @@ end :: proc(ctx: ^Context) {
 	// 8. Draw commands
 
 	// TODO(Thomas): Properly Log the name of the element that is not closed.
-	if ctx.element_stack.top != 1 {
+	if ctx.element_ref_stack.top != 1 {
 		panic(
 			fmt.tprintf(
 				"expected only the root element to be open at the end of the frame, got %v open",
-				ctx.element_stack.top,
+				ctx.element_ref_stack.top,
 			),
 		)
 	}
@@ -209,7 +207,7 @@ end :: proc(ctx: ^Context) {
 	if !is_empty(&ctx.id_stack) {
 		panic(
 			fmt.tprintf(
-				"expected the id_stack to be empty at the end of the frame, got %v oepn",
+				"expected the id_stack to be empty at the end of the frame, got %v open",
 				ctx.id_stack.top,
 			),
 		)
@@ -217,83 +215,58 @@ end :: proc(ctx: ^Context) {
 
 	// Close the root element
 	close_element(ctx)
-	assert(ctx.current_parent == nil)
+	assert(ctx.current_parent_ref == NIL_REF)
 
 	// Measure text sizes, intrinsic sizes of the text elements
-	measure_text_sizes(ctx, ctx.root_element)
+	measure_text_sizes(ctx, ctx.root_element_ref)
 
 	// Measure intrinsic widths
-	measure_intrinsic_size_for_axis(ctx.root_element, .X)
+	measure_intrinsic_size_for_axis(ctx.elements, ctx.root_element_ref, .X)
 
 	// Resolve dependent widths
-	resolve_width_alloc_err := resolve_dependent_sizes_for_axis(
-		ctx.root_element,
-		.X,
-		ctx.frame_allocator,
-	)
-	assert(resolve_width_alloc_err == .None)
+	resolve_dependent_sizes_for_axis(ctx.elements, ctx.root_element_ref, .X)
 
 	// Wrap text
-	wrap_text_alloc_err := wrap_text(ctx, ctx.root_element)
+	wrap_text_alloc_err := wrap_text(ctx, ctx.root_element_ref)
 	assert(wrap_text_alloc_err == .None)
 
 	// Measure intrinsic heights
-	measure_intrinsic_size_for_axis(ctx.root_element, .Y)
+	measure_intrinsic_size_for_axis(ctx.elements, ctx.root_element_ref, .Y)
 
 	// Resolve dependent heights
-	resolve_height_alloc_err := resolve_dependent_sizes_for_axis(
-		ctx.root_element,
-		.Y,
-		ctx.frame_allocator,
-	)
-	assert(resolve_height_alloc_err == .None)
+	resolve_dependent_sizes_for_axis(ctx.elements, ctx.root_element_ref, .Y)
 
-	update_layout_geometry(ctx, ctx.root_element)
+	update_layout_geometry(ctx, ctx.root_element_ref)
 
-	draw_all_elements(ctx)
+	draw_all_elements(ctx, ctx.root_element_ref)
 
 	base.clear_input(ctx.interaction.input)
 
-	prune_dead_elements(
-		&ctx.element_cache,
-		ctx.frame_idx,
-		ctx.persistent_allocator,
-		ctx.frame_allocator,
-	)
+	prune_dead_elements(ctx.elements, ctx.frame_idx, ctx.persistent_allocator)
 }
 
-// Prunes dead elements from the cache and the hierarchy
-// Dead elements are elements which hasn't been had their last_frame_idx
-// update in the last frame.
-// TODO(Thomas): How would proper error handling here look?
+// Prunes dead elements from the pool.
+// Temporary (null-key) elements are pruned after the frame they were created in.
+// Keyed elements get a 1-frame grace period before being pruned.
 prune_dead_elements :: proc(
-	element_cache: ^map[UI_Key]^UI_Element,
+	elements: ^UI_Elements,
 	frame_idx: u64,
 	persistent_allocator: mem.Allocator,
-	frame_allocator: mem.Allocator,
 ) {
-	Elem :: struct {
-		key:   UI_Key,
-		value: ^UI_Element,
-	}
+	iter := make_element_iterator(elements)
+	for ref in next_element(&iter) {
+		elem := get_element_ptr(elements, ref)
 
-	// Cannot alter map while iterating, so we make a free list
-	free_list, alloc_err := make([dynamic]Elem, frame_allocator)
-	assert(alloc_err == .None)
-
-	for key, elem in element_cache {
-		if elem != nil {
-			if elem.last_frame_idx < frame_idx - 1 {
-				_, alloc_err = append(&free_list, Elem{key, elem})
-				assert(alloc_err == .None)
-			}
+		is_dead: bool
+		if elem.key == ui_key_null() {
+			is_dead = elem.last_frame_idx < frame_idx
+		} else {
+			is_dead = elem.last_frame_idx + 1 < frame_idx
 		}
-	}
 
-	for elem in free_list {
-		delete_key(element_cache, elem.key)
-		if elem.value != nil {
-			free_element(elem.value, persistent_allocator)
+		if is_dead {
+			deinit_element_resources(elements, ref, persistent_allocator)
+			remove_element(elements, ref)
 		}
 	}
 }

@@ -46,11 +46,11 @@ test_fixed_sizing_updates_cached_element :: proc(t: ^testing.T) {
 	end(ctx)
 
 	// Verify Frame 1
-	if len(ctx.root_element.children) != 1 {
+	if count_children(ctx.elements, ctx.root_element_ref) != 1 {
 		testing.fail_now(t, "Frame 1: Element 'resizable_box' not found")
 	}
-	elem_f1 := ctx.root_element.children[0]
-	testing.expect_value(t, elem_f1.size.y, 100)
+	elem_f1 := get_first_child(ctx.elements^, ctx.root_element_ref)
+	testing.expect_value(t, get_size(ctx.elements^, elem_f1).y, 100)
 
 	// --- Frame 2: Update Configuration ---
 	data.element_height = 50
@@ -60,18 +60,19 @@ test_fixed_sizing_updates_cached_element :: proc(t: ^testing.T) {
 	end(ctx)
 
 	// Verify Frame 2
-	if len(ctx.root_element.children) != 1 {
+	if count_children(ctx.elements, ctx.root_element_ref) != 1 {
 		testing.fail_now(t, "Frame 2: Element 'resizable_box' not found")
 	}
-	elem_f2 := ctx.root_element.children[0]
+	elem_f2 := get_first_child(ctx.elements^, ctx.root_element_ref)
+	size_y := get_size(ctx.elements^, elem_f2).y
 
-	if !base.approx_equal(elem_f2.size.y, 50, EPSILON) {
+	if !base.approx_equal(size_y, 50, EPSILON) {
 		testing.fail_now(
 			t,
 			fmt.tprintf(
 				"Cache invalidation failed. Expected size 50, got %v.\n" +
 				"The cached element retained its old Fixed size despite new config.",
-				elem_f2.size.y,
+				size_y,
 			),
 		)
 	}
@@ -81,17 +82,19 @@ test_fixed_sizing_updates_cached_element :: proc(t: ^testing.T) {
 @(private)
 check_capability_flags :: proc(
 	t: ^testing.T,
-	element: ^UI_Element,
+	elements: UI_Elements,
+	ref: UI_Element_Ref,
 	expected: Capability_Flags,
 	loc := #caller_location,
 ) {
+	flags := get_config(elements, ref).capability_flags
 	testing.expectf(
 		t,
-		element.config.capability_flags == expected,
-		"%q: expected capabilites %v, got %v",
-		element.name,
+		flags == expected,
+		"%q: expected capabilities %v, got %v",
+		get_name(elements, ref),
 		expected,
-		element.config.capability_flags,
+		flags,
 		loc = loc,
 	)
 }
@@ -127,11 +130,18 @@ test_capabilities :: proc(t: ^testing.T) {
 	build_ui(ctx)
 	end(ctx)
 
-	if len(ctx.root_element.children) != 3 {
+	if count_children(ctx.elements, ctx.root_element_ref) != 3 {
 		testing.fail_now(t, "expected three elements under root")
 	}
-	check_capability_flags(t, ctx.root_element.children[0], {.Background})
-	check_capability_flags(t, ctx.root_element.children[1], Capability_Flags{})
-	check_capability_flags(t, ctx.root_element.children[2], {.Background, .Clickable})
+
+	iter := make_child_element_iterator(ctx.elements, ctx.root_element_ref)
+	child_0, ok_0 := next_child_element(&iter)
+	child_1, ok_1 := next_child_element(&iter)
+	child_2, ok_2 := next_child_element(&iter)
+	assert(ok_0 && ok_1 && ok_2)
+
+	check_capability_flags(t, ctx.elements^, child_0, {.Background})
+	check_capability_flags(t, ctx.elements^, child_1, Capability_Flags{})
+	check_capability_flags(t, ctx.elements^, child_2, {.Background, .Clickable})
 
 }
