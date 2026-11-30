@@ -27,6 +27,7 @@ Context :: struct {
 	frame_allocator:      mem.Allocator,
 	// Style stack for cascading styles. Use push_style/pop_style.
 	style_stack:          Stack(Style, STYLE_STACK_SIZE),
+	theme:                Theme,
 	// Id stack for making unique keys
 	id_stack:             Stack(u64, ID_STACK_SIZE),
 	draw_state:           Draw_State,
@@ -88,6 +89,7 @@ init :: proc(
 	ctx.persistent_allocator = persistent_allocator
 	ctx.frame_allocator = frame_allocator
 	ctx.window_size = screen_size
+	ctx.theme = default_theme()
 
 	// TODO(Thomas): Not sure if allocating LAOTs array using persistent allocator is the best
 	// option, might be to have usage code specify the max number of elements, then pass in a

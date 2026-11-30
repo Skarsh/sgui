@@ -10,7 +10,7 @@ import fixed_buffer "../text/fixed_buffer"
 
 spacer :: proc(ctx: ^Context, style: Style = {}, name: string = "") {
 	key := ui_key_null()
-	_ = open_element(ctx, key, style, default_theme().spacer, name = name)
+	_ = open_element(ctx, key, style, ctx.theme.spacer, name = name)
 	close_element(ctx)
 }
 
@@ -23,7 +23,7 @@ text :: proc(
 	loc := #caller_location,
 ) {
 	key := ui_key(ctx, id, loc)
-	ref := open_element(ctx, key, style, default_theme().text, name = name)
+	ref := open_element(ctx, key, style, ctx.theme.text, name = name)
 	element_equip_text(ctx.elements, ref, text)
 
 	elem := get_element_ptr(ctx.elements, ref)
@@ -47,7 +47,7 @@ button :: proc(
 	loc := #caller_location,
 ) -> Comm {
 	key := ui_key(ctx, id, loc)
-	ref := open_element(ctx, key, style, default_theme().button, name = name)
+	ref := open_element(ctx, key, style, ctx.theme.button, name = name)
 	element_equip_text(ctx.elements, ref, text)
 	close_element(ctx)
 
@@ -69,7 +69,7 @@ slider :: proc(
 	is_vert := axis == .Y
 
 	// Merge user thumb_style with theme default
-	resolved_thumb := merge_styles(default_theme().slider_thumb, thumb_style)
+	resolved_thumb := merge_styles(ctx.theme.slider_thumb, thumb_style)
 
 	// Set axis-dependent alignment if not explicitly set by user
 	if resolved_thumb.alignment_x == nil {
@@ -90,7 +90,7 @@ slider :: proc(
 	}
 
 	// Setup Track style
-	track_style := default_theme().slider
+	track_style := ctx.theme.slider
 	track_style.sizing_x = is_vert ? sizing_fixed(thumb_size.x) : sizing_grow()
 	track_style.sizing_y = is_vert ? sizing_grow() : sizing_fixed(thumb_size.y)
 
@@ -171,7 +171,7 @@ scrollbar :: proc(
 
 			thumb_radius := min(thumb_size.x, thumb_size.y) * 0.5
 
-			track_style := merge_styles(default_theme().scrollbar, style)
+			track_style := merge_styles(ctx.theme.scrollbar, style)
 
 			if mode, ok := track_style.position_mode.?; ok && mode == .Anchored {
 				if axis == .Y {
@@ -229,7 +229,7 @@ text_input :: proc(
 	loc := #caller_location,
 ) -> Comm {
 	key := ui_key(ctx, id, loc)
-	ref := open_element(ctx, key, style, default_theme().text_input, name = name)
+	ref := open_element(ctx, key, style, ctx.theme.text_input, name = name)
 	elem := get_element_ptr(ctx.elements, ref)
 
 	state := &elem.text_state
@@ -295,7 +295,7 @@ checkbox :: proc(
 	loc := #caller_location,
 ) -> Comm {
 	key := ui_key(ctx, id, loc)
-	ref := open_element(ctx, key, style, default_theme().checkbox, name = name)
+	ref := open_element(ctx, key, style, ctx.theme.checkbox, name = name)
 	elem := get_element_ptr(ctx.elements, ref)
 
 	if elem.last_comm.clicked {
@@ -319,7 +319,7 @@ image :: proc(
 	loc := #caller_location,
 ) -> Comm {
 	key := ui_key(ctx, id, loc)
-	ref := open_element(ctx, key, style, default_theme().image, name = name)
+	ref := open_element(ctx, key, style, ctx.theme.image, name = name)
 	element_equip_image(ctx.elements, ref, texture_id)
 	close_element(ctx)
 
