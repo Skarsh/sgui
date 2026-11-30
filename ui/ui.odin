@@ -174,7 +174,7 @@ begin :: proc(ctx: ^Context) {
 	reset_draw_state(&ctx.draw_state, ctx.window_size)
 
 	// Open the root element
-	root_element_ref := open_element(
+	ctx.root_element_ref = open_element(
 		ctx,
 		ui_key_current_loc(),
 		Style {
@@ -184,17 +184,6 @@ begin :: proc(ctx: ^Context) {
 		},
 		name = "root",
 	)
-
-	// NOTE(Thomas): Root element size needs to be updated every frame, meaning not cached like other elements.
-	// TODO(Thomas): We can maybe remove this special case by making the root be a NULL key type element, like a spacer.
-	if root_element_ref != NIL_REF {
-		get_element_ptr(ctx.elements, root_element_ref).size = {
-			f32(ctx.window_size.x),
-			f32(ctx.window_size.y),
-		}
-	}
-
-	ctx.root_element_ref = root_element_ref
 }
 
 end :: proc(ctx: ^Context) {
