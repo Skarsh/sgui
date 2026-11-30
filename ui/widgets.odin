@@ -195,6 +195,9 @@ scrollbar :: proc(
 				border_radius   = border_radius_all(thumb_radius),
 			}
 
+			thumb_name_buf: [128]u8
+			thumb_name := fmt.bprintf(thumb_name_buf[:], "%s_thumb", name)
+
 			comm = slider(
 				ctx,
 				offset,
@@ -204,7 +207,7 @@ scrollbar :: proc(
 				track_style,
 				thumb_style,
 				track_name = name,
-				thumb_name = fmt.tprintf("%s_thumb", name),
+				thumb_name = thumb_name,
 				id = id,
 				loc = loc,
 			)
