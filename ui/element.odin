@@ -68,7 +68,7 @@ add_element :: proc(
 	element_config: Element_Config,
 	name: string,
 ) -> UI_Element_Ref {
-	slot := find_empty(elements)
+	slot := elements.first_free
 
 	if b32(slot) {
 		// slot is the non-nil slot, so we can use it
@@ -171,10 +171,6 @@ clear_hierarchy :: proc(elements: ^UI_Elements) {
 			elem.prev_sibling_idx = 0
 		}
 	}
-}
-
-find_empty :: proc(elements: ^UI_Elements) -> int {
-	return elements.first_free
 }
 
 @(require_results)
@@ -425,17 +421,11 @@ next_tree_element :: proc(iter: ^Tree_Iterator) -> (UI_Element_Ref, bool) {
 	return curr_ref, true
 }
 
-// ---------- Getters and Setters ---------- //
+// ---------- Getters ---------- //
 
 @(require_results)
 get_name :: proc(elements: UI_Elements, ref: UI_Element_Ref) -> string {
 	return elements.elements[deref(elements, ref)].name
-}
-
-set_name :: proc(elements: ^UI_Elements, ref: UI_Element_Ref, name: string) {
-	if slot := deref(elements^, ref); b32(slot) {
-		elements.elements[slot].name = name
-	}
 }
 
 @(require_results)
@@ -443,21 +433,9 @@ get_key :: proc(elements: UI_Elements, ref: UI_Element_Ref) -> UI_Key {
 	return elements.elements[deref(elements, ref)].key
 }
 
-set_key :: proc(elements: ^UI_Elements, ref: UI_Element_Ref, key: UI_Key) {
-	if slot := deref(elements^, ref); b32(slot) {
-		elements.elements[slot].key = key
-	}
-}
-
 @(require_results)
 get_position :: proc(elements: UI_Elements, ref: UI_Element_Ref) -> base.Vec2 {
 	return elements.elements[deref(elements, ref)].position
-}
-
-set_position :: proc(elements: ^UI_Elements, ref: UI_Element_Ref, position: base.Vec2) {
-	if slot := deref(elements^, ref); b32(slot) {
-		elements.elements[slot].position = position
-	}
 }
 
 @(require_results)
@@ -465,51 +443,9 @@ get_size :: proc(elements: UI_Elements, ref: UI_Element_Ref) -> base.Vec2 {
 	return elements.elements[deref(elements, ref)].size
 }
 
-set_size :: proc(elements: ^UI_Elements, ref: UI_Element_Ref, size: base.Vec2) {
-	if slot := deref(elements^, ref); b32(slot) {
-		elements.elements[slot].size = size
-	}
-}
-
-@(require_results)
-get_text_content_size :: proc(elements: UI_Elements, ref: UI_Element_Ref) -> base.Vec2 {
-	return elements.elements[deref(elements, ref)].text_content_size
-}
-
-set_text_content_size :: proc(
-	elements: ^UI_Elements,
-	ref: UI_Element_Ref,
-	text_content_size: base.Vec2,
-) {
-	if slot := deref(elements^, ref); b32(slot) {
-		elements.elements[slot].text_content_size = text_content_size
-	}
-}
-
 @(require_results)
 get_scroll_region :: proc(elements: UI_Elements, ref: UI_Element_Ref) -> Scroll_Region {
 	return elements.elements[deref(elements, ref)].scroll_region
-}
-
-set_scroll_region :: proc(
-	elements: ^UI_Elements,
-	ref: UI_Element_Ref,
-	scroll_region: Scroll_Region,
-) {
-	if slot := deref(elements^, ref); b32(slot) {
-		elements.elements[slot].scroll_region = scroll_region
-	}
-}
-
-@(require_results)
-get_clip_rect :: proc(elements: UI_Elements, ref: UI_Element_Ref) -> base.Rect {
-	return elements.elements[deref(elements, ref)].clip_rect
-}
-
-set_clip_rect :: proc(elements: ^UI_Elements, ref: UI_Element_Ref, clip_rect: base.Rect) {
-	if slot := deref(elements^, ref); b32(slot) {
-		elements.elements[slot].clip_rect = clip_rect
-	}
 }
 
 @(require_results)
@@ -517,87 +453,9 @@ get_config :: proc(elements: UI_Elements, ref: UI_Element_Ref) -> Element_Config
 	return elements.elements[deref(elements, ref)].config
 }
 
-set_config :: proc(elements: ^UI_Elements, ref: UI_Element_Ref, config: Element_Config) {
-	if slot := deref(elements^, ref); b32(slot) {
-		elements.elements[slot].config = config
-	}
-}
-
-@(require_results)
-get_hot :: proc(elements: UI_Elements, ref: UI_Element_Ref) -> f32 {
-	return elements.elements[deref(elements, ref)].hot
-}
-
-set_hot :: proc(elements: ^UI_Elements, ref: UI_Element_Ref, hot: f32) {
-	if slot := deref(elements^, ref); b32(slot) {
-		elements.elements[slot].hot = hot
-	}
-}
-
-@(require_results)
-get_active :: proc(elements: UI_Elements, ref: UI_Element_Ref) -> f32 {
-	return elements.elements[deref(elements, ref)].active
-}
-
-set_active :: proc(elements: ^UI_Elements, ref: UI_Element_Ref, active: f32) {
-	if slot := deref(elements^, ref); b32(slot) {
-		elements.elements[slot].active = active
-	}
-}
-
 @(require_results)
 get_last_comm :: proc(elements: UI_Elements, ref: UI_Element_Ref) -> Comm {
 	return elements.elements[deref(elements, ref)].last_comm
-}
-
-set_last_comm :: proc(elements: ^UI_Elements, ref: UI_Element_Ref, last_comm: Comm) {
-	if slot := deref(elements^, ref); b32(slot) {
-		elements.elements[slot].last_comm = last_comm
-	}
-}
-
-@(require_results)
-get_last_frame_idx :: proc(elements: UI_Elements, ref: UI_Element_Ref) -> u64 {
-	return elements.elements[deref(elements, ref)].last_frame_idx
-}
-
-set_last_frame_idx :: proc(elements: ^UI_Elements, ref: UI_Element_Ref, last_frame_idx: u64) {
-	if slot := deref(elements^, ref); b32(slot) {
-		elements.elements[slot].last_frame_idx = last_frame_idx
-	}
-}
-
-@(require_results)
-get_text_state :: proc(elements: UI_Elements, ref: UI_Element_Ref) -> textpkg.Text_State {
-	return elements.elements[deref(elements, ref)].text_state
-}
-
-set_text_state :: proc(
-	elements: ^UI_Elements,
-	ref: UI_Element_Ref,
-	text_state: textpkg.Text_State,
-) {
-	if slot := deref(elements^, ref); b32(slot) {
-		elements.elements[slot].text_state = text_state
-	}
-}
-
-@(require_results)
-get_text_layout_cache_entry :: proc(
-	elements: UI_Elements,
-	ref: UI_Element_Ref,
-) -> textpkg.Text_Layout_Cache_Entry {
-	return elements.elements[deref(elements, ref)].text_layout_cache_entry
-}
-
-set_text_layout_cache_entry :: proc(
-	elements: ^UI_Elements,
-	ref: UI_Element_Ref,
-	text_layout_cache_entry: textpkg.Text_Layout_Cache_Entry,
-) {
-	if slot := deref(elements^, ref); b32(slot) {
-		elements.elements[slot].text_layout_cache_entry = text_layout_cache_entry
-	}
 }
 
 // ---------- Getters for child and parent fields ---------- //
@@ -619,26 +477,6 @@ get_first_child :: proc(elements: UI_Elements, ref: UI_Element_Ref) -> UI_Elemen
 		return NIL_REF
 	} else {
 		return make_element_ref(elements, elements.elements[slot].first_child_idx)
-	}
-}
-
-@(require_results)
-get_next_sibling :: proc(elements: UI_Elements, ref: UI_Element_Ref) -> UI_Element_Ref {
-	slot := deref(elements, ref)
-	if elements.elements[slot].next_sibling_idx == 0 {
-		return NIL_REF
-	} else {
-		return make_element_ref(elements, elements.elements[slot].next_sibling_idx)
-	}
-}
-
-@(require_results)
-get_prev_sibling :: proc(elements: UI_Elements, ref: UI_Element_Ref) -> UI_Element_Ref {
-	slot := deref(elements, ref)
-	if elements.elements[slot].prev_sibling_idx == 0 {
-		return NIL_REF
-	} else {
-		return make_element_ref(elements, elements.elements[slot].prev_sibling_idx)
 	}
 }
 

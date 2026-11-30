@@ -177,7 +177,10 @@ begin :: proc(ctx: ^Context) {
 	// NOTE(Thomas): Root element size needs to be updated every frame, meaning not cached like other elements.
 	// TODO(Thomas): We can maybe remove this special case by making the root be a NULL key type element, like a spacer.
 	if root_element_ref != NIL_REF {
-		set_size(ctx.elements, root_element_ref, {f32(ctx.window_size.x), f32(ctx.window_size.y)})
+		get_element_ptr(ctx.elements, root_element_ref).size = {
+			f32(ctx.window_size.x),
+			f32(ctx.window_size.y),
+		}
 	}
 
 	ctx.root_element_ref = root_element_ref
