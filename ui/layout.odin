@@ -173,18 +173,8 @@ element_equip_image :: proc(
 }
 
 @(require_results)
-calc_child_gap :: proc(elements: ^UI_Elements, ref: UI_Element_Ref) -> f32 {
-	flow_children: int
-	iter := make_child_element_iterator(elements, ref)
-	for child_ref in next_child_element(&iter) {
-		child := get_element_ptr(elements, child_ref)
-		if child.config.layout.position_mode == .Flow {
-			flow_children += 1
-		}
-	}
-
-	elem := get_element_ptr(elements, ref)
-	result := max(f32(flow_children - 1), 0) * elem.config.layout.child_gap
+calc_child_gap :: proc(flow_children: int, child_gap: f32) -> f32 {
+	result := max(f32(flow_children - 1), 0) * child_gap
 	assert(result >= 0, "child_gap must be >= 0")
 	return result
 }
@@ -455,8 +445,8 @@ resolve_grow_sizes_for_children :: proc(
 	elem := get_element_ptr(elements, ref)
 	main_axis := is_main_axis(elem.config.layout.layout_direction, axis)
 	content := content_box(elements, ref)
-	child_gap := calc_child_gap(elements, ref)
-	available := content.size[axis] - child_gap
+	available := content.size[axis]
+	flow_children := 0
 
 	sharing: small_array.Small_Array(MAX_ELEMENTS, UI_Element_Ref)
 
@@ -467,6 +457,7 @@ resolve_grow_sizes_for_children :: proc(
 		sizing := child.config.layout.sizing[axis]
 
 		if main_axis && child.config.layout.position_mode == .Flow {
+			flow_children += 1
 			available -= margins
 			if sizing.kind == .Grow && sizing.grow_factor > 0 {
 				ok := small_array.append_elem(&sharing, child_ref)
@@ -479,6 +470,8 @@ resolve_grow_sizes_for_children :: proc(
 			child.size[axis] = clamp_to_sizing(content.size[axis] - margins, sizing)
 		}
 	}
+
+	available -= calc_child_gap(flow_children, elem.config.layout.child_gap)
 
 	unresolved := small_array.slice(&sharing)
 	progress := true
@@ -835,10 +828,12 @@ measure_flow_content_size :: proc(
 	dir := elem.config.layout.layout_direction
 	main_axis, cross_axis := get_main_and_cross_axis(dir)
 
+	flow_children := 0
 	iter := make_child_element_iterator(elements, ref)
 	for child_ref in next_child_element(&iter) {
 		child := get_element_ptr(elements, child_ref)
 		if child.config.layout.position_mode == .Flow {
+			flow_children += 1
 			child_margin := child.config.layout.margin
 			margin_main := get_margin_sum_for_axis(child_margin, main_axis)
 			margin_cross := get_margin_sum_for_axis(child_margin, cross_axis)
@@ -851,7 +846,7 @@ measure_flow_content_size :: proc(
 		}
 	}
 
-	content_size[main_axis] += calc_child_gap(elements, ref)
+	content_size[main_axis] += calc_child_gap(flow_children, elem.config.layout.child_gap)
 	return
 }
 
