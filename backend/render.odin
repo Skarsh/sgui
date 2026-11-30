@@ -15,12 +15,11 @@ Render_Data :: union {
 }
 
 Render_Context :: struct {
-	window:        ^Window,
-	window_api:    Window_API,
-	renderer_type: Renderer_Type,
-	render_data:   Render_Data,
-	font_atlas:    Font_Atlas,
-	allocator:     mem.Allocator,
+	window:      ^Window,
+	window_api:  Window_API,
+	render_data: Render_Data,
+	font_atlas:  Font_Atlas,
+	allocator:   mem.Allocator,
 }
 
 init_render_ctx :: proc(
@@ -37,7 +36,6 @@ init_render_ctx :: proc(
 	ctx.window = window
 	ctx.window_api = window_api
 	ctx.allocator = allocator
-	ctx.renderer_type = renderer_type
 
 	if !init_font_atlas(&ctx.font_atlas, font_configs, 1024, 1024, allocator, scratch_allocator) {
 		log.error("Failed to init font atlas")
@@ -45,15 +43,19 @@ init_render_ctx :: proc(
 		return false
 	}
 
-	renderer_ok := init_opengl(
-		&ctx.render_data,
-		window,
-		window_api,
-		window_size,
-		ctx.font_atlas,
-		allocator,
-		scratch_allocator,
-	)
+	renderer_ok: bool
+	switch renderer_type {
+	case .OpenGL:
+		renderer_ok = init_opengl(
+			&ctx.render_data,
+			window,
+			window_api,
+			window_size,
+			ctx.font_atlas,
+			allocator,
+			scratch_allocator,
+		)
+	}
 
 	if !renderer_ok {
 		ctx^ = {}
@@ -64,31 +66,31 @@ init_render_ctx :: proc(
 }
 
 deinit_render_ctx :: proc(ctx: ^Render_Context) {
-	switch ctx.renderer_type {
-	case .OpenGL:
-		deinit_opengl(&ctx.render_data.(OpenGL_Render_Data))
+	switch &data in ctx.render_data {
+	case OpenGL_Render_Data:
+		deinit_opengl(&data)
 	}
 }
 
 render_resize :: proc(render_ctx: ^Render_Context, width, height: i32) {
-	switch render_ctx.renderer_type {
-	case .OpenGL:
-		opengl_resize(&render_ctx.render_data.(OpenGL_Render_Data), width, height)
+	switch &data in render_ctx.render_data {
+	case OpenGL_Render_Data:
+		opengl_resize(&data, width, height)
 	}
 }
 
 render_begin :: proc(render_ctx: ^Render_Context) {
-	switch render_ctx.renderer_type {
-	case .OpenGL:
-		opengl_render_begin(&render_ctx.render_data.(OpenGL_Render_Data))
+	switch &data in render_ctx.render_data {
+	case OpenGL_Render_Data:
+		opengl_render_begin(&data)
 	}
 }
 
 // TODO(Thomas): The command_stack could just be a member of render_ctx instead??
 render_end :: proc(render_ctx: ^Render_Context, command_queue: []ui.Draw_Command) {
-	switch render_ctx.renderer_type {
-	case .OpenGL:
-		opengl_render_end(&render_ctx.render_data.(OpenGL_Render_Data), command_queue)
+	switch &data in render_ctx.render_data {
+	case OpenGL_Render_Data:
+		opengl_render_end(&data, command_queue)
 	}
 
 	render_ctx.window_api.swap_window(render_ctx.window.handle)
