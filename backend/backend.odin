@@ -142,9 +142,7 @@ init_ctx :: proc(
 		font_configs[i].user_data = &desc.font_ctx
 	}
 
-	io := Io{}
-	init_io(&io, platform_api, &ctx.window.size, input, app_callbacks)
-	ctx.io = io
+	init_io(&ctx.io, platform_api, &ctx.window.size, input, app_callbacks)
 
 	return true
 }

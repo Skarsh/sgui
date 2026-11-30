@@ -54,7 +54,7 @@ init_io :: proc(
 	window_size: ^base.Vector2i32,
 	input: ^base.Input,
 	app_callbacks: App_Callbacks,
-) -> bool {
+) {
 	assert_platform_api(platform_api)
 
 	frequency := platform_api.get_perf_freq()
@@ -73,8 +73,6 @@ init_io :: proc(
 	io.input = input
 	io.window_size = window_size
 	io.app_callbacks = app_callbacks
-
-	return true
 }
 
 
