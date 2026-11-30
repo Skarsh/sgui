@@ -115,7 +115,7 @@ window_resize :: proc(ctx: ^Context, window_size: base.Vector2i32) {
 
 deinit :: proc(ctx: ^Context) {
 	// Deinit text system
-	textpkg.deinit_text_system(&ctx.text_system, ctx.persistent_allocator)
+	textpkg.deinit_text_system(&ctx.text_system)
 
 	// TODO(Thomas): The elements should probably be statically allocated and provided by the user
 	// so this is just temporary while refactoring to LAOTs is being done.

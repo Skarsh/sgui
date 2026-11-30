@@ -432,6 +432,12 @@ Text_Layout_Params :: struct {
 	wrap_mode:       Text_Wrap_Mode,
 }
 
+Text_Layout_Cache_Entry :: struct {
+	text_hash: u64,
+	params:    Text_Layout_Params,
+	layout:    Text_Layout,
+}
+
 
 // TODO(Thomas): We need to think about good allocation strategies here,
 // can we get away with an arena, e.g. the frame arena?

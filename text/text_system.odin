@@ -26,9 +26,9 @@ init_text_system :: proc(
 	ts.measurement = measurement
 	ts.fonts = make([dynamic]Font_Cache, allocator) or_return
 
-	for config, i in font_configs {
+	for config in font_configs {
 		fc: Font_Cache
-		init_font_cache(&fc, i, measurement, config, allocator) or_return
+		init_font_cache(&fc, measurement, config, allocator)
 		append(&ts.fonts, fc) or_return
 	}
 
@@ -37,7 +37,7 @@ init_text_system :: proc(
 	return nil
 }
 
-deinit_text_system :: proc(ts: ^Text_System, allocator: mem.Allocator) {
+deinit_text_system :: proc(ts: ^Text_System) {
 	for &fc in ts.fonts {
 		delete(fc.extended)
 	}
@@ -54,12 +54,10 @@ Font_Cache :: struct {
 
 init_font_cache :: proc(
 	fc: ^Font_Cache,
-	font_id: int,
 	measurement: Text_Measurement,
 	font_config: base.Font_Config,
 	allocator: mem.Allocator,
-) -> mem.Allocator_Error {
-
+) {
 	fc.extended = make(map[rune]Codepoint_Metrics, allocator)
 
 	vertical_metrics := measurement.measure_text_proc("", font_config.user_data)
@@ -74,8 +72,6 @@ init_font_cache :: proc(
 	for i in 0 ..< ASCII_TABLE_LEN {
 		fc.ascii[i] = measurement.measure_codepoint_proc(rune(i), font_config.user_data)
 	}
-
-	return nil
 }
 
 @(require_results)
@@ -95,26 +91,6 @@ glyph_metrics :: proc(ts: ^Text_System, font_id: int, r: rune) -> Codepoint_Metr
 	fc.extended[r] = m
 
 	return m
-}
-
-@(require_results)
-ascent :: proc(ts: ^Text_System, font_id: int) -> (ascent: f32, ok: bool) {
-	if font_id >= 0 && font_id < len(ts.fonts) {
-		fc := &ts.fonts[font_id]
-		ascent = fc.ascent
-		ok = true
-	}
-	return
-}
-
-@(require_results)
-descent :: proc(ts: ^Text_System, font_id: int) -> (descent: f32, ok: bool) {
-	if font_id >= 0 && font_id < len(ts.fonts) {
-		fc := &ts.fonts[font_id]
-		descent = fc.descent
-		ok = true
-	}
-	return
 }
 
 @(require_results)
