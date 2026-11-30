@@ -145,6 +145,14 @@ deinit_element_resources :: proc(
 }
 
 begin :: proc(ctx: ^Context) {
+	// Checked here rather than in end() so callers can use `defer pop_style(ctx)`
+	// in the same scope as begin()/end().
+	fmt.assertf(
+		small_array.len(ctx.style_stack) == 0,
+		"expected style_stack to be empty at the start of the frame, got %v open",
+		small_array.len(ctx.style_stack),
+	)
+
 	// Interaction runs against the tree that was laid out last frame.
 	// Widgets see the input from this frame.
 	// It is very important that this is the first thing that happens this frame
