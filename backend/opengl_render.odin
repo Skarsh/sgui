@@ -33,7 +33,7 @@ set_and_enable_vertex_attributes :: proc($T: typeid) {
 
 	for name, i in info.names[:info.field_count] {
 
-		field := reflect.struct_field_by_name(Vertex, name)
+		field := reflect.struct_field_by_name(T, name)
 		type := field.type
 
 		idx = u32(i)
