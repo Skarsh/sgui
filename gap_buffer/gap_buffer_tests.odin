@@ -287,8 +287,10 @@ test_peek_rune_at :: proc(t: ^testing.T) {
 	check_peek_rune(t, "Hé世", 1, 'é', 2)
 	check_peek_rune(t, "Hé世", 3, '世', 3)
 
-	// Past the end
+	// Out of range
+	check_peek_rune(t, "abc", -1, utf8.RUNE_ERROR, 0)
 	check_peek_rune(t, "abc", 3, utf8.RUNE_ERROR, 0)
+	check_peek_rune(t, "", 0, utf8.RUNE_ERROR, 0)
 }
 
 @(test)

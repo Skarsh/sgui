@@ -140,16 +140,16 @@ get_byte_at :: proc(gb: Gap_Buffer, pos: int) -> (u8, bool) {
 
 @(require_results)
 peek_rune_at :: proc(gb: Gap_Buffer, byte_idx: int) -> (r: rune, width: int) {
+	if byte_idx < 0 || byte_idx >= byte_length(gb) {
+		return utf8.RUNE_ERROR, 0
+	}
+
 	if byte_idx < gb.start {
-		return utf8.decode_rune(gb.buf[byte_idx:])
+		return utf8.decode_rune(gb.buf[byte_idx:gb.start])
 	}
+
 	physical_idx := byte_idx + gap_size(gb)
-
-	if physical_idx < len(gb.buf) {
-		return utf8.decode_rune(gb.buf[physical_idx:])
-	}
-
-	return utf8.RUNE_ERROR, 0
+	return utf8.decode_rune(gb.buf[physical_idx:])
 }
 
 // Grows the buffer when out of space
