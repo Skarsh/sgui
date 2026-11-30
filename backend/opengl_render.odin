@@ -161,7 +161,6 @@ OpenGL_Render_Data :: struct {
 	font_texture:        OpenGL_Texture,
 	proj:                linalg.Matrix4f32,
 	image_texture_state: Image_Texture_State,
-	scissor_stack:       [dynamic]base.Rect,
 }
 
 MAX_QUADS :: 10_000
@@ -308,8 +307,6 @@ init_opengl :: proc(
 		current_id = -1,
 	}
 
-	data.scissor_stack = make([dynamic]base.Rect, allocator)
-
 	render_data^ = data
 	return true
 }
@@ -325,7 +322,6 @@ deinit_opengl :: proc(render_data: ^OpenGL_Render_Data) {
 
 opengl_resize :: proc(render_data: ^OpenGL_Render_Data, width, height: i32) {
 	gl.Viewport(0, 0, width, height)
-	gl.Scissor(0, 0, width, height)
 	render_data.proj = linalg.matrix_ortho3d_f32(0, f32(width), f32(height), 0, -1, 1)
 	render_data.window_size.x = width
 	render_data.window_size.y = height
@@ -344,8 +340,6 @@ opengl_render_end :: proc(render_data: ^OpenGL_Render_Data, command_queue: []ui.
 	}
 
 	slice.sort_by(command_queue[:], compare_draw_commands)
-
-	clear(&render_data.scissor_stack)
 
 	quad_count: i32
 
