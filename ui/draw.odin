@@ -161,17 +161,20 @@ draw_element :: proc(ctx: ^Context, ref: UI_Element_Ref) {
 		for row in text_layout.rows {
 			if show_text_interaction {
 				sel_rect := textpkg.text_layout_row_selection_rect(text_layout, row, selection)
-				draw_rect(
-					draw_state,
-					base.Rect {
-						x = i32(start_pos.x + sel_rect.x),
-						y = i32(start_pos.y + sel_rect.y),
-						w = i32(sel_rect.w),
-						h = i32(sel_rect.h),
-					},
-					base.fill_color(255, 255, 255, 128),
-					z_index = 0,
-				)
+				// Prevent making zero-sized draw commands for unselected rows or a collapsed caret
+				if sel_rect.w > 0 && sel_rect.h > 0 {
+					draw_rect(
+						draw_state,
+						base.Rect {
+							x = i32(start_pos.x + sel_rect.x),
+							y = i32(start_pos.y + sel_rect.y),
+							w = i32(sel_rect.w),
+							h = i32(sel_rect.h),
+						},
+						base.fill_color(255, 255, 255, 128),
+						z_index = 0,
+					)
+				}
 			}
 
 			draw_text(
