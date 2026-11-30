@@ -1,6 +1,7 @@
 package ui
 
 import "base:runtime"
+import "core:container/small_array"
 import "core:hash"
 import "core:mem"
 
@@ -59,22 +60,22 @@ hash_u64 :: proc(val: u64, seed: u64 = FNV_OFFSET) -> u64 {
 
 @(require_results)
 current_id_seed :: proc(ctx: ^Context) -> u64 {
-	seed, ok := peek(&ctx.id_stack)
-	if !ok {
-		seed = FNV_OFFSET
+	ids := small_array.slice(&ctx.id_stack)
+	if len(ids) == 0 {
+		return FNV_OFFSET
 	}
-	return seed
+	return ids[len(ids) - 1]
 }
 
 push_id_int :: proc(ctx: ^Context, i: int) {
 	h := hash_u64(u64(i), current_id_seed(ctx))
-	push_ok := push(&ctx.id_stack, h)
+	push_ok := small_array.push_back(&ctx.id_stack, h)
 	assert(push_ok, "id nesting is deeper than ID_STACK_SIZE allows")
 }
 
 push_id_string :: proc(ctx: ^Context, id: string) {
 	h := hash_string(id, current_id_seed(ctx))
-	push_ok := push(&ctx.id_stack, h)
+	push_ok := small_array.push_back(&ctx.id_stack, h)
 	assert(push_ok, "id nesting is deeper than ID_STACK_SIZE allows")
 }
 
@@ -84,6 +85,6 @@ push_id :: proc {
 }
 
 pop_id :: proc(ctx: ^Context) {
-	_, pop_ok := pop(&ctx.id_stack)
+	_, pop_ok := small_array.pop_back_safe(&ctx.id_stack)
 	assert(pop_ok, "pop_id without a matching push_id")
 }

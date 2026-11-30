@@ -1,5 +1,6 @@
 package ui
 
+import "core:container/small_array"
 import "core:math"
 
 import base "../base"
@@ -140,8 +141,8 @@ Style :: struct {
 resolve_style :: proc(ctx: ^Context, style: Style, default_style: Style = {}) -> Element_Config {
 	// Start with default, merge stack styles, then user style
 	resolved := default_style
-	for i: i32 = 1; i <= ctx.style_stack.top; i += 1 {
-		resolved = merge_styles(resolved, ctx.style_stack.items[i])
+	for stack_style in small_array.slice(&ctx.style_stack) {
+		resolved = merge_styles(resolved, stack_style)
 	}
 	resolved = merge_styles(resolved, style)
 
@@ -207,8 +208,8 @@ resolve_capability_flags :: proc(ctx: ^Context, style, default_style: Style) -> 
 	}
 
 	// Add flags from style_stack
-	for i: i32 = 1; i <= ctx.style_stack.top; i += 1 {
-		if flags, ok := ctx.style_stack.items[i].capability_flags.?; ok {
+	for stack_style in small_array.slice(&ctx.style_stack) {
+		if flags, ok := stack_style.capability_flags.?; ok {
 			result |= flags
 		}
 	}
@@ -380,12 +381,12 @@ merge_styles :: proc(a, b: Style) -> Style {
 // Push a Style onto the style stack.
 // Use with defer pop_style(ctx) to ensure proper cleanup.
 push_style :: proc(ctx: ^Context, style: Style) {
-	push_ok := push(&ctx.style_stack, style)
+	push_ok := small_array.push_back(&ctx.style_stack, style)
 	assert(push_ok, "style nesting is deeper than STYLE_STACK_SIZE allows")
 }
 
 // Pop a Style from the style stack.
 pop_style :: proc(ctx: ^Context) {
-	_, pop_ok := pop(&ctx.style_stack)
+	_, pop_ok := small_array.pop_back_safe(&ctx.style_stack)
 	assert(pop_ok, "pop_style without a matching push_style")
 }

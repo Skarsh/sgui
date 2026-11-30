@@ -210,7 +210,7 @@ calculate_element_size_for_axis :: proc(
 }
 
 close_element :: proc(ctx: ^Context) {
-	ref, ok := pop(&ctx.element_ref_stack)
+	ref, ok := small_array.pop_back_safe(&ctx.element_ref_stack)
 	assert(ok)
 	if ok {
 		ctx.current_parent_ref = get_parent(ctx.elements^, ref)
@@ -295,7 +295,7 @@ open_element :: proc(
 		attach_child(ctx.elements, ctx.current_parent_ref, element_ref)
 	}
 
-	if !push(&ctx.element_ref_stack, element_ref) {
+	if !small_array.push_back(&ctx.element_ref_stack, element_ref) {
 		panic("Unable to push element ref onto stack, panic")
 	}
 

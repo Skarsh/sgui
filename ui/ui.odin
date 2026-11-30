@@ -1,5 +1,6 @@
 package ui
 
+import "core:container/small_array"
 import "core:fmt"
 import "core:mem"
 
@@ -26,10 +27,10 @@ Context :: struct {
 	persistent_allocator: mem.Allocator,
 	frame_allocator:      mem.Allocator,
 	// Style stack for cascading styles. Use push_style/pop_style.
-	style_stack:          Stack(Style, STYLE_STACK_SIZE),
+	style_stack:          small_array.Small_Array(STYLE_STACK_SIZE, Style),
 	theme:                Theme,
 	// Id stack for making unique keys
-	id_stack:             Stack(u64, ID_STACK_SIZE),
+	id_stack:             small_array.Small_Array(ID_STACK_SIZE, u64),
 	draw_state:           Draw_State,
 	interaction:          Interaction,
 	frame_idx:            u64,
@@ -41,7 +42,7 @@ Context :: struct {
 	elements:             ^UI_Elements,
 	current_parent_ref:   UI_Element_Ref,
 	root_element_ref:     UI_Element_Ref,
-	element_ref_stack:    Stack(UI_Element_Ref, ELEMENT_STACK_SIZE),
+	element_ref_stack:    small_array.Small_Array(ELEMENT_STACK_SIZE, UI_Element_Ref),
 }
 
 Capability :: enum {
@@ -154,7 +155,7 @@ begin :: proc(ctx: ^Context) {
 
 	clear_hierarchy(ctx.elements)
 	ctx.root_element_ref = NIL_REF
-	clear(&ctx.id_stack)
+	small_array.clear(&ctx.id_stack)
 
 	ctx.frame_idx += 1
 
@@ -200,20 +201,20 @@ end :: proc(ctx: ^Context) {
 	// 8. Draw commands
 
 	// TODO(Thomas): Properly Log the name of the element that is not closed.
-	if ctx.element_ref_stack.top != 1 {
+	if small_array.len(ctx.element_ref_stack) != 1 {
 		panic(
 			fmt.tprintf(
 				"expected only the root element to be open at the end of the frame, got %v open",
-				ctx.element_ref_stack.top,
+				small_array.len(ctx.element_ref_stack),
 			),
 		)
 	}
 
-	if !is_empty(&ctx.id_stack) {
+	if small_array.len(ctx.id_stack) != 0 {
 		panic(
 			fmt.tprintf(
 				"expected the id_stack to be empty at the end of the frame, got %v open",
-				ctx.id_stack.top,
+				small_array.len(ctx.id_stack),
 			),
 		)
 	}
