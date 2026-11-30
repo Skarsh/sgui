@@ -151,69 +151,69 @@ scrollbar :: proc(
 ) -> Comm {
 	comm := Comm{}
 
-	target_elem := get_element_ptr(ctx.elements, target)
-	scroll := &target_elem.scroll_region
+	if target != NIL_REF {
+		target_elem := get_element_ptr(ctx.elements, target)
+		scroll := &target_elem.scroll_region
 
-	if target != NIL_REF &&
-	   scroll.max_offset[axis] > 1.0 + EPSILON &&
-	   scroll.content_size[axis] > EPSILON {
-		viewport_len := target_elem.size[axis]
-		content_len := scroll.content_size[axis]
-		max_offset := scroll.max_offset[axis]
+		if scroll.max_offset[axis] > 1.0 + EPSILON && scroll.content_size[axis] > EPSILON {
+			viewport_len := target_elem.size[axis]
+			content_len := scroll.content_size[axis]
+			max_offset := scroll.max_offset[axis]
 
-		offset := &scroll.offset[axis]
-		offset^ = clamp(offset^, 0, max_offset)
+			offset := &scroll.offset[axis]
+			offset^ = clamp(offset^, 0, max_offset)
 
-		view_ratio := viewport_len / content_len
-		thumb_length := max(20.0, viewport_len * view_ratio)
+			view_ratio := viewport_len / content_len
+			thumb_length := max(20.0, viewport_len * view_ratio)
 
-		thumb_size := base.Vec2{thickness, thickness}
-		thumb_size[axis] = thumb_length
+			thumb_size := base.Vec2{thickness, thickness}
+			thumb_size[axis] = thumb_length
 
-		thumb_radius := min(thumb_size.x, thumb_size.y) * 0.5
+			thumb_radius := min(thumb_size.x, thumb_size.y) * 0.5
 
-		track_style := merge_styles(default_theme().scrollbar, style)
+			track_style := merge_styles(default_theme().scrollbar, style)
 
-		if mode, ok := track_style.position_mode.?; ok && mode == .Anchored {
-			if axis == .Y {
-				track_style.sizing_y = sizing_percent(1.0)
-				if track_style.alignment_x == nil {
-					track_style.alignment_x = .Right
-				}
-			} else {
-				track_style.sizing_x = sizing_percent(1.0)
-				if track_style.alignment_y == nil {
-					track_style.alignment_y = .Bottom
+			if mode, ok := track_style.position_mode.?; ok && mode == .Anchored {
+				if axis == .Y {
+					track_style.sizing_y = sizing_percent(1.0)
+					if track_style.alignment_x == nil {
+						track_style.alignment_x = .Right
+					}
+				} else {
+					track_style.sizing_x = sizing_percent(1.0)
+					if track_style.alignment_y == nil {
+						track_style.alignment_y = .Bottom
+					}
 				}
 			}
-		}
 
-		thumb_style := Style {
-			sizing_x        = sizing_fixed(thumb_size.x),
-			sizing_y        = sizing_fixed(thumb_size.y),
-			background_fill = base.fill_color(80, 80, 80),
-			border_fill     = base.TRANSPARENT,
-			border_radius   = border_radius_all(thumb_radius),
-		}
+			thumb_style := Style {
+				sizing_x        = sizing_fixed(thumb_size.x),
+				sizing_y        = sizing_fixed(thumb_size.y),
+				background_fill = base.fill_color(80, 80, 80),
+				border_fill     = base.TRANSPARENT,
+				border_radius   = border_radius_all(thumb_radius),
+			}
 
-		comm = slider(
-			ctx,
-			offset,
-			0,
-			max_offset,
-			axis,
-			track_style,
-			thumb_style,
-			track_name = name,
-			thumb_name = fmt.tprintf("%s_thumb", name),
-			id = id,
-			loc = loc,
-		)
+			comm = slider(
+				ctx,
+				offset,
+				0,
+				max_offset,
+				axis,
+				track_style,
+				thumb_style,
+				track_name = name,
+				thumb_name = fmt.tprintf("%s_thumb", name),
+				id = id,
+				loc = loc,
+			)
 
-		// Sync the target_offset if the user is interacting with the scrollbar.
-		// This prevents the layout animation from pulling the view back to the old position.
-		if comm.held || comm.clicked {
-			scroll.target_offset[axis] = offset^
+			// Sync the target_offset if the user is interacting with the scrollbar.
+			// This prevents the layout animation from pulling the view back to the old position.
+			if comm.held || comm.clicked {
+				scroll.target_offset[axis] = offset^
+			}
 		}
 	}
 
