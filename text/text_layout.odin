@@ -465,6 +465,9 @@ layout_text :: proc(
 	style_analysis(paragraphs[:], &text_runs) or_return
 
 	glyphs := make([dynamic]Glyph, persistent_allocator) or_return
+	defer if alloc_err != .None {
+		delete(glyphs)
+	}
 
 	// TODO(Thomas): Missing passing / retrieving right data types to/from bidi_analysis
 	bidi_analysis()
@@ -477,6 +480,9 @@ layout_text :: proc(
 	find_linebreak_candidates(paragraphs[:], glyphs[:], &linebreak_candidates) or_return
 
 	rows := make([dynamic]Positioned_Row, persistent_allocator) or_return
+	defer if alloc_err != .None {
+		delete(rows)
+	}
 	// TODO(Thomas): Do more error handling here if line height is not ok?
 	line_height, line_height_ok := font_line_height(ts, params.font_id)
 	assert(line_height_ok)
