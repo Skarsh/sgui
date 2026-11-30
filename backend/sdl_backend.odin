@@ -30,6 +30,8 @@ sdl_get_clipboard_text :: proc(allocator: mem.Allocator) -> (string, base.Clipbo
 	return str, nil
 }
 
+// TODO(Thomas): Decide if clipboard procs should take a fixed `scratch: []u8` buffer
+// instead of an allocator (currently backed by the up-front frame_arena).
 @(require_results)
 sdl_set_clipboard_text :: proc(text: string, allocator: mem.Allocator) -> base.Clipboard_Error {
 	c_str, alloc_err := strings.clone_to_cstring(text, allocator)
@@ -37,7 +39,7 @@ sdl_set_clipboard_text :: proc(text: string, allocator: mem.Allocator) -> base.C
 	if alloc_err != .None {
 		return alloc_err
 	}
-
+	defer delete(c_str, allocator)
 
 	if sdl.SetClipboardText(c_str) != 0 {
 		return .Set_Failed
