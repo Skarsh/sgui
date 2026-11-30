@@ -252,7 +252,6 @@ Child_Iterator :: struct {
 	idx:             int,
 	first_child_idx: int,
 	visited:         int,
-	has_next:        bool,
 }
 
 @(require_results)
@@ -260,38 +259,32 @@ make_child_element_iterator :: proc(
 	elements: ^UI_Elements,
 	parent_ref: UI_Element_Ref,
 ) -> Child_Iterator {
-	first_child_ref := get_first_child(elements^, parent_ref)
-	has_next: bool
+	first_child := elements.elements[deref(elements^, parent_ref)].first_child_idx
 
-	if first_child_ref != NIL_REF {
-		has_next = true
-	}
-
-	return {elements, first_child_ref.idx, first_child_ref.idx, 0, has_next}
+	return {elements = elements, idx = first_child, first_child_idx = first_child, visited = 0}
 }
 
 @(require_results)
 next_child_element :: proc(iter: ^Child_Iterator) -> (UI_Element_Ref, bool) {
-	if iter.has_next {
-		assert(iter.visited < MAX_ELEMENTS)
 
-		child_ref := make_element_ref(iter.elements^, iter.idx)
-		assert(is_valid_ref(iter.elements^, child_ref))
-		sib_idx := get_next_sibling(iter.elements^, child_ref).idx
-
-		// Next sibling idx is the same as first child, so we would wrap around on next.
-		if sib_idx == iter.first_child_idx {
-			iter.has_next = false
-		} else {
-			iter.idx = sib_idx
-		}
-
-		iter.visited += 1
-
-		return child_ref, true
-	} else {
+	if iter.idx == 0 {
 		return NIL_REF, false
 	}
+
+	assert(iter.visited < MAX_ELEMENTS)
+	iter.visited += 1
+
+	child_ref := make_element_ref(iter.elements^, iter.idx)
+	assert(is_valid_ref(iter.elements^, child_ref))
+
+	next := iter.elements.elements[iter.idx].next_sibling_idx
+	if next == iter.first_child_idx {
+		iter.idx = 0
+	} else {
+		iter.idx = next
+	}
+
+	return child_ref, true
 }
 
 Traversal_Order :: enum {
