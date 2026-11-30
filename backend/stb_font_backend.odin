@@ -93,12 +93,12 @@ stb_measure_codepoint :: proc(codepoint: rune, user_data: rawptr) -> textpkg.Cod
 		space_width := f32(advance_width) * scale
 		return textpkg.Codepoint_Metrics {
 			width = base.calculate_tab_width(space_width),
-			left_bearing = f32(left_side_bearing),
+			left_bearing = f32(left_side_bearing) * scale,
 		}
 	}
 
 	stbtt.GetCodepointHMetrics(&ctx.font_info, codepoint, &advance_width, &left_side_bearing)
 	width := f32(advance_width) * scale
 
-	return textpkg.Codepoint_Metrics{width = f32(width), left_bearing = f32(left_side_bearing)}
+	return textpkg.Codepoint_Metrics{width = width, left_bearing = f32(left_side_bearing) * scale}
 }
