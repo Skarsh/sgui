@@ -410,29 +410,14 @@ opengl_render_end :: proc(render_data: ^OpenGL_Render_Data, command_queue: []ui.
 			y := val.y
 			start_x := x
 
-			start_y :=
-				y + render_data.font_atlas.font_descs[val.font_id].font_ctx.font_metrics.ascent
+			font_metrics := render_data.font_atlas.font_descs[val.font_id].font_ctx.font_metrics
+			start_y := y + font_metrics.ascent
 
 			if _, is_gradient := val.fill.(base.Gradient); is_gradient {
 				panic("TODO: Implement gradient text")
 			}
 
 			fill_colors := fill_to_colors(val.fill)
-
-			// Measure space width once for tab character handling
-			space_x := f32(0)
-			space_y := f32(0)
-			space_quad, space_found := get_glyph_quad(
-				&render_data.font_atlas,
-				val.font_id,
-				' ',
-				&space_x,
-				&space_y,
-			)
-			space_width: f32 = 0
-			if space_found {
-				space_width = space_quad.x_advance
-			}
 
 			// TODO(Thomas): This is not how it should be eventually.
 			// There should be enough information in the glyph for the renderer
@@ -444,7 +429,7 @@ opengl_render_end :: proc(render_data: ^OpenGL_Render_Data, command_queue: []ui.
 
 				// Handle tab character by advancing cursor without rendering
 				if glyph.codepoint == '\t' {
-					start_x += base.calculate_tab_width(space_width)
+					start_x += base.calculate_tab_width(font_metrics.space_width)
 					continue
 				}
 

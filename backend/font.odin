@@ -13,13 +13,14 @@ import stbtt "vendor:stb/truetype"
 FIRST_PACKED_CODEPOINT :: 32
 NUM_PACKED_CODEPOINTS :: 256
 
-// Ascent, descent and line_gap are stored
+// Ascent, descent, line_gap, and space_width are stored
 // as scaled to pixel values.
 Font_Metrics :: struct {
-	scale:    f32,
-	ascent:   f32,
-	descent:  f32,
-	line_gap: f32,
+	scale:       f32,
+	ascent:      f32,
+	descent:     f32,
+	line_gap:    f32,
+	space_width: f32,
 }
 
 Bitmap :: struct {
@@ -140,16 +141,15 @@ get_font_metrics :: proc(font_info: ^stbtt.fontinfo, font_size: f32) -> Font_Met
 	ascent, descent, line_gap: i32
 	stbtt.GetFontVMetrics(font_info, &ascent, &descent, &line_gap)
 
-	// Scale Font VMetrics by scale
-	scaled_ascent := f32(ascent) * scale
-	scaled_descent := f32(descent) * scale
-	scaled_line_gap := f32(line_gap) * scale
+	space_advance: i32
+	stbtt.GetCodepointHMetrics(font_info, ' ', &space_advance, nil)
 
 	return Font_Metrics {
-		scale = scale,
-		ascent = scaled_ascent,
-		descent = scaled_descent,
-		line_gap = scaled_line_gap,
+		scale       = scale,
+		ascent      = f32(ascent) * scale,
+		descent     = f32(descent) * scale,
+		line_gap    = f32(line_gap) * scale,
+		space_width = f32(space_advance) * scale,
 	}
 }
 
@@ -173,7 +173,6 @@ packed_char_index :: proc(codepoint: rune) -> (idx: i32, found: bool) {
 Glyph_Quad :: struct {
 	x0, y0, s0, t0: f32, // top-left
 	x1, y1, s1, t1: f32, // bottom-right
-	x_advance:      f32,
 }
 
 
@@ -207,7 +206,7 @@ get_glyph_quad :: proc(
 		true,
 	)
 
-	glyph_quad := Glyph_Quad{q.x0, q.y0, q.s0, q.t0, q.x1, q.y1, q.s1, q.t1, x^}
+	glyph_quad := Glyph_Quad{q.x0, q.y0, q.s0, q.t0, q.x1, q.y1, q.s1, q.t1}
 
 	return glyph_quad, found
 }

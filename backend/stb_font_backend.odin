@@ -53,17 +53,12 @@ stb_measure_text :: proc(text: string, user_data: rawptr) -> textpkg.Text_Metric
 	line_gap := font_metrics.line_gap
 	line_height := f32(ascent - descent + line_gap)
 
-	// Measure space width once for tab character handling
-	space_advance, space_bearing: i32
-	stbtt.GetCodepointHMetrics(&ctx.font_info, ' ', &space_advance, &space_bearing)
-	space_width := f32(space_advance) * scale
-
 	advance_width, left_side_bearing: i32
 	width: f32
 	for r in text {
 		// Handle tab character with proper width
 		if r == '\t' {
-			width += base.calculate_tab_width(space_width)
+			width += base.calculate_tab_width(font_metrics.space_width)
 			continue
 		}
 
@@ -89,11 +84,9 @@ stb_measure_codepoint :: proc(codepoint: rune, user_data: rawptr) -> textpkg.Cod
 	// glyphs, caret position etc. The width comes from ' ', same as stb_measure_text
 	// and the renderer use.
 	if codepoint == '\t' {
-		stbtt.GetCodepointHMetrics(&ctx.font_info, ' ', &advance_width, &left_side_bearing)
-		space_width := f32(advance_width) * scale
 		return textpkg.Codepoint_Metrics {
-			width = base.calculate_tab_width(space_width),
-			left_bearing = f32(left_side_bearing) * scale,
+			width = base.calculate_tab_width(font_metrics.space_width),
+			left_bearing = 0,
 		}
 	}
 
