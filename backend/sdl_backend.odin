@@ -141,95 +141,66 @@ create_sdl_platform_api :: proc() -> Platform_API {
 	}
 }
 
+@(private = "file")
+SDL_Key_Mapping :: struct {
+	sdl_key: sdl.Keycode,
+	ui_key:  base.Key,
+}
+
+// TODO(Thomas): Complete more of this table
+@(private = "file", rodata)
+sdl_key_table := [?]SDL_Key_Mapping {
+	{.ESCAPE, .Escape},
+	{.TAB, .Tab},
+	{.RETURN, .Return},
+	{.HOME, .Home},
+	{.END, .End},
+	{.PAGEUP, .Page_Up},
+	{.PAGEDOWN, .Page_Down},
+	{.DELETE, .Delete},
+	{.INSERT, .Insert},
+	{.UP, .Up},
+	{.DOWN, .Down},
+	{.LEFT, .Left},
+	{.RIGHT, .Right},
+	{.LSHIFT, .Left_Shift},
+	{.RSHIFT, .Right_Shift},
+	{.BACKSPACE, .Backspace},
+	{.A, .A},
+	{.B, .B},
+	{.C, .C},
+	{.D, .D},
+	{.E, .E},
+	{.F, .F},
+	{.G, .G},
+	{.H, .H},
+	{.I, .I},
+	{.J, .J},
+	{.K, .K},
+	{.L, .L},
+	{.M, .M},
+	{.N, .N},
+	{.O, .O},
+	{.P, .P},
+	{.Q, .Q},
+	{.R, .R},
+	{.S, .S},
+	{.T, .T},
+	{.U, .U},
+	{.V, .V},
+	{.W, .W},
+	{.X, .X},
+	{.Y, .Y},
+	{.Z, .Z},
+}
+
 sdl_key_to_ui_key :: proc(sdl_key: sdl.Keycode) -> base.Key {
 	key := base.Key.Unknown
-	// TODO(Thomas): Complete more of this switch
-	// TODO(Thomas): What about a table instead of a giant switch like this?
-	#partial switch sdl_key {
-	case .ESCAPE:
-		key = base.Key.Escape
-	case .TAB:
-		key = base.Key.Tab
-	case .RETURN:
-		key = base.Key.Return
-	case .HOME:
-		key = base.Key.Home
-	case .END:
-		key = base.Key.End
-	case .PAGEUP:
-		key = base.Key.Page_Up
-	case .PAGEDOWN:
-		key = base.Key.Page_Down
-	case .DELETE:
-		key = base.Key.Delete
-	case .INSERT:
-		key = base.Key.Insert
-	case .UP:
-		key = base.Key.Up
-	case .DOWN:
-		key = base.Key.Down
-	case .LEFT:
-		key = base.Key.Left
-	case .RIGHT:
-		key = base.Key.Right
-	case .LSHIFT:
-		key = base.Key.Left_Shift
-	case .RSHIFT:
-		key = base.Key.Right_Shift
-	case .BACKSPACE:
-		key = base.Key.Backspace
-	case .A:
-		key = base.Key.A
-	case .B:
-		key = base.Key.B
-	case .C:
-		key = base.Key.C
-	case .D:
-		key = base.Key.D
-	case .E:
-		key = base.Key.E
-	case .F:
-		key = base.Key.F
-	case .G:
-		key = base.Key.G
-	case .H:
-		key = base.Key.H
-	case .I:
-		key = base.Key.I
-	case .J:
-		key = base.Key.J
-	case .K:
-		key = base.Key.K
-	case .L:
-		key = base.Key.L
-	case .M:
-		key = base.Key.M
-	case .N:
-		key = base.Key.N
-	case .O:
-		key = base.Key.O
-	case .P:
-		key = base.Key.P
-	case .Q:
-		key = base.Key.Q
-	case .R:
-		key = base.Key.R
-	case .S:
-		key = base.Key.S
-	case .T:
-		key = base.Key.T
-	case .U:
-		key = base.Key.U
-	case .V:
-		key = base.Key.V
-	case .W:
-		key = base.Key.W
-	case .X:
-		key = base.Key.X
-	case .Y:
-		key = base.Key.Y
-	case .Z:
-		key = base.Key.Z
+	for entry in sdl_key_table {
+		if entry.sdl_key == sdl_key {
+			key = entry.ui_key
+			break
+		}
 	}
 	return key
 }
