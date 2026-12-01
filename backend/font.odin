@@ -30,8 +30,7 @@ Bitmap :: struct {
 
 Font_Desc :: struct {
 	font_ctx:     STB_Font_Context,
-	packed_chars: []stbtt.packedchar,
-	pack_range:   stbtt.pack_range,
+	packed_chars: [NUM_PACKED_CODEPOINTS]stbtt.packedchar,
 }
 
 // TODO(Thomas): Ideally we'd want this to be library agnostic,
@@ -39,31 +38,6 @@ Font_Desc :: struct {
 Font_Atlas :: struct {
 	font_descs: []Font_Desc,
 	bitmap:     Bitmap,
-}
-
-@(require_results)
-init_font_desc :: proc(
-	desc: ^Font_Desc,
-	font_config: base.Font_Config,
-	first_unicode_codepoint_in_range: i32,
-	num_chars: i32,
-	allocator: mem.Allocator,
-) -> bool {
-
-	if !init_stb_font_ctx(&desc.font_ctx, font_config.path, font_config.size, allocator) {
-		return false
-	}
-
-	packed_chars := make([]stbtt.packedchar, num_chars, allocator)
-	desc.packed_chars = packed_chars
-	desc.pack_range = stbtt.pack_range {
-		font_size                        = font_config.size,
-		first_unicode_codepoint_in_range = first_unicode_codepoint_in_range,
-		chardata_for_range               = raw_data(packed_chars),
-		num_chars                        = num_chars,
-	}
-
-	return true
 }
 
 @(require_results)
@@ -79,11 +53,10 @@ init_font_atlas :: proc(
 	atlas.font_descs = make([]Font_Desc, len(font_configs), allocator)
 
 	for &desc, i in atlas.font_descs {
-		if !init_font_desc(
-			&desc,
-			font_configs[i],
-			FIRST_PACKED_CODEPOINT,
-			NUM_PACKED_CODEPOINTS,
+		if !init_stb_font_ctx(
+			&desc.font_ctx,
+			font_configs[i].path,
+			font_configs[i].size,
 			allocator,
 		) {
 			atlas^ = {}
@@ -103,11 +76,18 @@ init_font_atlas :: proc(
 }
 
 pack_fonts :: proc(atlas: ^Font_Atlas, scratch_allocator: mem.Allocator) {
-	total_rects: int
-	for desc in atlas.font_descs {
-		total_rects += int(desc.pack_range.num_chars)
-	}
+	total_rects := len(atlas.font_descs) * NUM_PACKED_CODEPOINTS
 	rects := make([]stbrp.Rect, total_rects, scratch_allocator)
+	pack_ranges := make([]stbtt.pack_range, len(atlas.font_descs), scratch_allocator)
+
+	for &desc, i in atlas.font_descs {
+		pack_ranges[i] = stbtt.pack_range {
+			font_size                        = desc.font_ctx.font_size,
+			first_unicode_codepoint_in_range = FIRST_PACKED_CODEPOINT,
+			chardata_for_range               = raw_data(desc.packed_chars[:]),
+			num_chars                        = NUM_PACKED_CODEPOINTS,
+		}
+	}
 
 	pack_ctx := stbtt.pack_context{}
 	pack_begin_ok := stbtt.PackBegin(
@@ -124,30 +104,31 @@ pack_fonts :: proc(atlas: ^Font_Atlas, scratch_allocator: mem.Allocator) {
 	stbtt.PackSetOversampling(&pack_ctx, 1, 1)
 
 	offset: int
-	for &desc in atlas.font_descs {
+	for &desc, i in atlas.font_descs {
 		n := stbtt.PackFontRangesGatherRects(
 			&pack_ctx,
 			&desc.font_ctx.font_info,
-			&desc.pack_range,
+			&pack_ranges[i],
 			1,
 			raw_data(rects[offset:]),
 		)
-		assert(int(n) == int(desc.pack_range.num_chars))
+		assert(int(n) == NUM_PACKED_CODEPOINTS)
 		offset += int(n)
 	}
 
 	stbtt.PackFontRangesPackRects(&pack_ctx, raw_data(rects), i32(offset))
 
 	offset = 0
-	for &desc in atlas.font_descs {
-		stbtt.PackFontRangesRenderIntoRects(
+	for &desc, i in atlas.font_descs {
+		render_ok := stbtt.PackFontRangesRenderIntoRects(
 			&pack_ctx,
 			&desc.font_ctx.font_info,
-			&desc.pack_range,
+			&pack_ranges[i],
 			1,
 			raw_data(rects[offset:]),
 		)
-		offset += int(desc.pack_range.num_chars)
+		assert(bool(render_ok), "font atlas is too small to fit all packed glyphs")
+		offset += NUM_PACKED_CODEPOINTS
 	}
 
 	stbtt.PackEnd(&pack_ctx)
