@@ -127,13 +127,7 @@ main :: proc() {
 		font_configs = {
 			base.Font_Config{"data/fonts/JetBrains_Mono/JetBrainsMono-Regular.ttf", 48, nil},
 		},
-		platform_api = {
-			get_perf_counter = backend.sdl_get_perf_counter,
-			get_perf_freq = backend.sdl_get_perf_freq,
-			get_clipboard_text = backend.sdl_get_clipboard_text,
-			set_clipboard_text = backend.sdl_set_clipboard_text,
-			poll_events = backend.sdl_poll_events,
-		},
+		platform_api = backend.create_sdl_platform_api(),
 		window_api = backend.create_sdl_window_api(),
 		memory = app_memory,
 		allocator = context.allocator,

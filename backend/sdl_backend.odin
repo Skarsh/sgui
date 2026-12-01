@@ -131,6 +131,16 @@ create_sdl_window_api :: proc() -> Window_API {
 	}
 }
 
+create_sdl_platform_api :: proc() -> Platform_API {
+	return Platform_API {
+		get_perf_counter = sdl_get_perf_counter,
+		get_perf_freq = sdl_get_perf_freq,
+		get_clipboard_text = sdl_get_clipboard_text,
+		set_clipboard_text = sdl_set_clipboard_text,
+		poll_events = sdl_poll_events,
+	}
+}
+
 sdl_key_to_ui_key :: proc(sdl_key: sdl.Keycode) -> base.Key {
 	key := base.Key.Unknown
 	// TODO(Thomas): Complete more of this switch
