@@ -123,7 +123,6 @@ pack_fonts :: proc(atlas: ^Font_Atlas, scratch_allocator: mem.Allocator) {
 
 	stbtt.PackSetOversampling(&pack_ctx, 1, 1)
 
-	offsets := make([dynamic]int, scratch_allocator)
 	offset: int
 	for &desc in atlas.font_descs {
 		n := stbtt.PackFontRangesGatherRects(
@@ -133,20 +132,22 @@ pack_fonts :: proc(atlas: ^Font_Atlas, scratch_allocator: mem.Allocator) {
 			1,
 			raw_data(rects[offset:]),
 		)
-		append(&offsets, offset)
+		assert(int(n) == int(desc.pack_range.num_chars))
 		offset += int(n)
 	}
 
 	stbtt.PackFontRangesPackRects(&pack_ctx, raw_data(rects), i32(offset))
 
-	for &desc, i in atlas.font_descs {
+	offset = 0
+	for &desc in atlas.font_descs {
 		stbtt.PackFontRangesRenderIntoRects(
 			&pack_ctx,
 			&desc.font_ctx.font_info,
 			&desc.pack_range,
 			1,
-			raw_data(rects[offsets[i]:]),
+			raw_data(rects[offset:]),
 		)
+		offset += int(desc.pack_range.num_chars)
 	}
 
 	stbtt.PackEnd(&pack_ctx)
