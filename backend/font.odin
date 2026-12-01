@@ -1,6 +1,5 @@
 package backend
 
-import "core:log"
 import "core:mem"
 
 import "../base"
@@ -23,16 +22,6 @@ Font_Metrics :: struct {
 	line_gap: f32,
 }
 
-Atlas_Glyph :: struct {
-	// UV coordinates in the atlas texture
-	u0, v0, u1, v1: f32,
-	// Screen space positions
-	x0, y0, x1, y1: f32,
-	x_advance:      f32,
-	// packed char idx
-	pc_idx:         i32,
-}
-
 Bitmap :: struct {
 	data:   []u8,
 	width:  i32,
@@ -45,17 +34,11 @@ Font_Desc :: struct {
 	pack_range:   stbtt.pack_range,
 }
 
-Font_Key :: struct {
-	font_id:   int,
-	codepoint: rune,
-}
-
 // TODO(Thomas): Ideally we'd want this to be library agnostic,
 // but for now we're just using stb truetype here.
 Font_Atlas :: struct {
-	font_descs:  []Font_Desc,
-	bitmap:      Bitmap,
-	glyph_cache: map[Font_Key]Atlas_Glyph,
+	font_descs: []Font_Desc,
+	bitmap:     Bitmap,
 }
 
 @(require_results)
@@ -114,9 +97,7 @@ init_font_atlas :: proc(
 		height = atlas_height,
 	}
 
-	atlas.glyph_cache = make(map[Font_Key]Atlas_Glyph, allocator)
 	pack_fonts(atlas, scratch_allocator)
-	cache_packed_chars(atlas)
 
 	return true
 }
@@ -172,67 +153,6 @@ pack_fonts :: proc(atlas: ^Font_Atlas, scratch_allocator: mem.Allocator) {
 }
 
 
-cache_packed_chars :: proc(atlas: ^Font_Atlas) {
-	for &desc, font_idx in atlas.font_descs {
-		// Cache ASCII printable characters
-		// TODO(Thomas): Think about this
-		// This is really all the codepoints in a certain range,
-		// then offset for the start so that it's placed in the right
-		// index in the packed chars. Pretty sure we can do this more robust
-		for i in 0 ..< 95 {
-			r := rune(32 + i)
-			pc_idx := i32(int(r) - FIRST_PACKED_CODEPOINT)
-			pc := desc.packed_chars[int(pc_idx)]
-
-			glyph := Atlas_Glyph {
-				u0        = f32(pc.x0) / f32(atlas.bitmap.width),
-				v0        = f32(pc.y0) / f32(atlas.bitmap.height),
-				u1        = f32(pc.x1) / f32(atlas.bitmap.width),
-				v1        = f32(pc.y1) / f32(atlas.bitmap.height),
-				x0        = pc.xoff,
-				y0        = pc.yoff,
-				x1        = pc.xoff2,
-				y1        = pc.yoff2,
-				x_advance = pc.xadvance,
-				pc_idx    = pc_idx,
-			}
-
-			font_key := Font_Key {
-				font_id   = font_idx,
-				codepoint = r,
-			}
-			atlas.glyph_cache[font_key] = glyph
-		}
-
-		// Cache Latin-1 supplement characters
-		// NOTE(Thomas): The range was packed starting at FIRST_PACKED_CODEPOINT, so
-		// packed_chars[i] holds the glyph for codepoint FIRST_PACKED_CODEPOINT + i.
-		for i in 0 ..< 96 {
-			r := rune(160 + i)
-			pc_idx := i32(int(r) - FIRST_PACKED_CODEPOINT)
-			pc := desc.packed_chars[int(pc_idx)]
-
-			glyph := Atlas_Glyph {
-				u0        = f32(pc.x0) / f32(atlas.bitmap.width),
-				v0        = f32(pc.y0) / f32(atlas.bitmap.height),
-				u1        = f32(pc.x1) / f32(atlas.bitmap.width),
-				v1        = f32(pc.y1) / f32(atlas.bitmap.height),
-				x0        = pc.xoff,
-				y0        = pc.yoff,
-				x1        = pc.xoff2,
-				y1        = pc.yoff2,
-				x_advance = pc.xadvance,
-				pc_idx    = pc_idx,
-			}
-			font_key := Font_Key {
-				font_id   = font_idx,
-				codepoint = r,
-			}
-			atlas.glyph_cache[font_key] = glyph
-		}
-	}
-}
-
 get_font_metrics :: proc(font_info: ^stbtt.fontinfo, font_size: f32) -> Font_Metrics {
 	scale := stbtt.ScaleForPixelHeight(font_info, font_size)
 	ascent, descent, line_gap: i32
@@ -251,26 +171,21 @@ get_font_metrics :: proc(font_info: ^stbtt.fontinfo, font_size: f32) -> Font_Met
 	}
 }
 
-// Query the atlas for a rune and get rendering information
-get_glyph :: proc(atlas: ^Font_Atlas, font_id: int, codepoint: rune) -> (Atlas_Glyph, bool) {
-	font_key := Font_Key{font_id, codepoint}
-	glyph, glyph_ok := atlas.glyph_cache[font_key]
-	if glyph_ok {
-		return glyph, true
+// Returns the packed_chars index for codepoint if it is in the packed printable
+// ranges (ASCII 32..=126 or Latin-1 supplement 160..=255), otherwise falls back
+// to '?' and returns found = false.
+@(private)
+@(require_results)
+packed_char_index :: proc(codepoint: rune) -> (idx: i32, found: bool) {
+	if (codepoint >= 32 && codepoint <= 126) || (codepoint >= 160 && codepoint <= 255) {
+		idx = i32(codepoint) - FIRST_PACKED_CODEPOINT
+		found = true
+	} else {
+		idx = i32('?') - FIRST_PACKED_CODEPOINT
+		found = false
 	}
 
-	if codepoint >= 32 && codepoint <= 126 {
-		log.warnf("Glyph should cached, but isn't: font_id: %d, codepoint: %v", font_id, codepoint)
-		log.debug("Cache size: ", len(atlas.glyph_cache))
-	}
-
-	// Return '?' character as fallback
-	fallback_font_key := Font_Key{0, '?'}
-	if fallback, fallback_ok := atlas.glyph_cache[fallback_font_key]; fallback_ok {
-		return fallback, false
-	}
-
-	return Atlas_Glyph{}, false
+	return
 }
 
 Glyph_Quad :: struct {
@@ -293,7 +208,7 @@ get_glyph_quad :: proc(
 	bool,
 ) {
 	assert(font_id >= 0 && font_id < len(atlas.font_descs), "font_id is out of range")
-	glyph, found := get_glyph(atlas, font_id, codepoint)
+	pc_idx, found := packed_char_index(codepoint)
 
 	q: stbtt.aligned_quad
 
@@ -303,7 +218,7 @@ get_glyph_quad :: proc(
 		&desc.packed_chars[0],
 		atlas.bitmap.width,
 		atlas.bitmap.height,
-		glyph.pc_idx,
+		pc_idx,
 		x,
 		y,
 		&q,
