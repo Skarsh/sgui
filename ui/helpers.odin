@@ -178,18 +178,10 @@ style_to_config :: proc(s: Style, capability_flags: Capability_Flags) -> Element
 	config.layout.position_mode = s.position_mode.? or_else .Flow
 
 
-	// Visual properties (Fill), use value if set, otherwise empty
-	if s.background_fill != nil {
-		config.background_fill = s.background_fill
-	}
-
-	if s.text_fill != nil {
-		config.text_fill = s.text_fill
-	}
-
-	if s.border_fill != nil {
-		config.border_fill = s.border_fill
-	}
+	// Visual properties (Fill)
+	config.background_fill = s.background_fill
+	config.text_fill = s.text_fill
+	config.border_fill = s.border_fill
 
 	config.clip = s.clip.? or_else Clip_Config{}
 

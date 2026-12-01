@@ -246,7 +246,7 @@ text_cursor_apply :: proc(state: ^Text_State, cmd: Text_Cursor_Cmd) -> Text_Buff
 	case Cursor_Delete:
 		text_cursor_delete(state, v)
 	case Cursor_Select_All:
-		text_cursor_select_all(state, v)
+		text_cursor_select_all(state)
 	}
 	return nil
 }
@@ -296,7 +296,7 @@ text_cursor_translate_key :: proc(
 }
 
 @(private)
-text_cursor_select_all :: proc(state: ^Text_State, cmd: Cursor_Select_All) {
+text_cursor_select_all :: proc(state: ^Text_State) {
 	source, selection := text_state_parts(state)
 	selection.anchor = 0
 	selection.active = text_source_byte_length(source)

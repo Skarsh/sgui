@@ -9,8 +9,6 @@ import stbtt "vendor:stb/truetype"
 import base "../base"
 import textpkg "../text"
 
-Font_Info :: stbtt.fontinfo
-
 init_stb_font_ctx :: proc(
 	ctx: ^STB_Font_Context,
 	path: string,
