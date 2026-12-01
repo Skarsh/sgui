@@ -6,10 +6,9 @@ import "core:mem"
 
 ASCII_TABLE_LEN :: 128
 
-// TODO(Thomas): Does the fonts have to be [dynamic]
 Text_System :: struct {
 	measurement:  Text_Measurement,
-	fonts:        [dynamic]Font_Cache,
+	fonts:        []Font_Cache,
 	font_configs: []base.Font_Config,
 }
 
@@ -24,24 +23,21 @@ init_text_system :: proc(
 	assert(measurement.measure_codepoint_proc != nil)
 
 	ts.measurement = measurement
-	ts.fonts = make([dynamic]Font_Cache, allocator) or_return
-
-	for config in font_configs {
-		fc: Font_Cache
-		init_font_cache(&fc, measurement, config, allocator)
-		append(&ts.fonts, fc) or_return
-	}
-
+	ts.fonts = make([]Font_Cache, len(font_configs), allocator) or_return
 	ts.font_configs = font_configs
+
+	for config, i in font_configs {
+		init_font_cache(&ts.fonts[i], measurement, config, allocator)
+	}
 
 	return nil
 }
 
-deinit_text_system :: proc(ts: ^Text_System) {
+deinit_text_system :: proc(ts: ^Text_System, allocator: mem.Allocator) {
 	for &fc in ts.fonts {
 		delete(fc.extended)
 	}
-	delete(ts.fonts)
+	delete(ts.fonts, allocator)
 }
 
 Font_Cache :: struct {
