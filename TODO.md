@@ -14,7 +14,6 @@
     - Font caching?
     - Layout caching?
 * Add margin layout tests for Fit, Grow, Percentage, and anchored elements. 
-* Don't use f32 for time, should be something like nanoseconds instead.
 * Use integer / fixed point glyph metrics instead of f32 (same as FreeType, Pango) etc
 * Review how capability flags are set in `open_element`. Currently they are additive, which
     works fine usually, but we've already seen cases where overriding it would be nice. 
