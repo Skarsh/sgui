@@ -353,6 +353,13 @@ opengl_render_end :: proc(render_data: ^OpenGL_Render_Data, command_queue: []ui.
 	reset_image_texture_state(&render_data.image_texture_state)
 
 	for command in command_queue {
+		clip_rect := base.Vec4 {
+			f32(command.clip_rect.x),
+			f32(command.clip_rect.y),
+			f32(command.clip_rect.w),
+			f32(command.clip_rect.h),
+		}
+
 		cmd := command.command
 		#partial switch val in cmd {
 		case ui.Command_Rect:
@@ -377,12 +384,7 @@ opengl_render_end :: proc(render_data: ^OpenGL_Render_Data, command_queue: []ui.
 					border_color_end    = border_colors.color_end,
 					border_gradient_dir = border_colors.gradient_dir,
 					// Clip Rect
-					clip_rect           = {
-						f32(command.clip_rect.x),
-						f32(command.clip_rect.y),
-						f32(command.clip_rect.w),
-						f32(command.clip_rect.h),
-					},
+					clip_rect           = clip_rect,
 					// Others
 					quad_pos            = {
 						f32(rect.x) + f32(rect.w) / 2,
@@ -456,12 +458,7 @@ opengl_render_end :: proc(render_data: ^OpenGL_Render_Data, command_queue: []ui.
 						color_start = fill_colors.color_start,
 						color_end = fill_colors.color_end,
 						gradient_dir = fill_colors.gradient_dir,
-						clip_rect = {
-							f32(command.clip_rect.x),
-							f32(command.clip_rect.y),
-							f32(command.clip_rect.w),
-							f32(command.clip_rect.h),
-						},
+						clip_rect = clip_rect,
 						quad_pos = {glyph_quad.x0 + width / 2, glyph_quad.y0 + height / 2},
 						quad_size = {width, height},
 						uv_offset = {glyph_quad.s0, glyph_quad.t0},
@@ -492,12 +489,7 @@ opengl_render_end :: proc(render_data: ^OpenGL_Render_Data, command_queue: []ui.
 					color_start = {1, 1, 1, 1},
 					color_end = {1, 1, 1, 1},
 					gradient_dir = {0, 0},
-					clip_rect = {
-						f32(command.clip_rect.x),
-						f32(command.clip_rect.y),
-						f32(command.clip_rect.w),
-						f32(command.clip_rect.h),
-					},
+					clip_rect = clip_rect,
 					quad_pos = {val.x + val.w / 2, val.y + val.h / 2},
 					quad_size = {val.w, val.h},
 					uv_offset = {0, 0},
@@ -527,12 +519,7 @@ opengl_render_end :: proc(render_data: ^OpenGL_Render_Data, command_queue: []ui.
 					color_start = fill_colors.color_start,
 					color_end = fill_colors.color_end,
 					gradient_dir = fill_colors.gradient_dir,
-					clip_rect = {
-						f32(command.clip_rect.x),
-						f32(command.clip_rect.y),
-						f32(command.clip_rect.w),
-						f32(command.clip_rect.h),
-					},
+					clip_rect = clip_rect,
 					quad_pos = {f32(rect.x) + f32(rect.w) / 2, f32(rect.y) + f32(rect.h) / 2},
 					quad_size = {f32(rect.w), f32(rect.h)},
 					uv_offset = {-1, -1},
