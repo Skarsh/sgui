@@ -778,14 +778,8 @@ text_origin :: proc(
 	box := content_box(elements, ref)
 	start_pos := box.origin - elem.scroll_region.offset
 
-	switch elem.config.layout.text_alignment_y {
-	case .Top:
-	// No change
-	case .Center:
-		start_pos.y += (box.size.y - text_layout.size.y) / 2
-	case .Bottom:
-		start_pos.y += box.size.y - text_layout.size.y
-	}
+	align_y := get_alignment_factor(elem.config.layout.text_alignment_y)
+	start_pos.y += (box.size.y - text_layout.size.y) * align_y
 	return start_pos
 }
 
