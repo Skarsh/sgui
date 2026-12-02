@@ -23,7 +23,7 @@ reset_image_texture_state :: proc(state: ^Image_Texture_State) {
 
 set_and_enable_vertex_attributes :: proc($T: typeid) {
 	ti := runtime.type_info_base(type_info_of(T))
-	info := ti.variant.(runtime.Type_Info_Struct)
+	info := ti.variant.(^runtime.Type_Info_Struct)
 
 	idx: u32 = 0
 	size: i32 = 0
@@ -40,18 +40,18 @@ set_and_enable_vertex_attributes :: proc($T: typeid) {
 		offset = field.offset
 
 		#partial switch type_info in type.variant {
-		case runtime.Type_Info_Integer:
+		case ^runtime.Type_Info_Integer:
 			size = 1
 			gl.VertexAttribIPointer(idx, size, gl.INT, stride, offset)
 			gl.EnableVertexAttribArray(idx)
-		case runtime.Type_Info_Float:
+		case ^runtime.Type_Info_Float:
 			size = 1
 			gl.VertexAttribPointer(idx, size, gl.FLOAT, normalized, stride, offset)
 			gl.EnableVertexAttribArray(idx)
-		case runtime.Type_Info_Array:
+		case ^runtime.Type_Info_Array:
 			size = i32(type_info.count)
 			#partial switch array_type_info in type_info.elem.variant {
-			case runtime.Type_Info_Float:
+			case ^runtime.Type_Info_Float:
 				gl.VertexAttribPointer(idx, size, gl.FLOAT, normalized, stride, offset)
 				gl.EnableVertexAttribArray(idx)
 			case:
