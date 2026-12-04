@@ -152,21 +152,13 @@ element_equip_text :: proc(
 	}
 }
 
-element_equip_shape :: proc(
-	elements: ^UI_Elements,
-	ref: UI_Element_Ref,
-	shape_data: Shape_Data,
-) {
+element_equip_shape :: proc(elements: ^UI_Elements, ref: UI_Element_Ref, shape_data: Shape_Data) {
 	elem := get_element_ptr(elements, ref)
 	elem.config.capability_flags |= {.Shape}
 	elem.config.content.shape_data = shape_data
 }
 
-element_equip_image :: proc(
-	elements: ^UI_Elements,
-	ref: UI_Element_Ref,
-	texture_id: Texture_Id,
-) {
+element_equip_image :: proc(elements: ^UI_Elements, ref: UI_Element_Ref, texture_id: Texture_Id) {
 	elem := get_element_ptr(elements, ref)
 	elem.config.capability_flags |= {.Image}
 	elem.config.content.texture_id = texture_id
@@ -986,7 +978,12 @@ update_layout_geometry :: proc(ctx: ^Context, root_ref: UI_Element_Ref) {
 	iter := make_tree_iterator(ctx.elements, root_ref, .Pre_Order)
 	for ref in next_tree_element(&iter) {
 		elem := get_element_ptr(ctx.elements, ref)
-		base.animate_vec2(&elem.scroll_region.offset, elem.scroll_region.target_offset, ctx.dt, 20.0)
+		base.animate_vec2(
+			&elem.scroll_region.offset,
+			elem.scroll_region.target_offset,
+			ctx.dt,
+			20.0,
+		)
 
 		update_scroll_region(ctx.elements, ref)
 		position_flow_children(ctx.elements, ref)
