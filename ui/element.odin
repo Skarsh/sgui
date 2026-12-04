@@ -317,8 +317,7 @@ next_tree_element :: proc(it: ^Tree_Iterator) -> (ref: UI_Element_Ref, ok: bool)
 
 	is_first_step := it.iter_count == 0
 	has_more := is_first_step || it.curr_idx != 0
-	can_step :=
-		it.elements != nil && it.root_idx != 0 && it.iter_count < it.max_iters && has_more
+	can_step := it.elements != nil && it.root_idx != 0 && it.iter_count < it.max_iters && has_more
 
 	if can_step {
 		elems := &it.elements.elements
@@ -348,7 +347,8 @@ next_tree_element :: proc(it: ^Tree_Iterator) -> (ref: UI_Element_Ref, ok: bool)
 						if at_last_sib {
 							climb_idx = node.parent_idx
 						} else {
-							next_idx = right_to_left ? node.prev_sibling_idx : node.next_sibling_idx
+							next_idx =
+								right_to_left ? node.prev_sibling_idx : node.next_sibling_idx
 						}
 						hops += 1
 					}
@@ -561,6 +561,7 @@ check_tree_traversal :: proc(
 	edges: []Tree_Edge,
 	start: string,
 	expected: []string,
+	skip_names: []string = nil,
 	loc := #caller_location,
 ) {
 	elements := new(UI_Elements)
@@ -577,7 +578,14 @@ check_tree_traversal :: proc(
 			return
 		}
 
-		testing.expect_value(t, get_name(elements^, elem), expected_name, loc = loc)
+		elem_name := get_name(elements^, elem)
+		testing.expect_value(t, elem_name, expected_name, loc = loc)
+
+		for skip_name in skip_names {
+			if skip_name == elem_name {
+				iter.skip_children = true
+			}
+		}
 	}
 
 	for _ in 0 ..< 2 {
@@ -968,6 +976,133 @@ test_tree_iterator_reverse_preorder_subtree :: proc(t: ^testing.T) {
 
 	check_tree_traversal(t, .Reverse_Pre_Order, names, edges, "a", {"a2_1", "a2", "a1", "a"})
 	check_tree_traversal(t, .Reverse_Pre_Order, names, edges, "b", {"b"})
+}
+
+@(test)
+test_tree_iterator_skip_children_preorder :: proc(t: ^testing.T) {
+	names := []string{"root", "a", "a1", "a2", "b", "b1", "c", "c1"}
+	edges := []Tree_Edge {
+		{"root", "a"},
+		{"root", "b"},
+		{"root", "c"},
+		{"a", "a1"},
+		{"a", "a2"},
+		{"b", "b1"},
+		{"c", "c1"},
+	}
+
+	// Skip a single subtree
+	check_tree_traversal(
+		t,
+		.Pre_Order,
+		names,
+		edges,
+		"root",
+		{"root", "a", "b", "b1", "c", "c1"},
+		skip_names = {"a"},
+	)
+
+	// Skip multiple subtrees
+	check_tree_traversal(
+		t,
+		.Pre_Order,
+		names,
+		edges,
+		"root",
+		{"root", "a", "b", "b1", "c"},
+		skip_names = {"a", "c"},
+	)
+
+	// Setting skip_children on a leaf (a2) must reset before visiting b's child (b1)
+	check_tree_traversal(
+		t,
+		.Pre_Order,
+		names,
+		edges,
+		"root",
+		{"root", "a", "a1", "a2", "b", "b1", "c", "c1"},
+		skip_names = {"a2"},
+	)
+
+	// Skip the root itself
+	check_tree_traversal(t, .Pre_Order, names, edges, "root", {"root"}, skip_names = {"root"})
+}
+
+@(test)
+test_tree_iterator_skip_children_reverse_postorder :: proc(t: ^testing.T) {
+	names := []string{"root", "a", "a1", "a2", "b", "b1", "c", "c1"}
+	edges := []Tree_Edge {
+		{"root", "a"},
+		{"root", "b"},
+		{"root", "c"},
+		{"a", "a1"},
+		{"a", "a2"},
+		{"b", "b1"},
+		{"c", "c1"},
+	}
+
+	// Skip rightmost subtree (c)
+	check_tree_traversal(
+		t,
+		.Reverse_Post_Order,
+		names,
+		edges,
+		"root",
+		{"root", "c", "b", "b1", "a", "a2", "a1"},
+		skip_names = {"c"},
+	)
+
+	// Setting skip_children on a leaf (c1) must reset before visiting b's child (b1)
+	check_tree_traversal(
+		t,
+		.Reverse_Post_Order,
+		names,
+		edges,
+		"root",
+		{"root", "c", "c1", "b", "b1", "a", "a2", "a1"},
+		skip_names = {"c1"},
+	)
+
+	// Skip the root itself
+	check_tree_traversal(
+		t,
+		.Reverse_Post_Order,
+		names,
+		edges,
+		"root",
+		{"root"},
+		skip_names = {"root"},
+	)
+}
+
+@(test)
+test_tree_iterator_skip_children_subtree_and_bottom_up :: proc(t: ^testing.T) {
+	names := []string{"root", "a", "a1", "a2", "b", "c"}
+	edges := []Tree_Edge{{"root", "a"}, {"root", "b"}, {"root", "c"}, {"a", "a1"}, {"a", "a2"}}
+
+	// Starting at "a", skipping its children must stop at "a" and not leak into b or c
+	check_tree_traversal(t, .Pre_Order, names, edges, start = "a", expected = {"a"}, skip_names = {"a"})
+	check_tree_traversal(t, .Reverse_Post_Order, names, edges, start = "a", expected = {"a"}, skip_names = {"a"})
+
+	// Setting skip_children during bottom-up passes is safely ignored
+	check_tree_traversal(
+		t,
+		.Post_Order,
+		names,
+		edges,
+		"root",
+		{"a1", "a2", "a", "b", "c", "root"},
+		skip_names = {"a", "root"},
+	)
+	check_tree_traversal(
+		t,
+		.Reverse_Pre_Order,
+		names,
+		edges,
+		"root",
+		{"c", "b", "a2", "a1", "a", "root"},
+		skip_names = {"a", "root"},
+	)
 }
 
 @(test)
