@@ -287,14 +287,17 @@ Traversal_Order :: enum {
 	Pre_Order,
 	Post_Order,
 	Reverse_Post_Order,
+	Reverse_Pre_Order,
 }
 
 Tree_Iterator :: struct {
-	elements: ^UI_Elements,
-	root_idx: int,
-	curr_idx: int,
-	order:    Traversal_Order,
-	visited:  int,
+	elements:      ^UI_Elements,
+	root_idx:      int,
+	curr_idx:      int,
+	order:         Traversal_Order,
+	iter_count:    int,
+	max_iters:     int,
+	skip_children: bool,
 }
 
 @(require_results)
@@ -302,123 +305,119 @@ make_tree_iterator :: proc(
 	elements: ^UI_Elements,
 	root_ref: UI_Element_Ref,
 	order: Traversal_Order,
+	max_iters := MAX_ELEMENTS,
 ) -> Tree_Iterator {
-
-	root_idx := deref(elements^, root_ref)
-
-	curr_idx := root_idx
-
-	switch order {
-	case .Pre_Order:
-	case .Post_Order:
-		curr_idx = descend_to_leaf(elements, root_idx, reverse = false)
-	case .Reverse_Post_Order:
-		curr_idx = descend_to_leaf(elements, root_idx, reverse = true)
-	}
-
-	return {elements = elements, root_idx = root_idx, curr_idx = curr_idx, order = order}
-}
-
-@(private)
-@(require_results)
-descend_to_leaf :: proc(elements: ^UI_Elements, start_idx: int, reverse: bool) -> int {
-
-	walk_idx := start_idx
-	for _ in 0 ..< MAX_ELEMENTS {
-		child := elements.elements[walk_idx].first_child_idx
-		if child == 0 {
-			break
-		}
-
-		if reverse {
-			child = elements.elements[child].prev_sibling_idx
-			assert(child != 0, "first child has broken prev_sibling link")
-		}
-		walk_idx = child
-	}
-
-	assert(
-		elements.elements[walk_idx].first_child_idx == 0,
-		"tree traversal descent exceeded MAX_ELEMENTS",
-	)
-	return walk_idx
+	root_idx := (elements != nil && is_valid_ref(elements^, root_ref)) ? root_ref.idx : 0
+	return {elements = elements, root_idx = root_idx, order = order, max_iters = max_iters}
 }
 
 @(require_results)
-next_tree_element :: proc(iter: ^Tree_Iterator) -> (UI_Element_Ref, bool) {
-	if iter.curr_idx == 0 {
-		return NIL_REF, false
-	}
+next_tree_element :: proc(it: ^Tree_Iterator) -> (ref: UI_Element_Ref, ok: bool) {
+	yield_idx := 0
 
-	assert(iter.visited < MAX_ELEMENTS, "tree traversal exceeded MAX_ELEMENTS")
-	iter.visited += 1
+	is_first_step := it.iter_count == 0
+	has_more := is_first_step || it.curr_idx != 0
+	can_step :=
+		it.elements != nil && it.root_idx != 0 && it.iter_count < it.max_iters && has_more
 
-	elements := iter.elements
-	curr_idx := iter.curr_idx
-	curr_ref := make_element_ref(elements^, curr_idx)
-	assert(is_valid_ref(elements^, curr_ref))
+	if can_step {
+		elems := &it.elements.elements
 
-	switch iter.order {
-	case .Pre_Order:
-		curr := &elements.elements[curr_idx]
+		switch it.order {
+		case .Pre_Order, .Reverse_Post_Order:
+			right_to_left := it.order == .Reverse_Post_Order
 
-		// Descend into first child if present
-		if curr.first_child_idx != 0 {
-			iter.curr_idx = curr.first_child_idx
-			return curr_ref, true
-		}
+			if is_first_step {
+				it.curr_idx = it.root_idx
+			} else {
+				climb_idx := it.curr_idx
+				first_child := elems[climb_idx].first_child_idx
 
-		// Climb until an ancestor has an unvisited next sibling, stopping at root_idx
-		walk_idx := curr_idx
-		for _ in 0 ..< MAX_ELEMENTS {
-			if walk_idx == iter.root_idx {
-				iter.curr_idx = 0
-				return curr_ref, true
+				if it.skip_children || first_child == 0 {
+					next_idx := 0
+					hops := 0
+
+					for climb_idx != it.root_idx && next_idx == 0 && hops < MAX_ELEMENTS {
+						node := &elems[climb_idx]
+						assert(node.parent_idx != 0, "non-root element has no parent")
+
+						parent := &elems[node.parent_idx]
+						at_last_sib :=
+							right_to_left ? (climb_idx == parent.first_child_idx) : (node.next_sibling_idx == parent.first_child_idx)
+
+						if at_last_sib {
+							climb_idx = node.parent_idx
+						} else {
+							next_idx = right_to_left ? node.prev_sibling_idx : node.next_sibling_idx
+						}
+						hops += 1
+					}
+
+					assert(hops < MAX_ELEMENTS, "cycle detected while climbing tree")
+					it.curr_idx = next_idx
+				} else {
+					last_child := elems[first_child].prev_sibling_idx
+					it.curr_idx = right_to_left ? last_child : first_child
+				}
 			}
 
-			walk := &elements.elements[walk_idx]
-			assert(walk.parent_idx != 0, "non-root node has no parent during tree traversal")
-			assert(walk.next_sibling_idx != 0, "child node has broken sibling link")
+			it.skip_children = false
+			yield_idx = it.curr_idx
 
-			parent := &elements.elements[walk.parent_idx]
-			if walk.next_sibling_idx != parent.first_child_idx {
-				iter.curr_idx = walk.next_sibling_idx
-				return curr_ref, true
+		case .Post_Order, .Reverse_Pre_Order:
+			right_to_left := it.order == .Reverse_Pre_Order
+
+			descend_to_leaf :: proc(
+				elems: ^[MAX_ELEMENTS]UI_Element,
+				start_idx: int,
+				right_to_left: bool,
+			) -> int {
+				idx := start_idx
+				hops := 0
+				for elems[idx].first_child_idx != 0 && hops < MAX_ELEMENTS {
+					first_child := elems[idx].first_child_idx
+					last_child := elems[first_child].prev_sibling_idx
+					idx = right_to_left ? last_child : first_child
+					hops += 1
+				}
+				assert(hops < MAX_ELEMENTS, "cycle detected while descending tree")
+				return (hops == MAX_ELEMENTS) ? 0 : idx
 			}
 
-			walk_idx = walk.parent_idx
-		}
+			if is_first_step {
+				it.curr_idx = descend_to_leaf(elems, it.root_idx, right_to_left)
+			}
 
-		assert(false, "tree traversal climb exceeded MAX_ELEMENTS")
-		iter.curr_idx = 0
+			yield_idx = it.curr_idx
 
-	case .Post_Order, .Reverse_Post_Order:
-		if curr_idx == iter.root_idx {
-			iter.curr_idx = 0
-			return curr_ref, true
-		}
+			if yield_idx > 0 {
+				node := &elems[yield_idx]
+				if yield_idx == it.root_idx {
+					it.curr_idx = 0
+				} else {
+					assert(node.parent_idx != 0, "non-root element has no parent")
+					parent := &elems[node.parent_idx]
+					at_last_sib :=
+						right_to_left ? (yield_idx == parent.first_child_idx) : (node.next_sibling_idx == parent.first_child_idx)
 
-		reverse := iter.order == .Reverse_Post_Order
-		curr := &elements.elements[curr_idx]
-		assert(curr.parent_idx != 0, "non-root node has no parent during tree traversal")
-		first_child := elements.elements[curr.parent_idx].first_child_idx
-
-		sibling := curr.next_sibling_idx
-		has_next_sibling := sibling != first_child
-		if reverse {
-			sibling = curr.prev_sibling_idx
-			has_next_sibling = curr_idx != first_child
-		}
-		assert(sibling != 0, "child node has broken sibling link")
-
-		if has_next_sibling {
-			iter.curr_idx = descend_to_leaf(elements, sibling, reverse)
-		} else {
-			iter.curr_idx = curr.parent_idx
+					if at_last_sib {
+						it.curr_idx = node.parent_idx
+					} else {
+						next_sib := right_to_left ? node.prev_sibling_idx : node.next_sibling_idx
+						it.curr_idx = descend_to_leaf(elems, next_sib, right_to_left)
+					}
+				}
+			}
 		}
 	}
 
-	return curr_ref, true
+	if yield_idx > 0 {
+		it.iter_count += 1
+		ref = make_element_ref(it.elements^, yield_idx)
+		ok = true
+	}
+
+	return ref, ok
 }
 
 // ---------- Getters ---------- //
@@ -848,7 +847,7 @@ test_tree_iterator_reverse_postorder_chain :: proc(t: ^testing.T) {
 		{"root", "a", "b", "c"},
 		{{"root", "a"}, {"a", "b"}, {"b", "c"}},
 		"root",
-		{"c", "b", "a", "root"},
+		{"root", "a", "b", "c"},
 	)
 }
 
@@ -860,7 +859,7 @@ test_tree_iterator_reverse_postorder_flat_siblings :: proc(t: ^testing.T) {
 		{"root", "a", "b", "c"},
 		{{"root", "a"}, {"root", "b"}, {"root", "c"}},
 		"root",
-		{"c", "b", "a", "root"},
+		{"root", "c", "b", "a"},
 	)
 }
 
@@ -883,7 +882,7 @@ test_tree_iterator_reverse_postorder_mixed_tree :: proc(t: ^testing.T) {
 		names,
 		edges,
 		"root",
-		{"c1", "c", "b", "a2_1", "a2", "a1", "a", "root"},
+		{"root", "c", "c1", "b", "a", "a2", "a2_1", "a1"},
 	)
 }
 
@@ -899,8 +898,76 @@ test_tree_iterator_reverse_postorder_subtree :: proc(t: ^testing.T) {
 		{"a2", "a2_1"},
 	}
 
-	check_tree_traversal(t, .Reverse_Post_Order, names, edges, "a", {"a2_1", "a2", "a1", "a"})
+	check_tree_traversal(t, .Reverse_Post_Order, names, edges, "a", {"a", "a2", "a2_1", "a1"})
 	check_tree_traversal(t, .Reverse_Post_Order, names, edges, "b", {"b"})
+}
+
+@(test)
+test_tree_iterator_reverse_preorder_single_node :: proc(t: ^testing.T) {
+	check_tree_traversal(t, .Reverse_Pre_Order, {"root"}, nil, "root", {"root"})
+}
+
+@(test)
+test_tree_iterator_reverse_preorder_chain :: proc(t: ^testing.T) {
+	check_tree_traversal(
+		t,
+		.Reverse_Pre_Order,
+		{"root", "a", "b", "c"},
+		{{"root", "a"}, {"a", "b"}, {"b", "c"}},
+		"root",
+		{"c", "b", "a", "root"},
+	)
+}
+
+@(test)
+test_tree_iterator_reverse_preorder_flat_siblings :: proc(t: ^testing.T) {
+	check_tree_traversal(
+		t,
+		.Reverse_Pre_Order,
+		{"root", "a", "b", "c"},
+		{{"root", "a"}, {"root", "b"}, {"root", "c"}},
+		"root",
+		{"c", "b", "a", "root"},
+	)
+}
+
+@(test)
+test_tree_iterator_reverse_preorder_mixed_tree :: proc(t: ^testing.T) {
+	names := []string{"root", "a", "a1", "a2", "a2_1", "b", "c", "c1"}
+	edges := []Tree_Edge {
+		{"root", "a"},
+		{"root", "b"},
+		{"root", "c"},
+		{"a", "a1"},
+		{"a", "a2"},
+		{"a2", "a2_1"},
+		{"c", "c1"},
+	}
+
+	check_tree_traversal(
+		t,
+		.Reverse_Pre_Order,
+		names,
+		edges,
+		"root",
+		{"c1", "c", "b", "a2_1", "a2", "a1", "a", "root"},
+	)
+}
+
+@(test)
+test_tree_iterator_reverse_preorder_subtree :: proc(t: ^testing.T) {
+	names := []string{"root", "a", "a1", "a2", "a2_1", "b", "c"}
+	edges := []Tree_Edge {
+		{"root", "a"},
+		{"root", "b"},
+		{"root", "c"},
+		{"a", "a1"},
+		{"a", "a2"},
+		{"a2", "a2_1"},
+	}
+
+	check_tree_traversal(t, .Reverse_Pre_Order, names, edges, "a", {"a2_1", "a2", "a1", "a"})
+	check_tree_traversal(t, .Reverse_Pre_Order, names, edges, "b", {"b"})
 }
 
 @(test)

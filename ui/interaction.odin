@@ -53,7 +53,7 @@ hit_test :: proc(
 ) -> Hit_Result {
 	result: Hit_Result
 
-	iter := make_tree_iterator(elements, root_ref, .Reverse_Post_Order)
+	iter := make_tree_iterator(elements, root_ref, .Reverse_Pre_Order)
 	for ref in next_tree_element(&iter) {
 		elem := get_element_ptr(elements, ref)
 		in_clip_rect := base.point_in_rect(pos, elem.clip_rect)
