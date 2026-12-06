@@ -6,6 +6,7 @@ import base "../base"
 import textpkg "../text"
 
 MAX_ELEMENTS :: 1024
+KEY_TABLE_SIZE :: MAX_ELEMENTS * 2
 
 UI_Element :: struct {
 	name:                    string,
@@ -43,11 +44,13 @@ UI_Elements :: struct {
 	gen:        [MAX_ELEMENTS]int,
 	next_free:  [MAX_ELEMENTS]int,
 	first_free: int,
+	key_table:  Key_Table(KEY_TABLE_SIZE),
 }
 
 init_ui_elements :: proc(elements: ^UI_Elements) {
 	// Init the free list, starting at idx 1, since the 0th index is the nil instance.
 	elements.first_free = 1
+	elements.key_table = {}
 
 	// Initialize the free list
 	for i in 1 ..< MAX_ELEMENTS {
@@ -85,6 +88,12 @@ add_element :: proc(
 		// This slot is now taken, so the next_free for this slot / idx
 		// should be updated to point to nil.
 		elements.next_free[slot] = 0
+
+		if key != ui_key_null() {
+			insert_err := key_table_insert(&elements.key_table, key, slot)
+			assert(insert_err == .None, "failed to insert key into key_table")
+		}
+
 		return {slot, elements.gen[slot]}
 	} else {
 		return NIL_REF
@@ -117,6 +126,11 @@ remove_element :: proc(elements: ^UI_Elements, ref: UI_Element_Ref) {
 			next_sib := &elements.elements[current.next_sibling_idx]
 			next_sib.prev_sibling_idx = current.prev_sibling_idx
 		}
+	}
+
+	if current.key != ui_key_null() {
+		removed := key_table_remove(&elements.key_table, current.key)
+		assert(removed, "element key missing from key_table on remove")
 	}
 
 	elements.used[slot] = false
@@ -206,18 +220,20 @@ get_element_ptr :: proc(elements: ^UI_Elements, ref: UI_Element_Ref) -> ^UI_Elem
 }
 
 @(require_results)
-find_element_by_key :: proc(elements: UI_Elements, key: UI_Key) -> (UI_Element_Ref, bool) {
-	if key == ui_key_null() {
-		return NIL_REF, false
+find_element_by_key :: proc(
+	elements: UI_Elements,
+	key: UI_Key,
+) -> (
+	ref: UI_Element_Ref,
+	found: bool,
+) {
+	if slot, ok := key_table_find(elements.key_table, key); ok {
+		assert(elements.used[slot] && elements.elements[slot].key == key)
+		ref = make_element_ref(elements, slot)
+		found = true
 	}
 
-	for i in 1 ..< MAX_ELEMENTS {
-		if elements.used[i] && elements.elements[i].key == key {
-			return make_element_ref(elements, i), true
-		}
-	}
-
-	return NIL_REF, false
+	return ref, found
 }
 
 Elements_Iterator :: struct {
@@ -1081,8 +1097,24 @@ test_tree_iterator_skip_children_subtree_and_bottom_up :: proc(t: ^testing.T) {
 	edges := []Tree_Edge{{"root", "a"}, {"root", "b"}, {"root", "c"}, {"a", "a1"}, {"a", "a2"}}
 
 	// Starting at "a", skipping its children must stop at "a" and not leak into b or c
-	check_tree_traversal(t, .Pre_Order, names, edges, start = "a", expected = {"a"}, skip_names = {"a"})
-	check_tree_traversal(t, .Reverse_Post_Order, names, edges, start = "a", expected = {"a"}, skip_names = {"a"})
+	check_tree_traversal(
+		t,
+		.Pre_Order,
+		names,
+		edges,
+		start = "a",
+		expected = {"a"},
+		skip_names = {"a"},
+	)
+	check_tree_traversal(
+		t,
+		.Reverse_Post_Order,
+		names,
+		edges,
+		start = "a",
+		expected = {"a"},
+		skip_names = {"a"},
+	)
 
 	// Setting skip_children during bottom-up passes is safely ignored
 	check_tree_traversal(
@@ -1150,4 +1182,48 @@ test_remove_child_positions :: proc(t: ^testing.T) {
 
 	// Remove all children
 	check_remove_children(t, names, edges, {"a", "b", "c"}, "root", nil)
+}
+
+@(private = "file")
+expect_key_lookup :: proc(
+	t: ^testing.T,
+	elements: UI_Elements,
+	key: UI_Key,
+	expected_ref: UI_Element_Ref,
+	loc := #caller_location,
+) {
+	ref, found := find_element_by_key(elements, key)
+	testing.expect_value(t, found, expected_ref != NIL_REF, loc = loc)
+	testing.expect_value(t, ref, expected_ref, loc = loc)
+}
+
+@(test)
+test_find_element_by_key_lifecycle :: proc(t: ^testing.T) {
+	elements := new(UI_Elements)
+	defer free(elements)
+	init_ui_elements(elements)
+
+	ka := ui_key_from_string("a")
+	kb := ui_key_from_string("b")
+
+	anon := add_element(elements, ui_key_null(), {}, "anon")
+	a := add_element(elements, ka, {}, "a")
+	b := add_element(elements, kb, {}, "b")
+
+	expect_key_lookup(t, elements^, ui_key_null(), NIL_REF)
+	expect_key_lookup(t, elements^, ka, a)
+	expect_key_lookup(t, elements^, kb, b)
+
+	remove_element(elements, a)
+	expect_key_lookup(t, elements^, ka, NIL_REF)
+	expect_key_lookup(t, elements^, kb, b)
+
+	// Re-adding ka reuses the freed slot with a bumped generation
+	a2 := add_element(elements, ka, {}, "a2")
+	testing.expect(t, a2 != a)
+	expect_key_lookup(t, elements^, ka, a2)
+
+	remove_element(elements, anon)
+	remove_element(elements, a2)
+	remove_element(elements, b)
 }
