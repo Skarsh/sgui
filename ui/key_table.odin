@@ -70,3 +70,35 @@ key_table_find :: proc(table: Key_Table($N), key: UI_Key) -> (slot: int, found: 
 
 	return
 }
+
+@(require_results)
+key_table_remove :: proc(table: ^Key_Table($N), key: UI_Key) -> (removed: bool) {
+	if key != ui_key_null() {
+		hole, ok := probe_bucket(table^, key)
+		if ok && table.entries[hole].slot != 0 {
+			removed = true
+			table.entries[hole] = {}
+
+			curr := (hole + 1) & (N - 1)
+			steps := 0
+
+			for steps < 2 * N && table.entries[curr].slot != 0 {
+				entry := table.entries[curr]
+				home := bucket_index(entry.key, N)
+				dist_to_hole := (hole - home) & (N - 1)
+				dist_to_curr := (curr - home) & (N - 1)
+
+				if dist_to_hole < dist_to_curr {
+					table.entries[hole] = entry
+					table.entries[curr] = {}
+					hole = curr
+				}
+
+				curr = (curr + 1) & (N - 1)
+				steps += 1
+			}
+		}
+	}
+
+	return
+}
