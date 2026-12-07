@@ -117,3 +117,14 @@ test_explicit_id_survives_callsite_change :: proc(t: ^testing.T) {
 		"expected an explicit ID to preserve the cached element across callsites",
 	)
 }
+
+// Ensures scope and id boundaries are preserved when hashing
+// (e.g. "row_1" + "0" must not collide with "row_" + "10").
+@(test)
+test_push_id_scope_boundary_does_not_collide :: proc(t: ^testing.T) {
+	check_distinct_elements(
+		t,
+		{name = "First", scope = "row_1", id = "0"},
+		{name = "Second", scope = "row_", id = "10"},
+	)
+}

@@ -2,10 +2,7 @@ package ui
 
 import "base:runtime"
 import "core:container/small_array"
-import "core:hash"
-import "core:mem"
-
-FNV_OFFSET :: 0xcbf29ce484222325
+import "core:hash/xxhash"
 
 UI_Key :: struct {
 	hash: u64,
@@ -16,23 +13,29 @@ ui_key_null :: proc() -> UI_Key {
 	return UI_Key{hash = 0}
 }
 
+@(private = "file")
 @(require_results)
-ui_key_current_loc :: proc(seed: u64 = FNV_OFFSET, loc := #caller_location) -> UI_Key {
+ui_key_from_hash :: proc(h: u64) -> UI_Key {
+	// Reserve 0 exclusively for ui_key_null().
+	return UI_Key{hash = 1 if h == 0 else h}
+}
+
+@(require_results)
+ui_key_current_loc :: proc(seed: u64 = 0, loc := #caller_location) -> UI_Key {
 	return ui_key_from_loc(loc, seed)
 }
 
 @(require_results)
-ui_key_from_loc :: proc(loc: runtime.Source_Code_Location, seed: u64 = FNV_OFFSET) -> UI_Key {
+ui_key_from_loc :: proc(loc: runtime.Source_Code_Location, seed: u64 = 0) -> UI_Key {
 	h := hash_string(loc.file_path, seed)
-	h = hash_u64(u64(loc.line), h)
-	h = hash_u64(u64(loc.column), h)
-
-	return UI_Key{hash = h}
+	line_col := (u64(u32(loc.line)) << 32) | u64(u32(loc.column))
+	h = hash_u64(line_col, h)
+	return ui_key_from_hash(h)
 }
 
 @(require_results)
-ui_key_from_string :: proc(id: string, seed: u64 = FNV_OFFSET) -> UI_Key {
-	return UI_Key{hash = hash_string(id, seed)}
+ui_key_from_string :: proc(id: string, seed: u64 = 0) -> UI_Key {
+	return ui_key_from_hash(hash_string(id, seed))
 }
 
 @(require_results)
@@ -47,22 +50,24 @@ ui_key :: proc(ctx: ^Context, id: string, loc: runtime.Source_Code_Location) -> 
 }
 
 @(require_results)
-hash_string :: proc(str: string, seed: u64 = FNV_OFFSET) -> u64 {
-	return hash.fnv64a(transmute([]u8)str, seed)
+hash_string :: proc(str: string, seed: u64 = 0) -> u64 {
+	return xxhash.XXH3_64_with_seed(transmute([]u8)str, seed)
 }
 
 @(require_results)
-hash_u64 :: proc(val: u64, seed: u64 = FNV_OFFSET) -> u64 {
-	val := val
-	bytes := mem.ptr_to_bytes(&val)
-	return hash.fnv64a(bytes, seed)
+hash_u64 :: proc(val: u64, seed: u64 = 0) -> u64 {
+	// SplitMix64 finalizer: mixes val and seed with full 64-bit avalanche.
+	x := val + seed + 0x9e3779b97f4a7c15
+	x = (x ~ (x >> 30)) * 0xbf58476d1ce4e5b9
+	x = (x ~ (x >> 27)) * 0x94d049bb133111eb
+	return x ~ (x >> 31)
 }
 
 @(require_results)
 current_id_seed :: proc(ctx: ^Context) -> u64 {
 	ids := small_array.slice(&ctx.id_stack)
 	if len(ids) == 0 {
-		return FNV_OFFSET
+		return 0
 	}
 	return ids[len(ids) - 1]
 }

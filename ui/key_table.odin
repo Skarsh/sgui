@@ -19,8 +19,7 @@ Key_Table :: struct($N: int) where N > 0,
 @(private = "file")
 @(require_results)
 bucket_index :: proc(key: UI_Key, $N: int) -> int {
-	mixed := key.hash ~ (key.hash >> 32)
-	return int(mixed & u64(N - 1))
+	return int(key.hash & u64(N - 1))
 }
 
 @(private = "file")

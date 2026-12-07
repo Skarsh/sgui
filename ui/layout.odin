@@ -2,7 +2,6 @@ package ui
 
 import "core:container/small_array"
 import "core:fmt"
-import "core:hash"
 import "core:log"
 import "core:math"
 import "core:mem"
@@ -625,7 +624,7 @@ wrap_text :: proc(ctx: ^Context, root_ref: UI_Element_Ref) -> mem.Allocator_Erro
 				text_wrap_mode,
 			}
 
-			text_hash := hash.fnv64a(transmute([]u8)text)
+			text_hash := hash_string(text)
 			entry := &elem.text_layout_cache_entry
 			text_layout: textpkg.Text_Layout
 
