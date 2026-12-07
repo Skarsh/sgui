@@ -51,40 +51,90 @@ hit_test :: proc(
 	root_ref: UI_Element_Ref,
 	pos: base.Vector2i32,
 ) -> Hit_Result {
-	result: Hit_Result
+	INTERACTIVE_FLAGS :: Capability_Flags {
+		.Clickable,
+		.Focusable,
+		.Scrollable_X,
+		.Scrollable_Y,
+		.Hot_Animation,
+	}
 
+	// Step 1: Find the topmost blocking element under pos (front-to-back).
+	top_hit := NIL_REF
 	iter := make_tree_iterator(elements, root_ref, .Reverse_Pre_Order)
-	for ref in next_tree_element(&iter) {
+	ref, ok := next_tree_element(&iter)
+	for ok && top_hit == NIL_REF {
 		elem := get_element_ptr(elements, ref)
-		in_clip_rect := base.point_in_rect(pos, elem.clip_rect)
-		in_element_rect := base.point_in_rect(pos, element_rect(elements, ref))
-		if in_clip_rect && in_element_rect {
+		in_bounds :=
+			base.point_in_rect(pos, elem.clip_rect) &&
+			base.point_in_rect(pos, element_rect(elements, ref))
+
+		if in_bounds {
+			flags := elem.config.capability_flags
+
+			// Check if .Background has a visible fill (alpha > 0)
+			// so transparent layout containers still let hits pass through
+			has_visible_bg := false
+			if .Background in flags {
+				switch v in elem.config.background_fill {
+				case base.Color:
+					has_visible_bg = v.a > 0
+				case base.Gradient:
+					has_visible_bg = v.color_start.a > 0 || v.color_end.a > 0
+				}
+			}
+
+			blocks :=
+				(flags & INTERACTIVE_FLAGS) != {} ||
+				.Image in flags ||
+				.Shape in flags ||
+				has_visible_bg
+
+			if blocks {
+				top_hit = ref
+			}
+		}
+
+		if top_hit == NIL_REF {
+			ref, ok = next_tree_element(&iter)
+		}
+	}
+
+	// Step 2: Walk up top_hit's ancestor chain to resolve each capability.
+	result: Hit_Result
+	curr := top_hit
+	hops := 0
+	for curr != NIL_REF && hops < MAX_ELEMENTS {
+		elem := get_element_ptr(elements, curr)
+		in_bounds :=
+			base.point_in_rect(pos, elem.clip_rect) &&
+			base.point_in_rect(pos, element_rect(elements, curr))
+
+		if in_bounds {
 			flags := elem.config.capability_flags
 
 			if result.clickable == NIL_REF && .Clickable in flags {
-				result.clickable = ref
+				result.clickable = curr
 			}
 
 			if result.scrollable == NIL_REF && (.Scrollable_X in flags || .Scrollable_Y in flags) {
-				result.scrollable = ref
+				result.scrollable = curr
 			}
 
 			if result.focusable == NIL_REF && .Focusable in flags {
-				result.focusable = ref
+				result.focusable = curr
 			}
 
 			if result.hot_animation == NIL_REF && .Hot_Animation in flags {
-				result.hot_animation = ref
-			}
-
-			if result.clickable != NIL_REF &&
-			   result.scrollable != NIL_REF &&
-			   result.focusable != NIL_REF &&
-			   result.hot_animation != NIL_REF {
-				break
+				result.hot_animation = curr
 			}
 		}
+
+		curr = get_parent(elements^, curr)
+		hops += 1
 	}
+
+	assert(hops < MAX_ELEMENTS, "cycle detected while climbing parents in hit_test")
 
 	return result
 }
