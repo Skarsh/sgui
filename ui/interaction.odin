@@ -10,8 +10,6 @@ import "../base"
 import textpkg "../text"
 import "../text/fixed_buffer"
 
-MAX_ANIMATABLE_ELEMENTS :: 64
-
 Comm :: struct {
 	element_ref: UI_Element_Ref,
 	active:      bool,
@@ -24,16 +22,12 @@ Comm :: struct {
 
 Interaction :: struct {
 	// input is owned by app
-	input:                   ^base.Input,
-	hot_id:                  UI_Key,
-	clicked_id:              UI_Key,
-	pressed_id:              UI_Key,
-	focused_id:              UI_Key,
-	animatable_element_refs: small_array.Small_Array(MAX_ANIMATABLE_ELEMENTS, UI_Element_Ref),
-}
-
-reset_interaction :: proc(interaction: ^Interaction) {
-	small_array.clear(&interaction.animatable_element_refs)
+	input:       ^base.Input,
+	hot_id:      UI_Key,
+	clicked_id:  UI_Key,
+	pressed_id:  UI_Key,
+	focused_id:  UI_Key,
+	hovered_ids: small_array.Small_Array(ELEMENT_STACK_SIZE, UI_Key),
 }
 
 Hit_Result :: struct {
@@ -41,6 +35,7 @@ Hit_Result :: struct {
 	scrollable:    UI_Element_Ref,
 	focusable:     UI_Element_Ref,
 	hot_animation: UI_Element_Ref,
+	hovered:       small_array.Small_Array(ELEMENT_STACK_SIZE, UI_Element_Ref),
 }
 
 // TODO(Thomas): @Perf - There for sure are some optimizations that can be done here
@@ -111,6 +106,10 @@ hit_test :: proc(
 			base.point_in_rect(pos, element_rect(elements, curr))
 
 		if in_bounds {
+
+			push_ok := small_array.push_back(&result.hovered, curr)
+			assert(push_ok, "hovered chain exceeded ELEMENT_STACK_SIZE")
+
 			flags := elem.config.capability_flags
 
 			if result.clickable == NIL_REF && .Clickable in flags {
@@ -142,10 +141,19 @@ hit_test :: proc(
 update_interaction_ids :: proc(
 	interaction: ^Interaction,
 	elements: ^UI_Elements,
-	hit_result: Hit_Result,
+	hit_result: ^Hit_Result,
 ) {
 	// Clear clicked id from previous frame
 	interaction.clicked_id = {}
+
+	small_array.clear(&interaction.hovered_ids)
+	for ref in small_array.slice(&hit_result.hovered) {
+		key := get_key(elements^, ref)
+		if key != ui_key_null() {
+			push_ok := small_array.push_back(&interaction.hovered_ids, key)
+			assert(push_ok, "hovered_ids exceeded ELEMENT_STACK_SIZE")
+		}
+	}
 
 	// hot_animation
 	if hit_result.hot_animation != NIL_REF {
@@ -360,27 +368,36 @@ apply_scroll :: proc(
 	}
 }
 
-tween_animations :: proc(interaction: ^Interaction, elements: ^UI_Elements, dt: f32) {
+tween_animations :: proc(
+	interaction: ^Interaction,
+	elements: ^UI_Elements,
+	root_ref: UI_Element_Ref,
+	dt: f32,
+) {
 	FADE_SEC :: 0.2
 	rate := (dt / FADE_SEC)
 
-	for ref in small_array.slice(&interaction.animatable_element_refs) {
+	iter := make_tree_iterator(elements, root_ref, .Pre_Order)
+	for ref in next_tree_element(&iter) {
 		elem := get_element_ptr(elements, ref)
-		flags := elem.config.capability_flags
+		if elem.key != ui_key_null() {
 
-		if .Hot_Animation in flags {
-			if elem.key == interaction.hot_id || elem.key == interaction.pressed_id {
-				elem.hot = math.clamp(elem.hot + rate, 0, 1)
-			} else {
-				elem.hot = math.clamp(elem.hot - rate, 0, 1)
+			flags := elem.config.capability_flags
+
+			if .Hot_Animation in flags {
+				if elem.key == interaction.hot_id || elem.key == interaction.pressed_id {
+					elem.hot = math.clamp(elem.hot + rate, 0, 1)
+				} else {
+					elem.hot = math.clamp(elem.hot - rate, 0, 1)
+				}
 			}
-		}
 
-		if .Active_Animation in flags {
-			if elem.key == interaction.pressed_id {
-				elem.active = math.clamp(elem.active + rate, 0, 1)
-			} else {
-				elem.active = math.clamp(elem.active - rate, 0, 1)
+			if .Active_Animation in flags {
+				if elem.key == interaction.pressed_id {
+					elem.active = math.clamp(elem.active + rate, 0, 1)
+				} else {
+					elem.active = math.clamp(elem.active - rate, 0, 1)
+				}
 			}
 		}
 	}
@@ -392,7 +409,7 @@ process_interaction :: proc(ctx: ^Context) {
 	hit_result := hit_test(ctx.elements, ctx.root_element_ref, mouse_pos)
 
 	// update interaction ids, e.g. hot, pressed, focused
-	update_interaction_ids(&ctx.interaction, ctx.elements, hit_result)
+	update_interaction_ids(&ctx.interaction, ctx.elements, &hit_result)
 
 	if ctx.interaction.focused_id != ui_key_null() {
 		if focused_ref, found := find_element_by_key(ctx.elements^, ctx.interaction.focused_id);
@@ -409,7 +426,7 @@ process_interaction :: proc(ctx: ^Context) {
 
 	apply_scroll(&ctx.interaction, ctx.elements, hit_result.scrollable)
 
-	tween_animations(&ctx.interaction, ctx.elements, ctx.dt)
+	tween_animations(&ctx.interaction, ctx.elements, ctx.root_element_ref, ctx.dt)
 }
 
 build_comm :: proc(
@@ -426,23 +443,23 @@ build_comm :: proc(
 		return Comm{element_ref = ref}
 	}
 
-	is_hot := elem.key == interaction.hot_id
+	is_hovered := false
+	for hovered_id in small_array.slice(&interaction.hovered_ids) {
+		if hovered_id == elem.key {
+			is_hovered = true
+		}
+	}
+
 	is_pressed := elem.key == interaction.pressed_id
 	is_focused := elem.key == interaction.focused_id
 	is_clicked := elem.key == interaction.clicked_id
-
-	flags := elem.config.capability_flags
-
-	if .Hot_Animation in flags || .Active_Animation in flags {
-		small_array.append_elem(&interaction.animatable_element_refs, ref)
-	}
 
 	return Comm {
 		element_ref = ref,
 		held = is_pressed,
 		clicked = is_clicked,
 		active = is_focused,
-		hovering = is_hot || is_pressed,
+		hovering = is_hovered,
 		hot = base.approx_equal(elem.hot, 1.0, EPSILON),
 	}
 }

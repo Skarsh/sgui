@@ -170,7 +170,6 @@ begin :: proc(ctx: ^Context) {
 	free_frame_alloc_err := free_all(ctx.frame_allocator)
 	assert(free_frame_alloc_err == .None)
 
-	reset_interaction(&ctx.interaction)
 	reset_draw_state(&ctx.draw_state, ctx.window_size)
 
 	// Open the root element
