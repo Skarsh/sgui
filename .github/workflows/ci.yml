@@ -52,7 +52,7 @@ jobs:
         uses: laytan/setup-odin@v2
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
-          release: dev-2026-08
+          release: dev-2026-12
 
       - name: Verify Odin installation
         run: odin version
