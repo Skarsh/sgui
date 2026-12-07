@@ -186,8 +186,6 @@ dispatch_keyboard_to_focused :: proc(ctx: ^Context, focused_ref: UI_Element_Ref)
 	}
 }
 
-// TODO(Thomas): @Perf - There for sure are some optimizations that can be done here
-// instead of doing DFS on the entire element hierarchy.
 process_interaction :: proc(ctx: ^Context) {
 	INTERACTIVE_FLAGS :: Capability_Flags {
 		.Clickable,
