@@ -30,164 +30,6 @@ Interaction :: struct {
 	hovered_ids: small_array.Small_Array(ELEMENT_STACK_SIZE, UI_Key),
 }
 
-Hit_Result :: struct {
-	clickable:     UI_Element_Ref,
-	scrollable:    UI_Element_Ref,
-	focusable:     UI_Element_Ref,
-	hot_animation: UI_Element_Ref,
-	hovered:       small_array.Small_Array(ELEMENT_STACK_SIZE, UI_Element_Ref),
-}
-
-// TODO(Thomas): @Perf - There for sure are some optimizations that can be done here
-// instead of doing DFS on the entire element hierarchy.
-@(require_results)
-hit_test :: proc(
-	elements: ^UI_Elements,
-	root_ref: UI_Element_Ref,
-	pos: base.Vector2i32,
-) -> Hit_Result {
-	INTERACTIVE_FLAGS :: Capability_Flags {
-		.Clickable,
-		.Focusable,
-		.Scrollable_X,
-		.Scrollable_Y,
-		.Hot_Animation,
-	}
-
-	// Step 1: Find the topmost blocking element under pos (front-to-back).
-	top_hit := NIL_REF
-	iter := make_tree_iterator(elements, root_ref, .Reverse_Pre_Order)
-	ref, ok := next_tree_element(&iter)
-	for ok && top_hit == NIL_REF {
-		elem := get_element_ptr(elements, ref)
-		in_bounds :=
-			base.point_in_rect(pos, elem.clip_rect) &&
-			base.point_in_rect(pos, element_rect(elements, ref))
-
-		if in_bounds {
-			flags := elem.config.capability_flags
-
-			// Check if .Background has a visible fill (alpha > 0)
-			// so transparent layout containers still let hits pass through
-			has_visible_bg := false
-			if .Background in flags {
-				switch v in elem.config.background_fill {
-				case base.Color:
-					has_visible_bg = v.a > 0
-				case base.Gradient:
-					has_visible_bg = v.color_start.a > 0 || v.color_end.a > 0
-				}
-			}
-
-			blocks :=
-				(flags & INTERACTIVE_FLAGS) != {} ||
-				.Image in flags ||
-				.Shape in flags ||
-				has_visible_bg
-
-			if blocks {
-				top_hit = ref
-			}
-		}
-
-		if top_hit == NIL_REF {
-			ref, ok = next_tree_element(&iter)
-		}
-	}
-
-	// Step 2: Walk up top_hit's ancestor chain to resolve each capability.
-	result: Hit_Result
-	curr := top_hit
-	hops := 0
-	for curr != NIL_REF && hops < MAX_ELEMENTS {
-		elem := get_element_ptr(elements, curr)
-		in_bounds :=
-			base.point_in_rect(pos, elem.clip_rect) &&
-			base.point_in_rect(pos, element_rect(elements, curr))
-
-		if in_bounds {
-
-			push_ok := small_array.push_back(&result.hovered, curr)
-			assert(push_ok, "hovered chain exceeded ELEMENT_STACK_SIZE")
-
-			flags := elem.config.capability_flags
-
-			if result.clickable == NIL_REF && .Clickable in flags {
-				result.clickable = curr
-			}
-
-			if result.scrollable == NIL_REF && (.Scrollable_X in flags || .Scrollable_Y in flags) {
-				result.scrollable = curr
-			}
-
-			if result.focusable == NIL_REF && .Focusable in flags {
-				result.focusable = curr
-			}
-
-			if result.hot_animation == NIL_REF && .Hot_Animation in flags {
-				result.hot_animation = curr
-			}
-		}
-
-		curr = get_parent(elements^, curr)
-		hops += 1
-	}
-
-	assert(hops < MAX_ELEMENTS, "cycle detected while climbing parents in hit_test")
-
-	return result
-}
-
-update_interaction_ids :: proc(
-	interaction: ^Interaction,
-	elements: ^UI_Elements,
-	hit_result: ^Hit_Result,
-) {
-	// Clear clicked id from previous frame
-	interaction.clicked_id = {}
-
-	small_array.clear(&interaction.hovered_ids)
-	for ref in small_array.slice(&hit_result.hovered) {
-		key := get_key(elements^, ref)
-		if key != ui_key_null() {
-			push_ok := small_array.push_back(&interaction.hovered_ids, key)
-			assert(push_ok, "hovered_ids exceeded ELEMENT_STACK_SIZE")
-		}
-	}
-
-	// hot_animation
-	if hit_result.hot_animation != NIL_REF {
-		interaction.hot_id = get_key(elements^, hit_result.hot_animation)
-	} else {
-		interaction.hot_id = {}
-	}
-
-	// TODO(Thomas): Needs to be expanded for right and middle mouse button too
-	if base.is_mouse_pressed(interaction.input^, .Left) {
-		// clickable
-		if hit_result.clickable != NIL_REF {
-			interaction.pressed_id = get_key(elements^, hit_result.clickable)
-		} else {
-			interaction.pressed_id = {}
-		}
-
-		// focusable
-		if hit_result.focusable != NIL_REF {
-			interaction.focused_id = get_key(elements^, hit_result.focusable)
-		} else {
-			interaction.focused_id = {}
-		}
-	}
-
-	if base.is_mouse_released(interaction.input^, .Left) {
-		if hit_result.clickable != NIL_REF &&
-		   get_key(elements^, hit_result.clickable) == interaction.pressed_id {
-			interaction.clicked_id = interaction.pressed_id
-		}
-		interaction.pressed_id = {}
-	}
-}
-
 dispatch_mouse_to_focused :: proc(ctx: ^Context, focused_ref: UI_Element_Ref) {
 	it := &ctx.interaction
 
@@ -344,11 +186,155 @@ dispatch_keyboard_to_focused :: proc(ctx: ^Context, focused_ref: UI_Element_Ref)
 	}
 }
 
-apply_scroll :: proc(
-	interaction: ^Interaction,
-	elements: ^UI_Elements,
-	scrollable_ref: UI_Element_Ref,
-) {
+// TODO(Thomas): @Perf - There for sure are some optimizations that can be done here
+// instead of doing DFS on the entire element hierarchy.
+process_interaction :: proc(ctx: ^Context) {
+	INTERACTIVE_FLAGS :: Capability_Flags {
+		.Clickable,
+		.Focusable,
+		.Scrollable_X,
+		.Scrollable_Y,
+		.Hot_Animation,
+	}
+
+	interaction := &ctx.interaction
+	elements := ctx.elements
+	root_ref := ctx.root_element_ref
+	mouse_pos := interaction.input.mouse_pos
+
+	// Step 1: Find the topmost blocking element under mouse_pos (front-to-back).
+	top_hit := NIL_REF
+	hit_iter := make_tree_iterator(elements, root_ref, .Reverse_Pre_Order)
+	hit_ref, hit_ok := next_tree_element(&hit_iter)
+	for hit_ok && top_hit == NIL_REF {
+		elem := get_element_ptr(elements, hit_ref)
+		in_bounds :=
+			base.point_in_rect(mouse_pos, elem.clip_rect) &&
+			base.point_in_rect(mouse_pos, element_rect(elements, hit_ref))
+
+		if in_bounds {
+			flags := elem.config.capability_flags
+
+			// Check if .Background has a visible fill (alpha > 0)
+			// so transparent layout containers still let hits pass through
+			has_visible_bg := false
+			if .Background in flags {
+				switch v in elem.config.background_fill {
+				case base.Color:
+					has_visible_bg = v.a > 0
+				case base.Gradient:
+					has_visible_bg = v.color_start.a > 0 || v.color_end.a > 0
+				}
+			}
+
+			blocks :=
+				(flags & INTERACTIVE_FLAGS) != {} ||
+				.Image in flags ||
+				.Shape in flags ||
+				has_visible_bg
+
+			if blocks {
+				top_hit = hit_ref
+			}
+		}
+
+		if top_hit == NIL_REF {
+			hit_ref, hit_ok = next_tree_element(&hit_iter)
+		}
+	}
+
+	// Step 2: Walk up top_hit's ancestor chain to collect hovered_ids and resolve capabilities.
+	small_array.clear(&interaction.hovered_ids)
+	clickable_ref := NIL_REF
+	scrollable_ref := NIL_REF
+	focusable_ref := NIL_REF
+	hot_animation_ref := NIL_REF
+
+	curr := top_hit
+	hops := 0
+	for curr != NIL_REF && hops < MAX_ELEMENTS {
+		elem := get_element_ptr(elements, curr)
+		in_bounds :=
+			base.point_in_rect(mouse_pos, elem.clip_rect) &&
+			base.point_in_rect(mouse_pos, element_rect(elements, curr))
+
+		if in_bounds {
+			if elem.key != ui_key_null() {
+				push_ok := small_array.push_back(&interaction.hovered_ids, elem.key)
+				assert(push_ok, "hovered_ids exceeded ELEMENT_STACK_SIZE")
+			}
+
+			flags := elem.config.capability_flags
+
+			if clickable_ref == NIL_REF && .Clickable in flags {
+				clickable_ref = curr
+			}
+
+			if scrollable_ref == NIL_REF && (.Scrollable_X in flags || .Scrollable_Y in flags) {
+				scrollable_ref = curr
+			}
+
+			if focusable_ref == NIL_REF && .Focusable in flags {
+				focusable_ref = curr
+			}
+
+			if hot_animation_ref == NIL_REF && .Hot_Animation in flags {
+				hot_animation_ref = curr
+			}
+		}
+
+		curr = get_parent(elements^, curr)
+		hops += 1
+	}
+
+	assert(hops < MAX_ELEMENTS, "cycle detected while climbing parents in process_interaction")
+
+	// Step 3: Update interaction ids (hot, pressed, focused, clicked).
+	interaction.clicked_id = {}
+
+	if hot_animation_ref != NIL_REF {
+		interaction.hot_id = get_key(elements^, hot_animation_ref)
+	} else {
+		interaction.hot_id = {}
+	}
+
+	// TODO(Thomas): Needs to be expanded for right and middle mouse button too
+	if base.is_mouse_pressed(interaction.input^, .Left) {
+		if clickable_ref != NIL_REF {
+			interaction.pressed_id = get_key(elements^, clickable_ref)
+		} else {
+			interaction.pressed_id = {}
+		}
+
+		if focusable_ref != NIL_REF {
+			interaction.focused_id = get_key(elements^, focusable_ref)
+		} else {
+			interaction.focused_id = {}
+		}
+	}
+
+	if base.is_mouse_released(interaction.input^, .Left) {
+		if clickable_ref != NIL_REF &&
+		   get_key(elements^, clickable_ref) == interaction.pressed_id {
+			interaction.clicked_id = interaction.pressed_id
+		}
+		interaction.pressed_id = {}
+	}
+
+	// Step 4: Dispatch mouse and keyboard input to focused selectable text.
+	if interaction.focused_id != ui_key_null() {
+		if focused_ref, found := find_element_by_key(elements^, interaction.focused_id); found {
+			focused := get_element_ptr(elements, focused_ref)
+			if focused.last_frame_idx == ctx.frame_idx &&
+			   .Selectable in focused.config.capability_flags &&
+			   focused.text_state.variant != nil {
+				dispatch_mouse_to_focused(ctx, focused_ref)
+				dispatch_keyboard_to_focused(ctx, focused_ref)
+			}
+		}
+	}
+
+	// Step 5: Apply mouse wheel scroll to the resolved scrollable ancestor.
 	if scrollable_ref != NIL_REF {
 		scrollable := get_element_ptr(elements, scrollable_ref)
 		// Mouse wheel scrolling only makes sense in Y-axis
@@ -366,22 +352,15 @@ apply_scroll :: proc(
 			}
 		}
 	}
-}
 
-tween_animations :: proc(
-	interaction: ^Interaction,
-	elements: ^UI_Elements,
-	root_ref: UI_Element_Ref,
-	dt: f32,
-) {
+	// Step 6: Tween hover and active animations across the live tree.
 	FADE_SEC :: 0.2
-	rate := (dt / FADE_SEC)
+	rate := ctx.dt / FADE_SEC
 
-	iter := make_tree_iterator(elements, root_ref, .Pre_Order)
-	for ref in next_tree_element(&iter) {
-		elem := get_element_ptr(elements, ref)
+	anim_iter := make_tree_iterator(elements, root_ref, .Pre_Order)
+	for anim_ref in next_tree_element(&anim_iter) {
+		elem := get_element_ptr(elements, anim_ref)
 		if elem.key != ui_key_null() {
-
 			flags := elem.config.capability_flags
 
 			if .Hot_Animation in flags {
@@ -401,32 +380,6 @@ tween_animations :: proc(
 			}
 		}
 	}
-}
-
-process_interaction :: proc(ctx: ^Context) {
-	// find hits
-	mouse_pos := ctx.interaction.input.mouse_pos
-	hit_result := hit_test(ctx.elements, ctx.root_element_ref, mouse_pos)
-
-	// update interaction ids, e.g. hot, pressed, focused
-	update_interaction_ids(&ctx.interaction, ctx.elements, &hit_result)
-
-	if ctx.interaction.focused_id != ui_key_null() {
-		if focused_ref, found := find_element_by_key(ctx.elements^, ctx.interaction.focused_id);
-		   found {
-			focused := get_element_ptr(ctx.elements, focused_ref)
-			if focused.last_frame_idx == ctx.frame_idx &&
-			   .Selectable in focused.config.capability_flags &&
-			   focused.text_state.variant != nil {
-				dispatch_mouse_to_focused(ctx, focused_ref)
-				dispatch_keyboard_to_focused(ctx, focused_ref)
-			}
-		}
-	}
-
-	apply_scroll(&ctx.interaction, ctx.elements, hit_result.scrollable)
-
-	tween_animations(&ctx.interaction, ctx.elements, ctx.root_element_ref, ctx.dt)
 }
 
 build_comm :: proc(
