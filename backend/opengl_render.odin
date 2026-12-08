@@ -243,10 +243,10 @@ init_opengl :: proc(
 	gl.BindVertexArray(vao)
 
 	unit_vertices := [4]Vertex {
-		{pos = {0.5, 0.5, 0}}, // Top Right
-		{pos = {0.5, -0.5, 0}}, // Bottom Right
-		{pos = {-0.5, -0.5, 0}}, // Bottom Left
-		{pos = {-0.5, 0.5, 0}}, // Top Left
+		{pos = {0.5, 0.5, 0}}, // Bottom Right
+		{pos = {0.5, -0.5, 0}}, // Top Right
+		{pos = {-0.5, -0.5, 0}}, // Top Left
+		{pos = {-0.5, 0.5, 0}}, // Bottom Left
 	}
 	unit_indices := [6]u32{0, 1, 3, 1, 2, 3}
 
