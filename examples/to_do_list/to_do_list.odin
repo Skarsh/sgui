@@ -10,6 +10,7 @@ import "../../app"
 import "../../backend"
 import "../../base"
 import "../../diagnostics"
+import textpkg "../../text"
 import "../../ui"
 
 Task :: struct {
@@ -18,10 +19,9 @@ Task :: struct {
 }
 
 Data :: struct {
-	allocator:        mem.Allocator,
-	tasks:            [dynamic]Task,
-	new_task_buf:     []u8,
-	new_task_buf_len: int,
+	allocator:    mem.Allocator,
+	tasks:        [dynamic]Task,
+	new_task_buf: textpkg.Text_Buffer,
 }
 
 // --- Style Palette: "Warm Retro" ---
@@ -250,7 +250,7 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 	// --- Text Input field ---
 	input_comm = ui.text_input(
 		ctx,
-		data.new_task_buf,
+		&data.new_task_buf,
 		style = ui.Style{background_fill = ITEM_BG},
 		name = "new_task_input",
 	)
@@ -263,8 +263,9 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 		name = "add_task_button",
 	)
 
-	if add_button_comm.clicked {
+	if add_button_comm.clicked && len(input_comm.text) > 0 {
 		add_new_task(data, input_comm.text)
+		textpkg.text_buffer_clear(&data.new_task_buf)
 	}
 
 	ui.end_container(ctx)
@@ -338,10 +339,9 @@ main :: proc() {
 	)
 
 	my_data := Data {
-		allocator        = arena_allocator,
-		tasks            = tasks,
-		new_task_buf     = new_task_buf,
-		new_task_buf_len = 0,
+		allocator    = arena_allocator,
+		tasks        = tasks,
+		new_task_buf = textpkg.make_fixed_text_buffer(new_task_buf),
 	}
 
 	app.run(my_app, &my_data, update_and_draw)

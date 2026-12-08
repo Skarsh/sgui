@@ -31,15 +31,22 @@ Text_Source :: union {
 
 
 Text_Edit_State :: struct {
-	buffer: Text_Buffer,
+	buffer: ^Text_Buffer,
 }
 
-text_edit_init :: proc(state: ^Text_Edit_State, buffer: Text_Buffer) {
-	state.buffer = buffer
-}
+// Buffer is owned by the caller. Binds the pointer and clamps selection
+// in case the buffer was modified or shortened externally.
+text_edit_set_buffer :: proc(state: ^Text_State, buffer: ^Text_Buffer) {
+	assert(buffer != nil)
+	if state.variant == nil {
+		state.variant = Text_Edit_State{}
+	}
 
-text_edit_deinit :: proc(state: ^Text_Edit_State) {
-	text_buffer_deinit(&state.buffer)
+	edit, is_editable := &state.variant.(Text_Edit_State)
+	assert(is_editable, "element changed text state kind")
+
+	edit.buffer = buffer
+	text_state_clamp_selection(state)
 }
 
 Text_Read_Only_State :: struct {
@@ -58,8 +65,7 @@ text_read_only_set_text :: proc(state: ^Text_State, text: string) {
 	assert(is_read_only, "element changed text state kind")
 
 	read_only.text = text
-	state.selection.active = clamp(state.selection.active, 0, len(text))
-	state.selection.anchor = clamp(state.selection.anchor, 0, len(text))
+	text_state_clamp_selection(state)
 }
 
 Text_State_Variant :: union {
@@ -72,14 +78,11 @@ Text_State :: struct {
 	variant:   Text_State_Variant,
 }
 
-deinit_text_state :: proc(state: ^Text_State) {
-	switch &v in state.variant {
-	case Text_Edit_State:
-		text_edit_deinit(&v)
-
-	case Text_Read_Only_State:
-	// Nothing to free
-	}
+text_state_clamp_selection :: proc(state: ^Text_State) {
+	source, selection := text_state_parts(state)
+	byte_len := text_source_byte_length(source)
+	selection.active = clamp(selection.active, 0, byte_len)
+	selection.anchor = clamp(selection.anchor, 0, byte_len)
 }
 
 Cursor_Move :: struct {
@@ -173,10 +176,11 @@ text_cursor_set_caret :: proc(state: ^Text_State, cmd: Cursor_Set_Caret) {
 text_cursor_insert :: proc(state: ^Text_State, cmd: Cursor_Insert) -> Text_Buffer_Error {
 	switch &v in state.variant {
 	case Text_Edit_State:
+		assert(v.buffer != nil)
 		start := selection_start(state.selection)
 		end := selection_end(state.selection)
 
-		text_buffer_replace_range(&v.buffer, start, end, cmd.text) or_return
+		text_buffer_replace_range(v.buffer, start, end, cmd.text) or_return
 
 		set_caret(state, start + len(cmd.text))
 
@@ -189,6 +193,7 @@ text_cursor_insert :: proc(state: ^Text_State, cmd: Cursor_Insert) -> Text_Buffe
 text_cursor_delete :: proc(state: ^Text_State, cmd: Cursor_Delete) {
 	switch &v in state.variant {
 	case Text_Edit_State:
+		assert(v.buffer != nil)
 		if is_selection_collapsed(state.selection) {
 			text_cursor_move(state, Cursor_Move{translation = cmd.translation, select = true})
 		}
@@ -197,7 +202,7 @@ text_cursor_delete :: proc(state: ^Text_State, cmd: Cursor_Delete) {
 		end := selection_end(state.selection)
 
 		if start != end {
-			text_buffer_delete_range(&v.buffer, start, end - start)
+			text_buffer_delete_range(v.buffer, start, end - start)
 		}
 		set_caret(state, start)
 	case Text_Read_Only_State:
@@ -461,9 +466,11 @@ text_cursor_translated_pos :: proc(
 
 @(private)
 text_state_parts :: proc(state: ^Text_State) -> (source: Text_Source, selection: ^Selection) {
+	assert(state.variant != nil, "Text_State variant must be initialized")
 	switch v in state.variant {
 	case Text_Edit_State:
-		source = v.buffer
+		assert(v.buffer != nil)
+		source = v.buffer^
 	case Text_Read_Only_State:
 		source = v.text
 	}

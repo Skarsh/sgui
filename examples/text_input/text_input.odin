@@ -9,10 +9,11 @@ import "../../app"
 import "../../backend"
 import "../../base"
 import "../../diagnostics"
+import textpkg "../../text"
 import "../../ui"
 
 Data :: struct {
-	buf:                   []u8,
+	buf:                   textpkg.Text_Buffer,
 	scroll_region_str_buf: []u8,
 }
 
@@ -63,7 +64,7 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 		name = "main_container",
 	)
 
-	text_input_comm := ui.text_input(ctx, data.buf, name = "text_input")
+	text_input_comm := ui.text_input(ctx, &data.buf, name = "text_input")
 	text_input_scroll_region := ui.get_scroll_region(ctx.elements^, text_input_comm.element_ref)
 
 	ui.begin_container(
@@ -145,7 +146,7 @@ main :: proc() {
 	buf := [1024]u8{}
 	scroll_region_str_buf := [1024]u8{}
 	my_data := Data {
-		buf                   = buf[:],
+		buf                   = textpkg.make_fixed_text_buffer(buf[:]),
 		scroll_region_str_buf = scroll_region_str_buf[:],
 	}
 	app.run(my_app, &my_data, update_and_draw)

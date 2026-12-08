@@ -22,6 +22,14 @@ Text_Buffer_Error :: union #shared_nil {
 	mem.Allocator_Error,
 }
 
+@(require_results)
+make_fixed_text_buffer :: proc(storage: []u8, initial: string = "") -> Text_Buffer {
+	fb: fixed_buffer.Fixed_Buffer
+	fixed_buffer.init_with_content(&fb, storage, transmute([]u8)initial)
+	return Text_Buffer{buf = fb}
+}
+
+
 text_buffer_deinit :: proc(tb: ^Text_Buffer) {
 	switch &buf in tb.buf {
 	case gap_buffer.Gap_Buffer:
@@ -29,6 +37,16 @@ text_buffer_deinit :: proc(tb: ^Text_Buffer) {
 	case fixed_buffer.Fixed_Buffer:
 	// Nothing to free, the caller owns the storage
 	}
+}
+
+
+text_buffer_clear :: proc(tb: ^Text_Buffer) {
+	text_buffer_delete_range(tb, 0, text_buffer_byte_length(tb^))
+}
+
+@(require_results)
+text_buffer_set :: proc(tb: ^Text_Buffer, content: string) -> Text_Buffer_Error {
+	return text_buffer_replace_range(tb, 0, text_buffer_byte_length(tb^), content)
 }
 
 text_buffer_delete_range :: proc(tb: ^Text_Buffer, byte_pos: int, byte_count: int) {

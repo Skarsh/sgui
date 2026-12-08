@@ -6,7 +6,6 @@ import "core:math"
 
 import base "../base"
 import textpkg "../text"
-import fixed_buffer "../text/fixed_buffer"
 
 spacer :: proc(ctx: ^Context, style: Style = {}, name: string = "") {
 	key := ui_key_null()
@@ -225,7 +224,7 @@ scrollbar :: proc(
 
 text_input :: proc(
 	ctx: ^Context,
-	buf: []u8,
+	buffer: ^textpkg.Text_Buffer,
 	style: Style = {},
 	name: string = "",
 	id: string = "",
@@ -236,18 +235,11 @@ text_input :: proc(
 	elem := get_element_ptr(ctx.elements, ref)
 
 	state := &elem.text_state
-	if state.variant == nil {
-		state.variant = textpkg.Text_Edit_State {
-			buffer = textpkg.Text_Buffer{buf = fixed_buffer.Fixed_Buffer{buf = buf}},
-		}
-	}
-
-	edit, is_editable := &state.variant.(textpkg.Text_Edit_State)
-	assert(is_editable, "element change text state kind")
+	textpkg.text_edit_set_buffer(state, buffer)
 
 	// NOTE(Thomas): We don't need to free this because it's allocated using the frame allocator
 	// which will free at the beginning of the next frame.
-	text_view, text_alloc_err := textpkg.text_buffer_text(edit.buffer, ctx.frame_allocator)
+	text_view, text_alloc_err := textpkg.text_buffer_text(buffer^, ctx.frame_allocator)
 	if text_alloc_err != .None {
 		log.error("Error when trying to get text buffer text: ", text_alloc_err)
 	}

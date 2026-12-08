@@ -141,7 +141,6 @@ deinit_element_resources :: proc(
 	}
 
 	textpkg.deinit_text_layout(&elem.text_layout_cache_entry.layout, persistent_allocator)
-	textpkg.deinit_text_state(&elem.text_state)
 }
 
 begin :: proc(ctx: ^Context) {

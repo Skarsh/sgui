@@ -326,6 +326,7 @@ process_interaction :: proc(ctx: ^Context) {
 			if focused.last_frame_idx == ctx.frame_idx &&
 			   .Selectable in focused.config.capability_flags &&
 			   focused.text_state.variant != nil {
+				textpkg.text_state_clamp_selection(&focused.text_state)
 				dispatch_mouse_to_focused(ctx, focused_ref)
 				dispatch_keyboard_to_focused(ctx, focused_ref)
 			}

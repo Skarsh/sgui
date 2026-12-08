@@ -98,12 +98,12 @@ test_text_edit_state :: proc(
 	text: string,
 	selection: Selection,
 ) -> Text_State {
-	text_edit_state := Text_Edit_State{}
-	text_edit_init(&text_edit_state, test_text_buffer(backend, buffer_capacity, text))
-	state := Text_State {
-		selection = selection,
-		variant   = text_edit_state,
-	}
+	tb, alloc_err := new(Text_Buffer, context.temp_allocator)
+	assert(alloc_err == .None)
+	tb^ = test_text_buffer(backend, buffer_capacity, text)
+
+	state := Text_State{selection = selection}
+	text_edit_set_buffer(&state, tb)
 
 	return state
 }
@@ -236,7 +236,7 @@ check_delete :: proc(
 		assert(error == nil)
 
 		actual_text, alloc_err := text_buffer_text(
-			state.variant.(Text_Edit_State).buffer,
+			state.variant.(Text_Edit_State).buffer^,
 			context.temp_allocator,
 		)
 		assert(alloc_err == .None)
@@ -286,7 +286,7 @@ check_edit_insert :: proc(
 		assert(error == nil)
 
 		actual_text, alloc_err := text_buffer_text(
-			state.variant.(Text_Edit_State).buffer,
+			state.variant.(Text_Edit_State).buffer^,
 			context.temp_allocator,
 		)
 		assert(alloc_err == .None)
@@ -338,7 +338,7 @@ check_handle_keys :: proc(
 		assert(error == nil)
 
 		actual_text, alloc_err := text_buffer_text(
-			state.variant.(Text_Edit_State).buffer,
+			state.variant.(Text_Edit_State).buffer^,
 			context.temp_allocator,
 		)
 		assert(alloc_err == .None)

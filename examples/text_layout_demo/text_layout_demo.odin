@@ -16,7 +16,7 @@ import "../../ui"
 
 
 Data :: struct {
-	text_input_buf: []u8,
+	text_input_buf: textpkg.Text_Buffer,
 	status_str_buf: []u8,
 	align_x:        base.Alignment_X,
 	align_y:        base.Alignment_Y,
@@ -59,7 +59,7 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 	ui.text(ctx, "Text Input", name = "text_input_label")
 	ui.text_input(
 		ctx,
-		data.text_input_buf,
+		&data.text_input_buf,
 		ui.Style{background_fill = base.fill_color(20, 20, 20)},
 		name = "text_input",
 	)
@@ -175,7 +175,7 @@ main :: proc() {
 	text_input_buf := [1024]u8{}
 	status_str_buf := [256]u8{}
 	my_data := Data {
-		text_input_buf = text_input_buf[:],
+		text_input_buf = textpkg.make_fixed_text_buffer(text_input_buf[:]),
 		status_str_buf = status_str_buf[:],
 		align_x        = .Left,
 		align_y        = .Top,

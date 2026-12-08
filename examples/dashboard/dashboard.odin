@@ -9,6 +9,7 @@ import "../../app"
 import "../../backend"
 import "../../base"
 import "../../diagnostics"
+import textpkg "../../text"
 import "../../ui"
 
 
@@ -80,9 +81,9 @@ Data :: struct {
 	// Navigation
 	selected_nav:    int,
 	// Text input buffers
-	search_buf:      []u8,
-	username_buf:    []u8,
-	email_buf:       []u8,
+	search_buf:      textpkg.Text_Buffer,
+	username_buf:    textpkg.Text_Buffer,
+	email_buf:       textpkg.Text_Buffer,
 }
 
 build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
@@ -293,7 +294,7 @@ build_header :: proc(ctx: ^ui.Context, data: ^Data, theme: Theme) {
 	// Search bar - constrained width with min/max
 	ui.text_input(
 		ctx,
-		data.search_buf,
+		&data.search_buf,
 		style = ui.Style {
 			sizing_x = ui.sizing_grow(min = 200, max = 300),
 			sizing_y = ui.sizing_fixed(40),
@@ -469,8 +470,8 @@ build_form_panel :: proc(ctx: ^ui.Context, data: ^Data, theme: Theme, name: stri
 	ui.text(ctx, "User Profile", ui.Style{text_fill = theme.text_primary}, name = "form_title")
 
 	// Form fields
-	form_field(ctx, "username_field", "Username", data.username_buf, theme)
-	form_field(ctx, "email_field", "Email", data.email_buf, theme)
+	form_field(ctx, "username_field", "Username", &data.username_buf, theme)
+	form_field(ctx, "email_field", "Email", &data.email_buf, theme)
 
 	// Sliders section
 	ui.text(ctx, "Preferences", ui.Style{text_fill = theme.text_secondary}, name = "sliders_title")
@@ -525,7 +526,13 @@ build_form_panel :: proc(ctx: ^ui.Context, data: ^Data, theme: Theme, name: stri
 
 }
 
-form_field :: proc(ctx: ^ui.Context, name: string, label: string, buf: []u8, theme: Theme) {
+form_field :: proc(
+	ctx: ^ui.Context,
+	name: string,
+	label: string,
+	buf: ^textpkg.Text_Buffer,
+	theme: Theme,
+) {
 	ui.push_id(ctx, name)
 	defer ui.pop_id(ctx)
 
@@ -855,9 +862,9 @@ main :: proc() {
 		revenue         = 12345,
 		conversion_rate = 3.2,
 		selected_nav    = 0,
-		search_buf      = search_buf,
-		username_buf    = username_buf,
-		email_buf       = email_buf,
+		search_buf      = textpkg.make_fixed_text_buffer(search_buf),
+		username_buf    = textpkg.make_fixed_text_buffer(username_buf),
+		email_buf       = textpkg.make_fixed_text_buffer(email_buf),
 	}
 
 	app.run(my_app, &data, update_and_draw)
