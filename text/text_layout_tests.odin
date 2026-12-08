@@ -10,20 +10,17 @@ MOCK_LINE_HEIGHT :: 10
 MOCK_FONT_ID :: 0
 
 mock_measure_codepoint_proc :: proc(codepoint: rune, user_data: rawptr) -> Codepoint_Metrics {
-	width: f32 = 0
-	left_bearing: f32 = 0
-	if codepoint != '\n' {
-		width = MOCK_CHAR_WIDTH
-		left_bearing = MOCK_CHAR_WIDTH
+	if codepoint == '\n' {
+		return {}
 	}
-	return Codepoint_Metrics{width = width, left_bearing = left_bearing}
+	return {width = MOCK_CHAR_WIDTH, left_bearing = MOCK_CHAR_WIDTH}
 }
 
 mock_measure_text_proc :: proc(text: string, user_data: rawptr) -> Text_Metrics {
-	width: f32 = f32(strings.rune_count(text) * MOCK_CHAR_WIDTH)
-	line_height: f32 = MOCK_LINE_HEIGHT
-
-	return Text_Metrics{width = width, line_height = line_height}
+	return {
+		width = f32(strings.rune_count(text) * MOCK_CHAR_WIDTH),
+		line_height = MOCK_LINE_HEIGHT,
+	}
 }
 
 mock_text_measurement :: Text_Measurement {
@@ -31,25 +28,32 @@ mock_text_measurement :: Text_Measurement {
 	measure_codepoint_proc = mock_measure_codepoint_proc,
 }
 
-// Test only helper which checks that laying out text at the given width and
-// wrap mode yields the expected size and rows
+// Lays out text and verifies the resulting row strings, glyph ranges, positions,
+// content/advance widths, and overall layout size.
 @(private = "file")
 check_layout :: proc(
 	t: ^testing.T,
 	text: string,
-	expected_size: base.Vec2,
-	expected_rows: []Positioned_Row,
-	params: Text_Layout_Params,
+	available_width: f32,
+	wrap_mode: Text_Wrap_Mode,
+	expected_rows: []string,
+	measurement := mock_text_measurement,
 	loc := #caller_location,
 ) {
 	ts: Text_System
 	ts_alloc_err := init_text_system(
 		&ts,
-		mock_text_measurement,
+		measurement,
 		{{"", 0, nil}},
 		context.temp_allocator,
 	)
 	assert(ts_alloc_err == .None)
+
+	params := Text_Layout_Params {
+		available_width = available_width,
+		font_id         = MOCK_FONT_ID,
+		wrap_mode       = wrap_mode,
+	}
 	layout, alloc_err := layout_text(
 		&ts,
 		text,
@@ -59,310 +63,187 @@ check_layout :: proc(
 	)
 	assert(alloc_err == .None)
 
+	if !testing.expectf(
+		t,
+		len(layout.rows) == len(expected_rows),
+		"laying out %q (width=%v, wrap=%v): expected %v rows, got %v",
+		text,
+		available_width,
+		wrap_mode,
+		len(expected_rows),
+		len(layout.rows),
+		loc = loc,
+	) {
+		return
+	}
+
+	prev_end := 0
+	expected_max_width: f32 = 0
+	for exp_text, i in expected_rows {
+		actual := layout.rows[i]
+		row_glyphs := base.slice_from_range(layout.glyphs, actual.glyph_range)
+		actual_text := ""
+		if len(row_glyphs) > 0 {
+			byte_start := row_glyphs[0].byte_range.start
+			byte_end := row_glyphs[len(row_glyphs) - 1].byte_range.end
+			actual_text = text[byte_start:byte_end]
+		}
+
+		testing.expectf(
+			t,
+			actual.glyph_range.start >= prev_end,
+			"row %v of %q: glyph_range %v overlaps previous row ending at %v",
+			i,
+			text,
+			actual.glyph_range,
+			prev_end,
+			loc = loc,
+		)
+		prev_end = actual.glyph_range.end
+
+		testing.expectf(
+			t,
+			actual_text == exp_text,
+			"row %v of %q (width=%v, wrap=%v): expected text %q, got %q",
+			i,
+			text,
+			available_width,
+			wrap_mode,
+			exp_text,
+			actual_text,
+			loc = loc,
+		)
+
+		expected_content_width: f32 = 0
+		for r in strings.trim_right_space(exp_text) {
+			expected_content_width += measurement.measure_codepoint_proc(r, nil).width
+		}
+		expected_advance_width: f32 = 0
+		for r in exp_text {
+			expected_advance_width += measurement.measure_codepoint_proc(r, nil).width
+		}
+		expected_max_width = max(expected_max_width, expected_content_width)
+
+		expected_pos := base.Vec2{0, f32(i) * MOCK_LINE_HEIGHT}
+		testing.expectf(
+			t,
+			actual.pos == expected_pos,
+			"row %v of %q: expected pos %v, got %v",
+			i,
+			text,
+			expected_pos,
+			actual.pos,
+			loc = loc,
+		)
+
+		expected_row_size := base.Vec2{expected_content_width, MOCK_LINE_HEIGHT}
+		testing.expectf(
+			t,
+			actual.size == expected_row_size,
+			"row %v of %q: expected size %v, got %v",
+			i,
+			text,
+			expected_row_size,
+			actual.size,
+			loc = loc,
+		)
+
+		testing.expectf(
+			t,
+			actual.advance_width == expected_advance_width,
+			"row %v of %q: expected advance_width %v, got %v",
+			i,
+			text,
+			expected_advance_width,
+			actual.advance_width,
+			loc = loc,
+		)
+	}
+
+	expected_size := base.Vec2{expected_max_width, f32(len(expected_rows)) * MOCK_LINE_HEIGHT}
 	testing.expectf(
 		t,
 		layout.size == expected_size,
-		"laying out %q at available_width %v and wrap_mode %v: expected size %v, got %v",
+		"laying out %q (width=%v, wrap=%v): expected size %v, got %v",
 		text,
-		params.available_width,
-		params.wrap_mode,
+		available_width,
+		wrap_mode,
 		expected_size,
 		layout.size,
 		loc = loc,
 	)
-
-	testing.expectf(
-		t,
-		len(layout.rows) == len(expected_rows),
-		"laying out %q at available_width %v with wrap_mode %v: expected %v rows, got %v",
-		text,
-		params.available_width,
-		params.wrap_mode,
-		len(expected_rows),
-		len(layout.rows),
-		loc = loc,
-	)
-
-	if len(layout.rows) == len(expected_rows) {
-		for expected_row, i in expected_rows {
-			testing.expectf(
-				t,
-				expected_row == layout.rows[i],
-				"laying out %q at available_width %v with wrap_mode %v: expected row %v, got %v",
-				text,
-				params.available_width,
-				params.wrap_mode,
-				expected_row,
-				layout.rows[i],
-				loc = loc,
-			)
-		}
-	}
 }
 
 @(test)
 test_layout_text_no_wrapping_needed :: proc(t: ^testing.T) {
-	// Empty input procudes no rows
-	check_layout(
-		t,
-		text = "",
-		expected_size = {0, 0},
-		expected_rows = {},
-		params = {available_width = 100, font_id = MOCK_FONT_ID, wrap_mode = .Wrap},
-	)
-
-	// Single char fits on one row
-	check_layout(
-		t,
-		text = "a",
-		expected_size = {1 * MOCK_CHAR_WIDTH, MOCK_LINE_HEIGHT},
-		expected_rows = {
-			Positioned_Row {
-				pos = {0, 0},
-				size = {MOCK_CHAR_WIDTH, MOCK_LINE_HEIGHT},
-				advance_width = MOCK_CHAR_WIDTH,
-				glyph_range = {0, 1},
-			},
-		},
-		params = {available_width = 100, font_id = MOCK_FONT_ID, wrap_mode = .Wrap},
-	)
-
-	// Text that exactly fills the max width stays on one row
-	check_layout(
-		t,
-		text = "0123456789",
-		expected_size = {10 * MOCK_CHAR_WIDTH, MOCK_LINE_HEIGHT},
-		expected_rows = {
-			Positioned_Row {
-				pos = {0, 0},
-				size = {10 * MOCK_CHAR_WIDTH, MOCK_LINE_HEIGHT},
-				advance_width = 10 * MOCK_CHAR_WIDTH,
-				glyph_range = {0, 10},
-			},
-		},
-		params = {available_width = 100, font_id = MOCK_FONT_ID, wrap_mode = .Wrap},
-	)
+	check_layout(t, "", 100, .Wrap, {})
+	check_layout(t, "a", 100, .Wrap, {"a"})
+	check_layout(t, "0123456789", 100, .Wrap, {"0123456789"})
 }
 
 @(test)
 test_layout_text_wraps :: proc(t: ^testing.T) {
-	check_layout(
-		t,
-		text = "strawberry accomplish",
-		expected_size = {10 * MOCK_CHAR_WIDTH, 2 * MOCK_LINE_HEIGHT},
-		expected_rows = {
-			Positioned_Row {
-				pos = {0, 0},
-				size = {10 * MOCK_CHAR_WIDTH, MOCK_LINE_HEIGHT},
-				advance_width = 11 * MOCK_CHAR_WIDTH,
-				glyph_range = {0, 11},
-			},
-			Positioned_Row {
-				pos = {0, MOCK_LINE_HEIGHT},
-				size = {10 * MOCK_CHAR_WIDTH, MOCK_LINE_HEIGHT},
-				advance_width = 10 * MOCK_CHAR_WIDTH,
-				glyph_range = {11, 21},
-			},
-		},
-		params = {available_width = 100, font_id = MOCK_FONT_ID, wrap_mode = .Wrap},
-	)
-
-	// Overflow in the middle of a word breaks back to previous whitespace
-	check_layout(
-		t,
-		text = "one two three",
-		expected_size = {7 * MOCK_CHAR_WIDTH, 2 * MOCK_LINE_HEIGHT},
-		expected_rows = {
-			Positioned_Row {
-				pos = {0, 0},
-				size = {7 * MOCK_CHAR_WIDTH, MOCK_LINE_HEIGHT},
-				advance_width = 8 * MOCK_CHAR_WIDTH,
-				glyph_range = {0, 8},
-			},
-			Positioned_Row {
-				pos = {0, MOCK_LINE_HEIGHT},
-				size = {5 * MOCK_CHAR_WIDTH, MOCK_LINE_HEIGHT},
-				advance_width = 5 * MOCK_CHAR_WIDTH,
-				glyph_range = {8, 13},
-			},
-		},
-		params = {available_width = 100, font_id = MOCK_FONT_ID, wrap_mode = .Wrap},
-	)
-
-	// Wraps across three rows "abc def " | "ghi jkl " | "mno"
-	check_layout(
-		t,
-		text = "abc def ghi jkl mno",
-		expected_size = {7 * MOCK_CHAR_WIDTH, 3 * MOCK_LINE_HEIGHT},
-		expected_rows = {
-			Positioned_Row {
-				pos = {0, 0},
-				size = {7 * MOCK_CHAR_WIDTH, MOCK_LINE_HEIGHT},
-				advance_width = 8 * MOCK_CHAR_WIDTH,
-				glyph_range = {0, 8},
-			},
-			Positioned_Row {
-				pos = {0, MOCK_LINE_HEIGHT},
-				size = {7 * MOCK_CHAR_WIDTH, MOCK_LINE_HEIGHT},
-				advance_width = 8 * MOCK_CHAR_WIDTH,
-				glyph_range = {8, 16},
-			},
-			Positioned_Row {
-				pos = {0, 2 * MOCK_LINE_HEIGHT},
-				size = {3 * MOCK_CHAR_WIDTH, MOCK_LINE_HEIGHT},
-				advance_width = 3 * MOCK_CHAR_WIDTH,
-				glyph_range = {16, 19},
-			},
-		},
-		params = {available_width = 100, font_id = MOCK_FONT_ID, wrap_mode = .Wrap},
-	)
+	check_layout(t, "strawberry accomplish", 100, .Wrap, {"strawberry ", "accomplish"})
+	check_layout(t, "one two three", 100, .Wrap, {"one two ", "three"})
+	check_layout(t, "abc def ghi jkl mno", 100, .Wrap, {"abc def ", "ghi jkl ", "mno"})
 }
 
 @(test)
 test_layout_text_newlines :: proc(t: ^testing.T) {
-	// A newline starts a new row even when both parts fit
-	check_layout(
-		t,
-		text = "Hello\nWorld",
-		expected_size = {5 * MOCK_CHAR_WIDTH, 2 * MOCK_LINE_HEIGHT},
-		expected_rows = {
-			Positioned_Row {
-				pos = {0, 0},
-				size = {5 * MOCK_CHAR_WIDTH, MOCK_LINE_HEIGHT},
-				advance_width = 5 * MOCK_CHAR_WIDTH,
-				glyph_range = {0, 6},
-			},
-			Positioned_Row {
-				pos = {0, MOCK_LINE_HEIGHT},
-				size = {5 * MOCK_CHAR_WIDTH, MOCK_LINE_HEIGHT},
-				advance_width = 5 * MOCK_CHAR_WIDTH,
-				glyph_range = {6, 11},
-			},
-		},
-		params = {available_width = 100, font_id = MOCK_FONT_ID, wrap_mode = .Wrap},
-	)
-
-	// A single newline produces zero width row
-	check_layout(
-		t,
-		text = "\n",
-		expected_size = {0, MOCK_LINE_HEIGHT},
-		expected_rows = {
-			Positioned_Row {
-				pos = {0, 0},
-				size = {0, MOCK_LINE_HEIGHT},
-				advance_width = 0,
-				glyph_range = {0, 1},
-			},
-		},
-		params = {available_width = 100, font_id = MOCK_FONT_ID, wrap_mode = .Wrap},
-	)
-
-	// Consecutive newlines procudes a zero width row in between
-	check_layout(
-		t,
-		text = "a\n\nb",
-		expected_size = {MOCK_CHAR_WIDTH, 3 * MOCK_LINE_HEIGHT},
-		expected_rows = {
-			Positioned_Row {
-				pos = {0, 0},
-				size = {MOCK_CHAR_WIDTH, MOCK_LINE_HEIGHT},
-				advance_width = MOCK_CHAR_WIDTH,
-				glyph_range = {0, 2},
-			},
-			Positioned_Row {
-				pos = {0, MOCK_LINE_HEIGHT},
-				size = {0, MOCK_LINE_HEIGHT},
-				advance_width = 0,
-				glyph_range = {2, 3},
-			},
-			Positioned_Row {
-				pos = {0, 2 * MOCK_LINE_HEIGHT},
-				size = {MOCK_CHAR_WIDTH, MOCK_LINE_HEIGHT},
-				advance_width = MOCK_CHAR_WIDTH,
-				glyph_range = {3, 4},
-			},
-		},
-		params = {available_width = 100, font_id = MOCK_FONT_ID, wrap_mode = .Wrap},
-	)
+	check_layout(t, "Hello\nWorld", 100, .Wrap, {"Hello\n", "World"})
+	check_layout(t, "\n", 100, .Wrap, {"\n"})
+	check_layout(t, "a\n\nb", 100, .Wrap, {"a\n", "\n", "b"})
 }
 
 @(test)
 test_layout_text_no_wrap_mode_overflows :: proc(t: ^testing.T) {
-	// With .None Wrap_Mode a long word overflows the max width on a single row
-	check_layout(
-		t,
-		text = "01234567890123456789",
-		expected_size = {20 * MOCK_CHAR_WIDTH, MOCK_LINE_HEIGHT},
-		expected_rows = {
-			Positioned_Row {
-				pos = {0, 0},
-				size = {20 * MOCK_CHAR_WIDTH, MOCK_LINE_HEIGHT},
-				advance_width = 20 * MOCK_CHAR_WIDTH,
-				glyph_range = {0, 20},
-			},
-		},
-		params = {available_width = 100, font_id = MOCK_FONT_ID, wrap_mode = .None},
-	)
-
+	check_layout(t, "01234567890123456789", 100, .None, {"01234567890123456789"})
+	// Trailing whitespace: content width excludes spaces, advance_width keeps them
+	check_layout(t, "abc   ", 100, .None, {"abc   "})
 }
 
 @(test)
 test_layout_text_truncate_mode_stops_at_max_width :: proc(t: ^testing.T) {
-	check_layout(
-		t,
-		text = "01234567890123456789",
-		expected_size = {10 * MOCK_CHAR_WIDTH, MOCK_LINE_HEIGHT},
-		expected_rows = {
-			Positioned_Row {
-				pos = {0, 0},
-				size = {10 * MOCK_CHAR_WIDTH, MOCK_LINE_HEIGHT},
-				advance_width = 10 * MOCK_CHAR_WIDTH,
-				glyph_range = {0, 20},
-			},
-		},
-		params = {available_width = 100, font_id = MOCK_FONT_ID, wrap_mode = .Truncate},
-	)
+	check_layout(t, "01234567890123456789", 100, .Truncate, {"0123456789"})
+	// Width narrower than first glyph -> empty row
+	check_layout(t, "abc", 5, .Truncate, {""})
+	// Multi-line: truncates each paragraph independently
+	check_layout(t, "01234567890123456789\nabc", 100, .Truncate, {"0123456789", "abc"})
+	// Trailing whitespace: content width excludes spaces, advance_width keeps them
+	check_layout(t, "abc   def", 50, .Truncate, {"abc  "})
+}
+
+@(test)
+test_layout_text_truncate_stops_at_first_overflow_variable_width :: proc(t: ^testing.T) {
+	// 'W' = 20, 'i' = 4, other chars = 10
+	// First 'W' (20) fits in 25, second 'W' overflows; later narrow 'i' must not sneak in.
+	variable_measure_codepoint :: proc(codepoint: rune, user_data: rawptr) -> Codepoint_Metrics {
+		switch codepoint {
+		case '\n':
+			return {}
+		case 'W':
+			return {width = 20}
+		case 'i':
+			return {width = 4}
+		case:
+			return {width = MOCK_CHAR_WIDTH}
+		}
+	}
+
+	variable_measurement := Text_Measurement {
+		measure_text_proc      = mock_measure_text_proc,
+		measure_codepoint_proc = variable_measure_codepoint,
+	}
+
+	check_layout(t, "WWi", 25, .Truncate, {"W"}, variable_measurement)
 }
 
 @(test)
 test_layout_text_wraps_mid_word_when_no_candidate :: proc(t: ^testing.T) {
-	check_layout(
-		t,
-		text = "01234567890123456789",
-		expected_size = {10 * MOCK_CHAR_WIDTH, 2 * MOCK_LINE_HEIGHT},
-		expected_rows = {
-			Positioned_Row {
-				pos = {0, 0},
-				size = {10 * MOCK_CHAR_WIDTH, MOCK_LINE_HEIGHT},
-				advance_width = 10 * MOCK_CHAR_WIDTH,
-				glyph_range = {0, 10},
-			},
-			Positioned_Row {
-				pos = {0, MOCK_LINE_HEIGHT},
-				size = {10 * MOCK_CHAR_WIDTH, MOCK_LINE_HEIGHT},
-				advance_width = 10 * MOCK_CHAR_WIDTH,
-				glyph_range = {10, 20},
-			},
-		},
-		params = {available_width = 100, font_id = MOCK_FONT_ID, wrap_mode = .Wrap},
-	)
+	check_layout(t, "01234567890123456789", 100, .Wrap, {"0123456789", "0123456789"})
 }
 
 @(test)
 test_layout_text_all_whitespace_row :: proc(t: ^testing.T) {
-	check_layout(
-		t,
-		text = "     ",
-		expected_size = {0 * MOCK_CHAR_WIDTH, MOCK_LINE_HEIGHT},
-		expected_rows = {
-			Positioned_Row {
-				pos = {0, 0},
-				size = {0, MOCK_LINE_HEIGHT},
-				advance_width = 5 * MOCK_CHAR_WIDTH,
-				glyph_range = {0, 5},
-			},
-		},
-		params = {available_width = 100, font_id = MOCK_FONT_ID, wrap_mode = .Wrap},
-	)
+	check_layout(t, "     ", 100, .Wrap, {"     "})
 }

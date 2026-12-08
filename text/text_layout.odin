@@ -252,7 +252,6 @@ calc_aligned_row_x_pos :: proc(
 @(private = "file")
 DEFAULT_EPSILON :: 0.001
 
-// TODO(Thomas): There are several questions about how this should work for .Truncate
 layout_rows_unwrapped :: proc(
 	paragraphs: []Paragraph,
 	glyphs: []Glyph,
@@ -265,27 +264,28 @@ layout_rows_unwrapped :: proc(
 ) -> mem.Allocator_Error {
 	line_height_offset: f32 = 0
 	for paragraph in paragraphs {
-		row_width: f32 = 0
-		// TODO(Thomas): Use measure_row_widths helper here
-		for i in paragraph.glyph_range.start ..< paragraph.glyph_range.end {
-			glyph_width := glyphs[i].metrics.width
+		row_range := paragraph.glyph_range
 
-			// TODO(Thomas): For .Truncate we should stop at first overflow,
-			// if not we can end up with adding a later glyph that actually fits, which
-			// most definitely is unintended behaviour.
-			if text_wrap_mode == .None || row_width + glyph_width <= available_width + epsilon {
-				row_width += glyph_width
+		if text_wrap_mode == .Truncate {
+			width: f32 = 0
+			for i in row_range.start ..< row_range.end {
+				width += glyphs[i].metrics.width
+				if width > available_width + epsilon {
+					row_range.end = i
+					break
+				}
 			}
 		}
 
-		row_x := calc_aligned_row_x_pos(alignment_x, available_width, row_width)
+		content_width, advance_width := measure_row_widths(base.slice_from_range(glyphs, row_range))
+		row_x := calc_aligned_row_x_pos(alignment_x, available_width, content_width)
 		append(
 			rows,
 			Positioned_Row {
 				pos = {row_x, line_height_offset},
-				size = {row_width, line_height},
-				advance_width = row_width,
-				glyph_range = paragraph.glyph_range,
+				size = {content_width, line_height},
+				advance_width = advance_width,
+				glyph_range = row_range,
 			},
 		) or_return
 
