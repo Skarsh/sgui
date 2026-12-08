@@ -43,25 +43,16 @@ STB_Font_Context :: struct {
 }
 
 stb_measure_text :: proc(text: string, user_data: rawptr) -> textpkg.Text_Metrics {
-	ctx := cast(^STB_Font_Context)user_data
-	font_metrics := ctx.font_metrics
-	scale := font_metrics.scale
+	desc := cast(^Font_Desc)user_data
+	font_metrics := desc.font_ctx.font_metrics
 	ascent := font_metrics.ascent
 	descent := font_metrics.descent
 	line_gap := font_metrics.line_gap
 	line_height := f32(ascent - descent + line_gap)
 
-	advance_width, left_side_bearing: i32
 	width: f32
 	for r in text {
-		// Handle tab character with proper width
-		if r == '\t' {
-			width += base.calculate_tab_width(font_metrics.space_width)
-			continue
-		}
-
-		stbtt.GetCodepointHMetrics(&ctx.font_info, r, &advance_width, &left_side_bearing)
-		width += f32(advance_width) * scale
+		width += stb_measure_codepoint(r, user_data).width
 	}
 
 	return textpkg.Text_Metrics {
@@ -73,23 +64,21 @@ stb_measure_text :: proc(text: string, user_data: rawptr) -> textpkg.Text_Metric
 }
 
 stb_measure_codepoint :: proc(codepoint: rune, user_data: rawptr) -> textpkg.Codepoint_Metrics {
-	ctx := cast(^STB_Font_Context)user_data
-	font_metrics := ctx.font_metrics
-	scale := font_metrics.scale
-	advance_width, left_side_bearing: i32
+	desc := cast(^Font_Desc)user_data
+	metrics: textpkg.Codepoint_Metrics
 
-	// Handle tab, this is important for other parts relying on the width for rendering
-	// glyphs, caret position etc. The width comes from ' ', same as stb_measure_text
-	// and the renderer use.
-	if codepoint == '\t' {
-		return textpkg.Codepoint_Metrics {
-			width = base.calculate_tab_width(font_metrics.space_width),
-			left_bearing = 0,
-		}
+	switch codepoint {
+	case '\n':
+		// Newline has no visual width; the renderer skips it.
+	case '\t':
+		// Tab width comes from ' ', matching the renderer.
+		metrics.width = base.calculate_tab_width(desc.font_ctx.font_metrics.space_width)
+	case:
+		// Look up the same packed glyph (or '?' fallback) that get_glyph_quad renders.
+		pc_idx, _ := packed_char_index(codepoint)
+		pc := desc.packed_chars[pc_idx]
+		metrics = {width = pc.xadvance, left_bearing = pc.xoff}
 	}
 
-	stbtt.GetCodepointHMetrics(&ctx.font_info, codepoint, &advance_width, &left_side_bearing)
-	width := f32(advance_width) * scale
-
-	return textpkg.Codepoint_Metrics{width = width, left_bearing = f32(left_side_bearing) * scale}
+	return metrics
 }

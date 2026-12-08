@@ -139,7 +139,7 @@ init_ctx :: proc(
 
 	// This happens after render_ctx is initialized so we know everything is good
 	for &desc, i in ctx.render_ctx.font_atlas.font_descs {
-		font_configs[i].user_data = &desc.font_ctx
+		font_configs[i].user_data = &desc
 	}
 
 	init_io(&ctx.io, platform_api, &ctx.window.size, input, app_callbacks)
