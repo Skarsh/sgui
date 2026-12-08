@@ -20,6 +20,7 @@ Task :: struct {
 
 Data :: struct {
 	allocator:    mem.Allocator,
+	scratch:      mem.Allocator,
 	tasks:        [dynamic]Task,
 	new_task_buf: textpkg.Text_Buffer,
 }
@@ -45,6 +46,7 @@ add_new_task :: proc(data: ^Data, text: string) {
 
 build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 	ui.begin(ctx)
+	free_all(data.scratch)
 	// --- Global Style Scope ---
 	ui.push_style(
 		ctx,
@@ -144,7 +146,7 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 				child_gap = 10,
 				padding = ui.padding_all(5),
 			},
-			name = fmt.tprintf("task_row_%d", i),
+			name = fmt.aprintf("task_row_%d", i, allocator = data.scratch),
 		)
 		ui.pop_id(ctx)
 
@@ -164,12 +166,12 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 				sizing_y = ui.sizing_fixed(36),
 				background_fill = current_checkbox_color,
 			},
-			name = fmt.tprintf("tasks_checkbox_%d", i),
+			name = fmt.aprintf("tasks_checkbox_%d", i, allocator = data.scratch),
 		)
 		ui.pop_id(ctx)
 
 		// --- Task Text ---
-		task_name := fmt.tprintf("task_text_%d", i)
+		task_name := fmt.aprintf("task_text_%d", i, allocator = data.scratch)
 
 		task_text_color := TEXT_COLOR
 		if task.completed {
@@ -191,7 +193,7 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 		ui.pop_id(ctx)
 
 		// --- Delete Button ---
-		delete_button_name := fmt.tprintf("task_delete_button_%d", i)
+		delete_button_name := fmt.aprintf("task_delete_button_%d", i, allocator = data.scratch)
 		ui.push_id(ctx, i)
 		delete_comm := ui.button(
 			ctx,
@@ -338,8 +340,16 @@ main :: proc() {
 		Task{text = "One more task to test how this affects the scrollbar", completed = false},
 	)
 
+	scratch_arena := virtual.Arena{}
+	scratch_err := virtual.arena_init_buffer(
+		&scratch_arena,
+		make([]u8, 16 * mem.Kilobyte, arena_allocator),
+	)
+	assert(scratch_err == .None)
+
 	my_data := Data {
 		allocator    = arena_allocator,
+		scratch      = virtual.arena_allocator(&scratch_arena),
 		tasks        = tasks,
 		new_task_buf = textpkg.make_fixed_text_buffer(new_task_buf),
 	}

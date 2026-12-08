@@ -84,12 +84,15 @@ Data :: struct {
 	search_buf:      textpkg.Text_Buffer,
 	username_buf:    textpkg.Text_Buffer,
 	email_buf:       textpkg.Text_Buffer,
+	// Per-frame scratch allocator for formatted labels
+	scratch:         mem.Allocator,
 }
 
 build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 	theme := get_theme(data.dark_mode)
 
 	ui.begin(ctx)
+	free_all(data.scratch)
 	// Main layout container (ui.begin already creates implicit root)
 	ui.begin_container(
 		ctx,
@@ -146,7 +149,6 @@ build_sidebar :: proc(ctx: ^ui.Context, data: ^Data, theme: Theme) {
 	ui.container(ctx, ui.Style{sizing_y = ui.sizing_fixed(24)}, name = "logo_spacer")
 
 	// Navigation items
-	fa := ctx.frame_allocator
 	nav_items := []string{"Overview", "Analytics", "Users", "Settings", "Help"}
 	for item, i in nav_items {
 		is_selected := data.selected_nav == i
@@ -166,7 +168,7 @@ build_sidebar :: proc(ctx: ^ui.Context, data: ^Data, theme: Theme) {
 				text_alignment_x = .Left,
 				padding = ui.padding_xy(0, 12),
 			},
-			name = fmt.aprintf("nav_%d", i, allocator = fa),
+			name = fmt.aprintf("nav_%d", i, allocator = data.scratch),
 		)
 		ui.pop_id(ctx)
 		if comm.clicked {
@@ -349,38 +351,41 @@ build_stats_row :: proc(ctx: ^ui.Context, data: ^Data, theme: Theme) {
 		},
 		name = "stats_row",
 	)
-	fa := ctx.frame_allocator
 	stat_card(
 		ctx,
 		"stat_users",
 		"Active Users",
-		fmt.aprintf("%d", data.active_users, allocator = fa),
+		fmt.aprintf("%d", data.active_users, allocator = data.scratch),
 		theme.accent_primary,
 		theme,
+		data.scratch,
 	)
 	stat_card(
 		ctx,
 		"stat_orders",
 		"Total Orders",
-		fmt.aprintf("%d", data.total_orders, allocator = fa),
+		fmt.aprintf("%d", data.total_orders, allocator = data.scratch),
 		theme.accent_success,
 		theme,
+		data.scratch,
 	)
 	stat_card(
 		ctx,
 		"stat_revenue",
 		"Revenue",
-		fmt.aprintf("$%.0f", data.revenue, allocator = fa),
+		fmt.aprintf("$%.0f", data.revenue, allocator = data.scratch),
 		theme.accent_warning,
 		theme,
+		data.scratch,
 	)
 	stat_card(
 		ctx,
 		"stat_conversion",
 		"Conversion",
-		fmt.aprintf("%.1f%%", data.conversion_rate, allocator = fa),
+		fmt.aprintf("%.1f%%", data.conversion_rate, allocator = data.scratch),
 		theme.accent_danger,
 		theme,
+		data.scratch,
 	)
 
 	ui.end_container(ctx)
@@ -394,6 +399,7 @@ stat_card :: proc(
 	value: string,
 	accent: base.Color,
 	theme: Theme,
+	scratch: mem.Allocator,
 ) {
 	ui.push_id(ctx, name)
 	defer ui.pop_id(ctx)
@@ -414,7 +420,6 @@ stat_card :: proc(
 		},
 		name,
 	)
-	fa := ctx.frame_allocator
 
 	// Accent bar
 	ui.container(
@@ -426,19 +431,19 @@ stat_card :: proc(
 			capability_flags = ui.Capability_Flags{.Background},
 			border_radius = ui.border_radius_all(2),
 		},
-		name = fmt.aprintf("%s_accent", name, allocator = fa),
+		name = fmt.aprintf("%s_accent", name, allocator = scratch),
 	)
 	ui.text(
 		ctx,
 		label,
 		ui.Style{text_fill = theme.text_secondary},
-		name = fmt.aprintf("%s_label", name, allocator = fa),
+		name = fmt.aprintf("%s_label", name, allocator = scratch),
 	)
 	ui.text(
 		ctx,
 		value,
 		ui.Style{text_fill = theme.text_primary},
-		name = fmt.aprintf("%s_value", name, allocator = fa),
+		name = fmt.aprintf("%s_value", name, allocator = scratch),
 	)
 
 	ui.end_container(ctx)
@@ -470,14 +475,14 @@ build_form_panel :: proc(ctx: ^ui.Context, data: ^Data, theme: Theme, name: stri
 	ui.text(ctx, "User Profile", ui.Style{text_fill = theme.text_primary}, name = "form_title")
 
 	// Form fields
-	form_field(ctx, "username_field", "Username", &data.username_buf, theme)
-	form_field(ctx, "email_field", "Email", &data.email_buf, theme)
+	form_field(ctx, "username_field", "Username", &data.username_buf, theme, data.scratch)
+	form_field(ctx, "email_field", "Email", &data.email_buf, theme, data.scratch)
 
 	// Sliders section
 	ui.text(ctx, "Preferences", ui.Style{text_fill = theme.text_secondary}, name = "sliders_title")
 
-	slider_field(ctx, "volume_field", "Volume", &data.volume, theme)
-	slider_field(ctx, "brightness_field", "Brightness", &data.brightness, theme)
+	slider_field(ctx, "volume_field", "Volume", &data.volume, theme, data.scratch)
+	slider_field(ctx, "brightness_field", "Brightness", &data.brightness, theme, data.scratch)
 
 
 	// Spacer
@@ -532,6 +537,7 @@ form_field :: proc(
 	label: string,
 	buf: ^textpkg.Text_Buffer,
 	theme: Theme,
+	scratch: mem.Allocator,
 ) {
 	ui.push_id(ctx, name)
 	defer ui.pop_id(ctx)
@@ -546,12 +552,11 @@ form_field :: proc(
 		},
 		name,
 	)
-	fa := ctx.frame_allocator
 	ui.text(
 		ctx,
 		label,
 		ui.Style{text_fill = theme.text_secondary},
-		name = fmt.aprintf("%s_label", name, allocator = fa),
+		name = fmt.aprintf("%s_label", name, allocator = scratch),
 	)
 	ui.text_input(
 		ctx,
@@ -565,14 +570,21 @@ form_field :: proc(
 			border_fill = theme.border,
 			text_fill = theme.text_primary,
 		},
-		name = fmt.aprintf("%s_input", name, allocator = fa),
+		name = fmt.aprintf("%s_input", name, allocator = scratch),
 	)
 
 	ui.end_container(ctx)
 
 }
 
-slider_field :: proc(ctx: ^ui.Context, name: string, label: string, value: ^f32, theme: Theme) {
+slider_field :: proc(
+	ctx: ^ui.Context,
+	name: string,
+	label: string,
+	value: ^f32,
+	theme: Theme,
+	scratch: mem.Allocator,
+) {
 	ui.push_id(ctx, name)
 	defer ui.pop_id(ctx)
 
@@ -587,13 +599,12 @@ slider_field :: proc(ctx: ^ui.Context, name: string, label: string, value: ^f32,
 		},
 		name,
 	)
-	fa := ctx.frame_allocator
 	// Label - grows with weight 1
 	ui.text(
 		ctx,
 		label,
 		ui.Style{sizing_x = ui.sizing_grow_weighted(1), text_fill = theme.text_secondary},
-		name = fmt.aprintf("%s_label", name, allocator = fa),
+		name = fmt.aprintf("%s_label", name, allocator = scratch),
 	)
 	// Slider - grows with weight 3
 	ui.slider(
@@ -607,19 +618,19 @@ slider_field :: proc(ctx: ^ui.Context, name: string, label: string, value: ^f32,
 			background_fill = theme.bg_input,
 			border_radius = ui.border_radius_all(4),
 		},
-		track_name = fmt.aprintf("%s_slider", name, allocator = fa),
-		thumb_name = fmt.aprintf("%s_thumb", name, allocator = fa),
+		track_name = fmt.aprintf("%s_slider", name, allocator = scratch),
+		thumb_name = fmt.aprintf("%s_thumb", name, allocator = scratch),
 	)
 	// Value display - grow with weight 0.5
 	ui.text(
 		ctx,
-		fmt.aprintf("%.0f%%", value^ * 100, allocator = fa),
+		fmt.aprintf("%.0f%%", value^ * 100, allocator = scratch),
 		ui.Style {
 			sizing_x = ui.sizing_grow_weighted(0.5),
 			text_fill = theme.text_muted,
 			text_alignment_x = .Right,
 		},
-		name = fmt.aprintf("%s_value", name, allocator = fa),
+		name = fmt.aprintf("%s_value", name, allocator = scratch),
 	)
 
 	ui.end_container(ctx)
@@ -656,9 +667,16 @@ build_settings_panel :: proc(ctx: ^ui.Context, data: ^Data, theme: Theme, name: 
 	)
 
 	// Toggle settings
-	toggle_setting(ctx, "Notifications", &data.notifications, theme, "toggle_notifications")
-	toggle_setting(ctx, "Dark Mode", &data.dark_mode, theme, "toggle_dark_mode")
-	toggle_setting(ctx, "Auto Save", &data.auto_save, theme, "toggle_auto_save")
+	toggle_setting(
+		ctx,
+		"Notifications",
+		&data.notifications,
+		theme,
+		"toggle_notifications",
+		data.scratch,
+	)
+	toggle_setting(ctx, "Dark Mode", &data.dark_mode, theme, "toggle_dark_mode", data.scratch)
+	toggle_setting(ctx, "Auto Save", &data.auto_save, theme, "toggle_auto_save", data.scratch)
 
 	ui.spacer(ctx)
 
@@ -680,9 +698,9 @@ build_settings_panel :: proc(ctx: ^ui.Context, data: ^Data, theme: Theme, name: 
 		},
 		name = "status_row",
 	)
-	status_indicator(ctx, "API", theme.accent_success, theme, "status_api")
-	status_indicator(ctx, "DB", theme.accent_success, theme, "status_db")
-	status_indicator(ctx, "CDN", theme.accent_warning, theme, "status_cdn")
+	status_indicator(ctx, "API", theme.accent_success, theme, "status_api", data.scratch)
+	status_indicator(ctx, "DB", theme.accent_success, theme, "status_db", data.scratch)
+	status_indicator(ctx, "CDN", theme.accent_warning, theme, "status_cdn", data.scratch)
 
 	ui.end_container(ctx)
 
@@ -707,7 +725,14 @@ build_settings_panel :: proc(ctx: ^ui.Context, data: ^Data, theme: Theme, name: 
 
 }
 
-toggle_setting :: proc(ctx: ^ui.Context, label: string, value: ^bool, theme: Theme, name: string) {
+toggle_setting :: proc(
+	ctx: ^ui.Context,
+	label: string,
+	value: ^bool,
+	theme: Theme,
+	name: string,
+	scratch: mem.Allocator,
+) {
 	ui.push_id(ctx, name)
 	defer ui.pop_id(ctx)
 	ui.begin_container(
@@ -722,13 +747,12 @@ toggle_setting :: proc(ctx: ^ui.Context, label: string, value: ^bool, theme: The
 		},
 		name = name,
 	)
-	fa := ctx.frame_allocator
 	// Label takes remaining space
 	ui.text(
 		ctx,
 		label,
 		ui.Style{sizing_x = ui.sizing_grow(), text_fill = theme.text_primary},
-		name = fmt.aprintf("%s_label", name, allocator = fa),
+		name = fmt.aprintf("%s_label", name, allocator = scratch),
 	)
 	checkbox_color := theme.accent_success if value^ else theme.bg_input
 	ui.checkbox(
@@ -741,7 +765,7 @@ toggle_setting :: proc(ctx: ^ui.Context, label: string, value: ^bool, theme: The
 			background_fill = checkbox_color,
 			border_radius = ui.border_radius_all(4),
 		},
-		name = fmt.aprintf("%s_checkbox", name, allocator = fa),
+		name = fmt.aprintf("%s_checkbox", name, allocator = scratch),
 	)
 
 	ui.end_container(ctx)
@@ -754,6 +778,7 @@ status_indicator :: proc(
 	color: base.Color,
 	theme: Theme,
 	name: string,
+	scratch: mem.Allocator,
 ) {
 	ui.push_id(ctx, name)
 	defer ui.pop_id(ctx)
@@ -774,7 +799,6 @@ status_indicator :: proc(
 		},
 		name = name,
 	)
-	fa := ctx.frame_allocator
 	// Status dot
 	ui.container(
 		ctx,
@@ -785,13 +809,13 @@ status_indicator :: proc(
 			capability_flags = ui.Capability_Flags{.Background},
 			border_radius = ui.border_radius_all(4),
 		},
-		name = fmt.aprintf("%s_dot", name, allocator = fa),
+		name = fmt.aprintf("%s_dot", name, allocator = scratch),
 	)
 	ui.text(
 		ctx,
 		label,
 		ui.Style{text_fill = theme.text_muted},
-		name = fmt.aprintf("%s_label", name, allocator = fa),
+		name = fmt.aprintf("%s_label", name, allocator = scratch),
 	)
 
 	ui.end_container(ctx)
@@ -843,6 +867,13 @@ main :: proc() {
 	}
 	defer app.deinit(my_app)
 
+	scratch_arena := virtual.Arena{}
+	scratch_err := virtual.arena_init_buffer(
+		&scratch_arena,
+		make([]u8, 16 * mem.Kilobyte, arena_allocator),
+	)
+	assert(scratch_err == .None)
+
 	// Initialize data with buffers and default values
 	username_buf := make([]u8, 128)
 	defer delete(username_buf)
@@ -865,6 +896,7 @@ main :: proc() {
 		search_buf      = textpkg.make_fixed_text_buffer(search_buf),
 		username_buf    = textpkg.make_fixed_text_buffer(username_buf),
 		email_buf       = textpkg.make_fixed_text_buffer(email_buf),
+		scratch         = virtual.arena_allocator(&scratch_arena),
 	}
 
 	app.run(my_app, &data, update_and_draw)

@@ -14,6 +14,7 @@ import "../../ui"
 Data :: struct {
 	card_hovered:  bool,
 	delete_clicks: int,
+	scratch:       mem.Allocator,
 }
 
 WINDOW_BG :: base.Color{28, 28, 34, 255}
@@ -26,6 +27,7 @@ TEXT_MUTED :: base.Color{170, 182, 200, 255}
 
 build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 	ui.begin(ctx)
+	free_all(data.scratch)
 
 	ui.begin_container(
 		ctx,
@@ -68,7 +70,7 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 	card_text := fmt.aprintf(
 		"Hover me!   card_comm.hovering = %v",
 		card_comm.hovering,
-		allocator = ctx.frame_allocator,
+		allocator = data.scratch,
 	)
 	ui.text(ctx, card_text, ui.Style{text_fill = TEXT_PRIMARY}, name = "custom_card_text")
 	ui.end_container(ctx) // custom_card
@@ -100,7 +102,7 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 		"Task item   |   row.hovering = %v   |   delete clicks: %d",
 		row_comm.hovering,
 		data.delete_clicks,
-		allocator = ctx.frame_allocator,
+		allocator = data.scratch,
 	)
 	ui.text(ctx, row_text, ui.Style{text_fill = TEXT_PRIMARY}, name = "hover_row_text")
 
@@ -143,7 +145,7 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 		"drag_btn.hovering = %v   |   drag_btn.held = %v",
 		drag_comm.hovering,
 		drag_comm.held,
-		allocator = ctx.frame_allocator,
+		allocator = data.scratch,
 	)
 	ui.text(ctx, drag_status, ui.Style{text_fill = TEXT_PRIMARY}, name = "drag_status")
 
@@ -196,6 +198,15 @@ main :: proc() {
 	}
 	defer app.deinit(my_app)
 
-	my_data := Data{}
+	scratch_arena := virtual.Arena{}
+	scratch_err := virtual.arena_init_buffer(
+		&scratch_arena,
+		make([]u8, 16 * mem.Kilobyte, arena_allocator),
+	)
+	assert(scratch_err == .None)
+
+	my_data := Data {
+		scratch = virtual.arena_allocator(&scratch_arena),
+	}
 	app.run(my_app, &my_data, update_and_draw)
 }

@@ -15,13 +15,12 @@ import textpkg "../../text"
 import "../../ui"
 
 Data :: struct {
-	r:          f32,
-	g:          f32,
-	b:          f32,
-	a:          f32,
-	buf:        textpkg.Text_Buffer,
-	// Small fixed buffers for hex value display (max 2 chars each)
-	value_bufs: [4][3]u8,
+	r:       f32,
+	g:       f32,
+	b:       f32,
+	a:       f32,
+	buf:     textpkg.Text_Buffer,
+	scratch: mem.Allocator,
 }
 
 // --- Style Palette ---
@@ -43,7 +42,7 @@ make_slider_row :: proc(
 	id_suffix, label: string,
 	value: ^f32,
 	color: base.Color,
-	value_buf: []u8,
+	scratch: mem.Allocator,
 ) -> ui.Comm {
 	comm: ui.Comm
 
@@ -59,13 +58,13 @@ make_slider_row :: proc(
 			alignment_y = .Center,
 			child_gap = 10,
 		},
-		name = fmt.tprintf("%s_slider_row", id_suffix),
+		name = fmt.aprintf("%s_slider_row", id_suffix, allocator = scratch),
 	)
 	ui.text(
 		ctx,
 		label,
 		ui.Style{sizing_x = ui.sizing_fit(), sizing_y = ui.sizing_fit(), text_fill = color},
-		name = fmt.tprintf("%s_label", id_suffix),
+		name = fmt.aprintf("%s_label", id_suffix, allocator = scratch),
 	)
 
 	comm = ui.slider(
@@ -81,11 +80,10 @@ make_slider_row :: proc(
 			background_fill = color,
 			border = ui.border_all(2),
 		},
-		track_name = fmt.tprintf("%s_slider", id_suffix),
-		thumb_name = fmt.tprintf("%s_thumb", id_suffix),
+		track_name = fmt.aprintf("%s_slider", id_suffix, allocator = scratch),
+		thumb_name = fmt.aprintf("%s_thumb", id_suffix, allocator = scratch),
 	)
-	// Format hex value directly into the provided buffer
-	value_str := fmt.bprintf(value_buf, "%02x", u8(value^ * 255))
+	value_str := fmt.aprintf("%02x", u8(value^ * 255), allocator = scratch)
 	ui.text(
 		ctx,
 		value_str,
@@ -94,7 +92,7 @@ make_slider_row :: proc(
 			sizing_y = ui.sizing_fit(),
 			text_alignment_x = .Right,
 		},
-		name = fmt.tprintf("%s_value", id_suffix),
+		name = fmt.aprintf("%s_value", id_suffix, allocator = scratch),
 	)
 
 	ui.end_container(ctx)
@@ -105,6 +103,7 @@ make_slider_row :: proc(
 
 build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 	ui.begin(ctx)
+	free_all(data.scratch)
 
 	// --- Global Style Scope ---
 	ui.push_style(ctx, ui.Style{background_fill = WINDOW_BG, text_fill = TEXT_COLOR})
@@ -165,10 +164,10 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 	)
 
 	// --- Sliders ---
-	red_comm := make_slider_row(ctx, "red", "R", &data.r, RED_COLOR, data.value_bufs[0][:])
-	green_comm := make_slider_row(ctx, "green", "G", &data.g, GREEN_COLOR, data.value_bufs[1][:])
-	blue_comm := make_slider_row(ctx, "blue", "B", &data.b, BLUE_COLOR, data.value_bufs[2][:])
-	alpha_comm := make_slider_row(ctx, "alpha", "A", &data.a, ALPHA_COLOR, data.value_bufs[3][:])
+	red_comm := make_slider_row(ctx, "red", "R", &data.r, RED_COLOR, data.scratch)
+	green_comm := make_slider_row(ctx, "green", "G", &data.g, GREEN_COLOR, data.scratch)
+	blue_comm := make_slider_row(ctx, "blue", "B", &data.b, BLUE_COLOR, data.scratch)
+	alpha_comm := make_slider_row(ctx, "alpha", "A", &data.a, ALPHA_COLOR, data.scratch)
 
 	// --- Hex Input ---
 	hex_comm: ui.Comm
@@ -207,12 +206,13 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 
 	// Update hex input field text to that of the sliders
 	// if sliders are dragged.
-	hex_from_sliders := fmt.tprintf(
+	hex_from_sliders := fmt.aprintf(
 		"%02x%02x%02x%02x",
 		u8(data.r * 255),
 		u8(data.g * 255),
 		u8(data.b * 255),
 		u8(data.a * 255),
+		allocator = data.scratch,
 	)
 	hex_from_input := hex_comm.text
 	is_dragging_slider := red_comm.held || green_comm.held || blue_comm.held || alpha_comm.held
@@ -288,16 +288,23 @@ main :: proc() {
 	}
 	defer app.deinit(my_app)
 
+	scratch_arena := virtual.Arena{}
+	scratch_err := virtual.arena_init_buffer(
+		&scratch_arena,
+		make([]u8, 16 * mem.Kilobyte, arena_allocator),
+	)
+	assert(scratch_err == .None)
+
 	buf := make([]u8, 8)
 	defer delete(buf)
 
 	my_data := Data {
-		r   = 0.5,
-		g   = 0.5,
-		b   = 0.5,
-		a   = 1.0,
-		buf = textpkg.make_fixed_text_buffer(buf, "7f7f7fff"),
-		// value_bufs is zero-initialized automatically as a fixed array in the struct
+		r       = 0.5,
+		g       = 0.5,
+		b       = 0.5,
+		a       = 1.0,
+		buf     = textpkg.make_fixed_text_buffer(buf, "7f7f7fff"),
+		scratch = virtual.arena_allocator(&scratch_arena),
 	}
 
 	app.run(my_app, &my_data, update_and_draw)
