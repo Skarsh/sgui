@@ -1,5 +1,7 @@
 package ui
 
+import "core:container/small_array"
+
 import "../base"
 import textpkg "../text"
 
@@ -226,27 +228,61 @@ draw_element :: proc(ctx: ^Context, ref: UI_Element_Ref) {
 	if .Shape in cap_flags {
 		draw_shape(draw_state, rect, elem.config.content.shape_data, z_index = 0)
 	}
-
-	border := elem.config.layout.border
-	border_sum := border.left + border.right + border.top + border.bottom
-	if .Background in cap_flags && border_sum > EPSILON {
-		draw_rect(
-			draw_state,
-			rect,
-			base.TRANSPARENT,
-			elem.config.layout.border_radius,
-			border,
-			elem.config.border_fill,
-			z_index = 1,
-		)
-	}
 }
 
 draw_all_elements :: proc(ctx: ^Context, root_ref: UI_Element_Ref) {
-	iter := make_tree_iterator(ctx.elements, root_ref, .Pre_Order)
-	for ref in next_tree_element(&iter) {
-		draw_element(ctx, ref)
+	Draw_Frame :: struct {
+		ref:        UI_Element_Ref,
+		child_iter: Child_Iterator,
+		entered:    bool,
 	}
+
+	// Each element takes at most 3 steps: pushed by parent, entered, and exited.
+	MAX_STEPS :: 3 * MAX_ELEMENTS
+
+	stack: small_array.Small_Array(ELEMENT_STACK_SIZE, Draw_Frame)
+	push_ok := small_array.push_back(&stack, Draw_Frame{ref = root_ref})
+	assert(push_ok)
+
+	steps := 0
+	for small_array.len(stack) > 0 && steps < MAX_STEPS {
+		top := small_array.get_ptr(&stack, small_array.len(stack) - 1)
+
+		if !top.entered {
+			// Enter: draw content before any children
+			top.entered = true
+			top.child_iter = make_child_element_iterator(ctx.elements, top.ref)
+			draw_element(ctx, top.ref)
+		} else if child_ref, has_child := next_child_element(&top.child_iter); has_child {
+			// Descend: push next child; we'll return to `top` once that subtree exits.
+			child_push_ok := small_array.push_back(&stack, Draw_Frame{ref = child_ref})
+			assert(child_push_ok, "tree depth exceeded ELEMENT_STACK_SIZE in draw_all_elements")
+		} else {
+			// Exit: all children are drawn, so pop and draw border on top of them
+			frame, pop_ok := small_array.pop_back_safe(&stack)
+			assert(pop_ok)
+
+			// Draw the border after children so it sits over them, while staying at
+			// z_index = 0 so later siblings (like popups) still cover it.
+			elem := get_element_ptr(ctx.elements, frame.ref)
+			border := elem.config.layout.border
+			border_sum := border.left + border.right + border.top + border.bottom
+			if .Background in elem.config.capability_flags && border_sum > EPSILON {
+				ctx.draw_state.current_clip_rect = elem.clip_rect
+				draw_rect(
+					&ctx.draw_state,
+					element_rect(ctx.elements, frame.ref),
+					base.TRANSPARENT,
+					elem.config.layout.border_radius,
+					border,
+					elem.config.border_fill,
+					z_index = 0,
+				)
+			}
+		}
+		steps += 1
+	}
+	assert(steps < MAX_STEPS, "iteration bound exceeded in draw_all_elements")
 }
 
 draw_rect :: proc(
