@@ -102,7 +102,12 @@ slider :: proc(
 
 	track := get_element_ptr(ctx.elements, track_ref)
 	thumb := get_element_ptr(ctx.elements, thumb_ref)
+
 	slider_comm := track.last_comm
+	slider_comm.held |= thumb.last_comm.held
+	slider_comm.clicked |= thumb.last_comm.clicked
+	slider_comm.active |= thumb.last_comm.active
+	slider_comm.hovering |= thumb.last_comm.hovering
 
 	inset := content_inset(track.config.layout)
 
@@ -112,7 +117,7 @@ slider :: proc(
 	travel_len := track.size[axis] - start_space - end_space - thumb_size[axis]
 
 	range := max_val - min_val
-	if (track.last_comm.clicked || thumb.last_comm.held) && travel_len > 0 {
+	if (slider_comm.held || slider_comm.clicked) && travel_len > 0 {
 		mouse_val := f32(ctx.interaction.input.mouse_pos[axis])
 		mouse_rel := mouse_val - track.position[axis] - start_space
 
@@ -126,11 +131,6 @@ slider :: proc(
 	offset := ratio * travel_len
 
 	thumb.config.layout.relative_position = is_vert ? {0, offset} : {offset, 0}
-
-	slider_comm.held |= thumb.last_comm.held
-	slider_comm.clicked |= thumb.last_comm.clicked
-	slider_comm.active |= thumb.last_comm.active
-	slider_comm.hovering |= thumb.last_comm.hovering
 
 	close_element(ctx) // thumb
 	close_element(ctx) // track
