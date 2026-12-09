@@ -361,3 +361,45 @@ clear_input :: proc(input: ^Input) {
 set_clipboard_text_procs :: proc(input: ^Input, clipboard_text_procs: Clipboard_Text_Procs) {
 	input.clipboard_text_procs = clipboard_text_procs
 }
+
+@(require_results)
+make_text_input_event :: proc(text: string) -> Text_Input_Event {
+	assert(len(text) < TEXT_INPUT_EVENT_TEXT_SIZE)
+	event: Text_Input_Event
+	copy(event.text[:], text)
+	return event
+}
+
+@(require_results)
+apply_input_event :: proc(input: ^Input, event: Event) -> bool {
+	ok := true
+	switch e in event {
+	case Mouse_Motion_Event:
+		handle_mouse_move(input, e.x, e.y)
+	case Mouse_Button_Event:
+		if e.down {
+			handle_mouse_down(input, e.x, e.y, e.button)
+		} else {
+			handle_mouse_up(input, e.x, e.y, e.button)
+		}
+	case Mouse_Wheel_Event:
+		handle_scroll(input, e.x, e.y)
+	case Keyboard_Event:
+		set_keymods(input, e.mod)
+		if e.down {
+			handle_key_down(input, e.key)
+		} else {
+			handle_key_up(input, e.key)
+		}
+	case Text_Input_Event:
+		text := e.text
+		n := 0
+		for n < len(text) && text[n] != 0 {
+			n += 1
+		}
+		ok = handle_text(input, string(text[:n]))
+	case Window_Event, Quit_Event:
+	}
+
+	return ok
+}

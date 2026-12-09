@@ -116,31 +116,7 @@ time :: proc(io: ^Io) {
 }
 
 apply_event :: proc(io: ^Io, event: base.Event) {
-	input := io.input
-
 	switch e in event {
-	case base.Mouse_Motion_Event:
-		base.handle_mouse_move(input, e.x, e.y)
-	case base.Mouse_Button_Event:
-		if e.down {
-			base.handle_mouse_down(input, e.x, e.y, e.button)
-		} else {
-			base.handle_mouse_up(input, e.x, e.y, e.button)
-		}
-	case base.Mouse_Wheel_Event:
-		base.handle_scroll(input, e.x, e.y)
-	case base.Keyboard_Event:
-		base.set_keymods(input, e.mod)
-		if e.down {
-			base.handle_key_down(input, e.key)
-		} else {
-			base.handle_key_up(input, e.key)
-		}
-	case base.Text_Input_Event:
-		text := e.text
-		if !base.handle_text(input, string(cstring(&text[0]))) {
-			log.error("Failed to handle text")
-		}
 	case base.Window_Event:
 		io.window_size.x = e.size_x
 		io.window_size.y = e.size_y
@@ -148,8 +124,17 @@ apply_event :: proc(io: ^Io, event: base.Event) {
 		if io.app_callbacks.on_quit != nil {
 			io.app_callbacks.on_quit(io.app_callbacks.on_quit_data)
 		}
+	case base.Mouse_Motion_Event,
+	     base.Mouse_Button_Event,
+	     base.Mouse_Wheel_Event,
+	     base.Keyboard_Event,
+	     base.Text_Input_Event:
+		if !base.apply_input_event(io.input, e) {
+			log.error("Failed to handle text")
+		}
 	}
 }
+
 
 _io_handle_event_callback :: proc(user_data: rawptr, event: base.Event) {
 	apply_event((^Io)(user_data), event)
