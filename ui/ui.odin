@@ -195,24 +195,27 @@ end :: proc(ctx: ^Context) {
 	// 7. Positions
 	// 8. Draw commands
 
-	// TODO(Thomas): Properly Log the name of the element that is not closed.
-	if small_array.len(ctx.element_ref_stack) != 1 {
-		panic(
-			fmt.tprintf(
-				"expected only the root element to be open at the end of the frame, got %v open",
-				small_array.len(ctx.element_ref_stack),
-			),
+	open_count := small_array.len(ctx.element_ref_stack)
+	assert(
+		open_count != 0,
+		"expected the root element to be open at the end of the frame, got 0 open",
+	)
+	if open_count > 1 {
+		top_ref := small_array.get(ctx.element_ref_stack, open_count - 1)
+		top_elem := get_element_ptr(ctx.elements, top_ref)
+		fmt.assertf(
+			false,
+			"expected only the root element to be open at the end of the frame, got %v open (top: %q)",
+			open_count,
+			top_elem.name,
 		)
 	}
 
-	if small_array.len(ctx.id_stack) != 0 {
-		panic(
-			fmt.tprintf(
-				"expected the id_stack to be empty at the end of the frame, got %v open",
-				small_array.len(ctx.id_stack),
-			),
-		)
-	}
+	fmt.assertf(
+		small_array.len(ctx.id_stack) == 0,
+		"expected the id_stack to be empty at the end of the frame, got %v open",
+		small_array.len(ctx.id_stack),
+	)
 
 	// Close the root element
 	close_element(ctx)
