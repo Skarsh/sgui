@@ -44,6 +44,73 @@ add_new_task :: proc(data: ^Data, text: string) {
 	append(&data.tasks, Task{text = new_task_text, completed = false})
 }
 
+task_row :: proc(ctx: ^ui.Context, task: ^Task, idx: int, scratch: mem.Allocator) -> bool {
+	ui.push_style(ctx, ui.Style{background_fill = ROW_BG})
+	defer ui.pop_style(ctx)
+
+	ui.push_id(ctx, idx)
+	defer ui.pop_id(ctx)
+
+	ui.begin_container(
+		ctx,
+		ui.Style {
+			sizing_x = ui.sizing_grow(),
+			sizing_y = ui.sizing_fit(),
+			layout_direction = ui.Layout_Direction.Left_To_Right,
+			alignment_y = base.Alignment_Y.Center,
+			child_gap = 10,
+			padding = ui.padding_all(5),
+		},
+		name = fmt.aprintf("task_row_%d", idx, allocator = scratch),
+	)
+	defer ui.end_container(ctx)
+
+	// --- Checkbox Button ---
+	current_checkbox_color := CHECKBOX_DONE_BG if task.completed else CHECKBOX_EMPTY_BG
+
+	ui.checkbox(
+		ctx,
+		&task.completed,
+		ui.Shape_Data{ui.Shape_Kind.Checkmark, base.fill_color(255, 255, 255), 2.0},
+		ui.Style {
+			sizing_x = ui.sizing_fixed(36),
+			sizing_y = ui.sizing_fixed(36),
+			background_fill = current_checkbox_color,
+		},
+		name = fmt.aprintf("tasks_checkbox_%d", idx, allocator = scratch),
+	)
+
+	// --- Task Text ---
+	task_text_color := COMPLETED_TEXT_COLOR if task.completed else TEXT_COLOR
+
+	ui.text(
+		ctx,
+		task.text,
+		ui.Style {
+			sizing_x = ui.sizing_grow(),
+			alignment_y = base.Alignment_Y.Center,
+			text_alignment_y = base.Alignment_Y.Center,
+			text_fill = task_text_color,
+		},
+		name = fmt.aprintf("task_text_%d", idx, allocator = scratch),
+	)
+
+	// --- Delete Button ---
+	delete_comm := ui.button(
+		ctx,
+		"Delete",
+		ui.Style {
+			sizing_x = ui.sizing_fit(),
+			sizing_y = ui.sizing_fit(),
+			border_radius = ui.border_radius_all(3.0),
+			background_fill = DELETE_BUTTON_COLOR,
+		},
+		name = fmt.aprintf("task_delete_button_%d", idx, allocator = scratch),
+	)
+
+	return delete_comm.clicked
+}
+
 build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 	ui.begin(ctx)
 	free_all(data.scratch)
@@ -129,90 +196,14 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 		name = task_list_name,
 	)
 
+	delete_idx: Maybe(int)
 	for &task, i in data.tasks {
-
-		// --- Task Row ---
-		ui.push_style(ctx, ui.Style{background_fill = ROW_BG})
-		defer ui.pop_style(ctx)
-
-		ui.push_id(ctx, i)
-		ui.begin_container(
-			ctx,
-			ui.Style {
-				sizing_x = ui.sizing_grow(),
-				sizing_y = ui.sizing_fit(),
-				layout_direction = ui.Layout_Direction.Left_To_Right,
-				alignment_y = base.Alignment_Y.Center,
-				child_gap = 10,
-				padding = ui.padding_all(5),
-			},
-			name = fmt.aprintf("task_row_%d", i, allocator = data.scratch),
-		)
-		ui.pop_id(ctx)
-
-		// --- Checkbox Button ---
-		current_checkbox_color := CHECKBOX_EMPTY_BG
-		if task.completed {
-			current_checkbox_color = CHECKBOX_DONE_BG
+		if task_row(ctx, &task, i, data.scratch) {
+			delete_idx = i
 		}
-
-		ui.push_id(ctx, i)
-		ui.checkbox(
-			ctx,
-			&task.completed,
-			ui.Shape_Data{ui.Shape_Kind.Checkmark, base.fill_color(255, 255, 255), 2.0},
-			ui.Style {
-				sizing_x = ui.sizing_fixed(36),
-				sizing_y = ui.sizing_fixed(36),
-				background_fill = current_checkbox_color,
-			},
-			name = fmt.aprintf("tasks_checkbox_%d", i, allocator = data.scratch),
-		)
-		ui.pop_id(ctx)
-
-		// --- Task Text ---
-		task_name := fmt.aprintf("task_text_%d", i, allocator = data.scratch)
-
-		task_text_color := TEXT_COLOR
-		if task.completed {
-			task_text_color = COMPLETED_TEXT_COLOR
-		}
-
-		ui.push_id(ctx, i)
-		ui.text(
-			ctx,
-			task.text,
-			ui.Style {
-				sizing_x = ui.sizing_grow(),
-				alignment_y = base.Alignment_Y.Center,
-				text_alignment_y = base.Alignment_Y.Center,
-				text_fill = task_text_color,
-			},
-			name = task_name,
-		)
-		ui.pop_id(ctx)
-
-		// --- Delete Button ---
-		delete_button_name := fmt.aprintf("task_delete_button_%d", i, allocator = data.scratch)
-		ui.push_id(ctx, i)
-		delete_comm := ui.button(
-			ctx,
-			"Delete",
-			ui.Style {
-				sizing_x = ui.sizing_fit(),
-				sizing_y = ui.sizing_fit(),
-				border_radius = ui.border_radius_all(3.0),
-				background_fill = DELETE_BUTTON_COLOR,
-			},
-			name = delete_button_name,
-		)
-		ui.pop_id(ctx)
-		if delete_comm.clicked {
-			ordered_remove(&data.tasks, i)
-		}
-
-		ui.end_container(ctx)
-
+	}
+	if idx, ok := delete_idx.?; ok {
+		ordered_remove(&data.tasks, idx)
 	}
 
 	ui.end_container(ctx)
