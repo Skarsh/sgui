@@ -162,7 +162,7 @@ dispatch_keyboard_to_focused :: proc(ctx: ^Context, focused_ref: UI_Element_Ref)
 				panic(fmt.tprintf("Unexpected error, cannot proceed: %v", text_insert_err))
 			}
 		} else {
-			log.error("Failed to get clipboard text")
+			log.error("Failed to get clipboard text: ", clipboard_error)
 		}
 
 	case .Cut:
@@ -176,7 +176,7 @@ dispatch_keyboard_to_focused :: proc(ctx: ^Context, focused_ref: UI_Element_Ref)
 			)
 
 			if copy_error != nil {
-				log.error("Failed to cut")
+				log.error("Failed to cut: ", copy_error)
 			} else if copied {
 				textpkg.text_cursor_delete(state, textpkg.Cursor_Delete{translation = .Left})
 			}

@@ -108,6 +108,7 @@ slider :: proc(
 	slider_comm.clicked |= thumb.last_comm.clicked
 	slider_comm.active |= thumb.last_comm.active
 	slider_comm.hovering |= thumb.last_comm.hovering
+	slider_comm.hot |= thumb.last_comm.hot
 
 	inset := content_inset(track.config.layout)
 

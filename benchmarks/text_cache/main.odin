@@ -74,7 +74,14 @@ build_ui :: proc(ctx: ^ui.Context, benchmark: ^Benchmark) {
 
 	for i in 0 ..< benchmark.config.element_count {
 		ui.push_id(ctx, i)
-		ui.text(ctx, SAMPLE_TEXT, ui.Style{capability_flags = ui.Capability_Flags{.Selectable}})
+		ui.text(
+			ctx,
+			benchmark.config.sample_text,
+			ui.Style {
+				text_wrap_mode = benchmark.config.text_wrap_mode,
+				capability_flags = ui.Capability_Flags{.Selectable},
+			},
+		)
 		ui.pop_id(ctx)
 	}
 
@@ -122,7 +129,7 @@ main :: proc() {
 	}
 
 	config := app.App_Config {
-		title = "Counter App",
+		title = "Text Cache Benchmark",
 		window_size = {640, 480},
 		font_configs = {
 			base.Font_Config{"data/fonts/JetBrains_Mono/JetBrainsMono-Regular.ttf", 48, nil},
@@ -148,7 +155,9 @@ main :: proc() {
 		config = {
 			element_count = 10,
 			sample_text = SAMPLE_TEXT,
+			window_size = config.window_size,
 			font_config = config.font_configs[0],
+			text_wrap_mode = .Wrap,
 		},
 	}
 	app.run(my_app, &my_data, update_and_draw)

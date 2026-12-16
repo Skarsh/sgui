@@ -78,7 +78,7 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 	// --- Case 2: Hover-reveal row with child button ---
 	ui.text(
 		ctx,
-		"2. Hover row to reveal Delete button, then move onto Delete (flickers today!)",
+		"2. Hover row to reveal Delete button, then move onto Delete",
 		ui.Style{text_fill = TEXT_MUTED},
 		name = "case2_label",
 	)
