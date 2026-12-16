@@ -51,6 +51,7 @@ setup_test_environment :: proc(window_size: [2]i32) -> ^Test_Environment {
 
 cleanup_test_environment :: proc(env: ^Test_Environment) {
 	deinit(&env.ctx)
+	virtual.arena_destroy(&env.frame_arena)
 	delete(env.draw_command_buffer)
 	free(env)
 }
