@@ -5,14 +5,11 @@ if "%mode%"=="" set mode=all
 if not "%mode%"=="all" if not "%mode%"=="test" if not "%mode%"=="build" (
     echo Usage: %~nx0 [all^|test^|build]
     echo.
-    echo   all    Run tests, build main app, and build examples ^(default^)
+    echo   all    Run tests and build examples ^(default^)
     echo   test   Run tests only
-    echo   build  Build main app and examples only ^(no tests^)
+    echo   build  Build examples only ^(no tests^)
     exit /b 1
 )
-REM Clean and recreate the build output directory
-if exist build rmdir /s /q build
-mkdir build
 
 if not "%mode%"=="build" (
     echo.
@@ -25,6 +22,10 @@ if not "%mode%"=="build" (
         exit /b 0
     )
 )
+
+REM Clean and recreate the build output directory
+if exist build rmdir /s /q build
+mkdir build
 
 echo.
 echo --- Building all examples ---

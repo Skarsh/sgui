@@ -9,7 +9,7 @@ IF %ERRORLEVEL% NEQ 0 (
 
 odin test text -vet -strict-style -vet-tabs -warnings-as-errors -all-packages
 IF %ERRORLEVEL% NEQ 0 (
-    echo Ui/text tests failed! Cannot successfully build.
+    echo Text tests failed! Cannot successfully build.
     exit /b 1
 )
 
