@@ -8,7 +8,7 @@ import "core:time"
 
 when ODIN_OS == .Windows {
 	FILE_EXTENSION :: "exe"
-} else when ODIN_OS == .Linux {
+} else when ODIN_OS == .Linux || ODIN_OS == .Darwin {
 	FILE_EXTENSION :: "bin"
 } else {
 	FILE_EXTENSION :: "unsupported"
@@ -112,10 +112,17 @@ run :: proc() -> bool {
 	}
 
 	in_dir, out_dir := os.args[1], os.args[2]
-	dirs, dirs_err := os.read_all_directory_by_path(in_dir, context.temp_allocator)
+	entries, dirs_err := os.read_all_directory_by_path(in_dir, context.temp_allocator)
 	if dirs_err != nil {
 		fmt.eprintfln("Failed to read directory %v: %v", in_dir, dirs_err)
 		return false
+	}
+
+	dirs := make([dynamic]os.File_Info, 0, len(entries), context.temp_allocator)
+	for entry in entries {
+		if entry.type == .Directory {
+			append(&dirs, entry)
+		}
 	}
 
 	job_count := max(os.get_processor_core_count(), 1)
