@@ -14,12 +14,14 @@ Data :: struct {}
 
 build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 	ui.begin(ctx)
-	ui.push_style(ctx, ui.Style{background_fill = base.fill_color(55, 55, 55)})
-	defer ui.pop_style(ctx)
 
 	ui.begin_container(
 		ctx,
-		ui.Style{sizing_x = ui.sizing_percent(1.0), sizing_y = ui.sizing_percent(1.0)},
+		ui.Style {
+			sizing_x = ui.sizing_percent(1.0),
+			sizing_y = ui.sizing_percent(1.0),
+			background_fill = base.fill_color(55, 55, 55),
+		},
 		name = "main_container",
 	)
 
@@ -34,13 +36,13 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 
 	ui.text(ctx, "Fourth font", ui.Style{font_id = 3})
 
-	// fonts using the style stack
-	ui.push_style(ctx, ui.Style{font_id = 0})
+	// fonts using the font stack
+	ui.push_font(ctx, 0)
 
-	ui.text(ctx, "This font is using the style stack font_id")
+	ui.text(ctx, "This font is using the font stack font_id")
 	ui.text(ctx, "This one does too ")
 
-	ui.pop_style(ctx)
+	ui.pop_font(ctx)
 
 	ui.end_container(ctx) // vertical_wrapper
 

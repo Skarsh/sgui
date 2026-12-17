@@ -105,9 +105,9 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 	ui.begin(ctx)
 	free_all(data.scratch)
 
-	// --- Global Style Scope ---
-	ui.push_style(ctx, ui.Style{text_fill = TEXT_COLOR})
-	defer ui.pop_style(ctx)
+	// --- Global Text Color Scope ---
+	ui.push_text_fill(ctx, TEXT_COLOR)
+	defer ui.pop_text_fill(ctx)
 
 	// --- Main Panel (centered) ---
 	ui.begin_container(

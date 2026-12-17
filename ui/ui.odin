@@ -11,23 +11,12 @@ ELEMENT_STACK_SIZE :: 64
 STYLE_STACK_SIZE :: 64
 ID_STACK_SIZE :: 64
 
-Color_Type :: enum u32 {
-	Text,
-	Selection_BG,
-	Window_BG,
-	Hot,
-	Active,
-	Base,
-	Click,
-}
-
-Color_Style :: [Color_Type]base.Color
 
 Context :: struct {
 	persistent_allocator: mem.Allocator,
 	frame_allocator:      mem.Allocator,
-	// Style stack for cascading styles. Use push_style/pop_style.
-	style_stack:          small_array.Small_Array(STYLE_STACK_SIZE, Style),
+	font_stack:           small_array.Small_Array(STYLE_STACK_SIZE, int),
+	text_fill_stack:      small_array.Small_Array(STYLE_STACK_SIZE, base.Fill),
 	theme:                Theme,
 	// Id stack for making unique keys
 	id_stack:             small_array.Small_Array(ID_STACK_SIZE, u64),
@@ -60,16 +49,6 @@ Capability :: enum {
 }
 
 Capability_Flags :: bit_set[Capability]
-
-default_color_style := Color_Style {
-	.Text         = {230, 230, 230, 255},
-	.Selection_BG = {90, 90, 90, 255},
-	.Window_BG    = {50, 50, 50, 255},
-	.Hot          = {95, 95, 95, 255},
-	.Active       = {115, 115, 115, 255},
-	.Base         = {30, 30, 30, 255},
-	.Click        = {200, 200, 200, 255},
-}
 
 init :: proc(
 	ctx: ^Context,
@@ -143,12 +122,17 @@ deinit_element_resources :: proc(
 }
 
 begin :: proc(ctx: ^Context) {
-	// Checked here rather than in end() so callers can use `defer pop_style(ctx)`
+	// Checked here rather than in end() so callers can use `defer pop_*`
 	// in the same scope as begin()/end().
 	fmt.assertf(
-		small_array.len(ctx.style_stack) == 0,
-		"expected style_stack to be empty at the start of the frame, got %v open",
-		small_array.len(ctx.style_stack),
+		small_array.len(ctx.font_stack) == 0,
+		"expected font_stack to be empty at the start of the frame, got %v open",
+		small_array.len(ctx.font_stack),
+	)
+	fmt.assertf(
+		small_array.len(ctx.text_fill_stack) == 0,
+		"expected text_fill_stack to be empty at the start of the frame, got %v open",
+		small_array.len(ctx.text_fill_stack),
 	)
 
 	// Interaction runs against the tree that was laid out last frame.

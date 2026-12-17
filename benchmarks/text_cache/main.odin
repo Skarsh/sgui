@@ -49,15 +49,6 @@ build_ui :: proc(ctx: ^ui.Context, benchmark: ^Benchmark) {
 
 	ui.begin(ctx)
 
-	ui.push_style(
-		ctx,
-		ui.Style {
-			background_fill = base.fill_color(40, 40, 40),
-			capability_flags = ui.Capability_Flags{.Background},
-		},
-	)
-	defer ui.pop_style(ctx)
-
 	ui.begin_container(
 		ctx,
 		ui.Style {
@@ -67,6 +58,7 @@ build_ui :: proc(ctx: ^ui.Context, benchmark: ^Benchmark) {
 			padding = ui.padding_all(10),
 			child_gap = 40,
 			layout_direction = .Top_To_Bottom,
+			background_fill = base.fill_color(40, 40, 40),
 			capability_flags = ui.Capability_Flags{.Scrollable_Y},
 		},
 		name = "main_container",

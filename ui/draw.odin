@@ -103,29 +103,29 @@ draw_element :: proc(ctx: ^Context, ref: UI_Element_Ref) {
 	case base.Color:
 		color := fill
 		if .Hot_Animation in cap_flags {
-			color = base.lerp_color(color, default_color_style[.Hot], elem.hot)
+			color = base.lerp_color(color, ctx.theme.hot_color, elem.hot)
 		}
 		if .Active_Animation in cap_flags {
-			color = base.lerp_color(color, default_color_style[.Active], elem.active)
+			color = base.lerp_color(color, ctx.theme.active_color, elem.active)
 		}
 		if .Click_Animation in cap_flags && last_comm.held {
-			color = default_color_style[.Click]
+			color = ctx.theme.click_color
 		}
 		final_bg_fill = color
 	case base.Gradient:
 		gradient := fill
 		if .Hot_Animation in cap_flags {
-			hot_color := default_color_style[.Hot]
+			hot_color := ctx.theme.hot_color
 			gradient.color_start = base.lerp_color(gradient.color_start, hot_color, elem.hot)
 			gradient.color_end = base.lerp_color(gradient.color_end, hot_color, elem.hot)
 		}
 		if .Active_Animation in cap_flags {
-			active_color := default_color_style[.Active]
+			active_color := ctx.theme.active_color
 			gradient.color_start = base.lerp_color(gradient.color_start, active_color, elem.active)
 			gradient.color_end = base.lerp_color(gradient.color_end, active_color, elem.active)
 		}
 		if .Click_Animation in cap_flags && last_comm.held {
-			final_bg_fill = default_color_style[.Click]
+			final_bg_fill = ctx.theme.click_color
 		} else {
 			final_bg_fill = gradient
 		}
@@ -173,7 +173,7 @@ draw_element :: proc(ctx: ^Context, ref: UI_Element_Ref) {
 							w = i32(sel_rect.w),
 							h = i32(sel_rect.h),
 						},
-						base.fill_color(255, 255, 255, 128),
+						ctx.theme.selection_bg_color,
 						z_index = 0,
 					)
 				}

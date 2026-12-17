@@ -45,9 +45,6 @@ add_new_task :: proc(data: ^Data, text: string) {
 }
 
 task_row :: proc(ctx: ^ui.Context, task: ^Task, idx: int, scratch: mem.Allocator) -> bool {
-	ui.push_style(ctx, ui.Style{background_fill = ROW_BG})
-	defer ui.pop_style(ctx)
-
 	ui.push_id(ctx, idx)
 	defer ui.pop_id(ctx)
 
@@ -60,6 +57,7 @@ task_row :: proc(ctx: ^ui.Context, task: ^Task, idx: int, scratch: mem.Allocator
 			alignment_y = base.Alignment_Y.Center,
 			child_gap = 10,
 			padding = ui.padding_all(5),
+			background_fill = ROW_BG,
 		},
 		name = fmt.aprintf("task_row_%d", idx, allocator = scratch),
 	)
@@ -114,9 +112,9 @@ task_row :: proc(ctx: ^ui.Context, task: ^Task, idx: int, scratch: mem.Allocator
 build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 	ui.begin(ctx)
 	free_all(data.scratch)
-	// --- Global Style Scope ---
-	ui.push_style(ctx, ui.Style{background_fill = WINDOW_BG, text_fill = TEXT_COLOR})
-	defer ui.pop_style(ctx)
+	// --- Global Text Color Scope ---
+	ui.push_text_fill(ctx, TEXT_COLOR)
+	defer ui.pop_text_fill(ctx)
 
 	// --- Main Panel (centered) ---
 	ui.begin_container(
@@ -126,6 +124,7 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 			sizing_y = ui.sizing_percent(1.0),
 			alignment_x = base.Alignment_X.Center,
 			alignment_y = base.Alignment_Y.Center,
+			background_fill = WINDOW_BG,
 		},
 		name = "main_panel",
 	)
@@ -152,7 +151,6 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 			sizing_x = ui.sizing_grow(),
 			sizing_y = ui.sizing_grow(max = 50),
 			text_alignment_x = base.Alignment_X.Center,
-			background_fill = base.fill_color(0, 0, 0, 0),
 		},
 		name = "title",
 	)
@@ -219,7 +217,7 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 	ui.end_container(ctx)
 
 
-	ui.spacer(ctx, style = ui.Style{background_fill = base.fill_color(0, 0, 0, 0)})
+	ui.spacer(ctx)
 
 	// --- Add Task Panel ---
 	input_comm, add_button_comm: ui.Comm

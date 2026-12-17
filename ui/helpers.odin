@@ -136,101 +136,103 @@ Style :: struct {
 	capability_flags:  Maybe(Capability_Flags),
 }
 
-// Converts a Style struct to Element_Config by walking the style stack.
-// Resolution order: default -> style_stack (bottom to top) -> user style
-resolve_style :: proc(ctx: ^Context, style: Style, default_style: Style = {}) -> Element_Config {
-	// Start with default, merge stack styles, then user style
-	resolved := default_style
-	for stack_style in small_array.slice(&ctx.style_stack) {
-		resolved = merge_styles(resolved, stack_style)
-	}
-	resolved = merge_styles(resolved, style)
-
-	// Capability flags are additive for default style and style stacks
-	// but are overridden by the user specified one.
-	capability_flags := resolve_capability_flags(ctx, style, default_style)
-
-	// Convert merged Style to Element_Config
-	return style_to_config(resolved, capability_flags)
+@(private)
+@(require_results)
+pick_zero :: proc(primary, fallback: Maybe($T)) -> T {
+	return primary.? or_else (fallback.? or_else T{})
 }
 
-// Converts a fully-resolved Style to Element_Config
 @(private)
-style_to_config :: proc(s: Style, capability_flags: Capability_Flags) -> Element_Config {
+@(require_results)
+pick_default :: proc(primary, fallback: Maybe($T), default_val: T) -> T {
+	return primary.? or_else (fallback.? or_else default_val)
+}
+
+@(private)
+@(require_results)
+pick_fill :: proc(primary, fallback: base.Fill) -> base.Fill {
+	return primary if primary != nil else fallback
+}
+
+@(private)
+pick :: proc {
+	pick_zero,
+	pick_default,
+	pick_fill,
+}
+
+// Resolves a user Style against a widget default Style and inherited typography stacks.
+// Typography precedence: user style -> stack -> default_style -> fallback.
+// All other properties:  user style -> default_style -> fallback.
+resolve_style :: proc(ctx: ^Context, style: Style, default_style: Style = {}) -> Element_Config {
 	config: Element_Config
 
 	// Layout properties
-	config.layout.sizing[base.Axis2.X] = s.sizing_x.? or_else sizing_fit()
-	config.layout.sizing[base.Axis2.Y] = s.sizing_y.? or_else sizing_fit()
-	config.layout.padding = s.padding.? or_else Padding{}
-	config.layout.margin = s.margin.? or_else Margin{}
-	config.layout.child_gap = s.child_gap.? or_else 0
-	config.layout.layout_direction = s.layout_direction.? or_else Layout_Direction{}
-	config.layout.relative_position = s.relative_position.? or_else base.Vec2{}
-	config.layout.alignment_x = s.alignment_x.? or_else base.Alignment_X{}
-	config.layout.alignment_y = s.alignment_y.? or_else base.Alignment_Y{}
-	config.layout.text_alignment_x = s.text_alignment_x.? or_else base.Alignment_X{}
-	config.layout.text_alignment_y = s.text_alignment_y.? or_else base.Alignment_Y{}
-	config.layout.text_wrap_mode = s.text_wrap_mode.? or_else .Wrap
-	config.layout.font_id = s.font_id.? or_else 0
-	config.layout.border_radius = s.border_radius.? or_else base.Vec4{}
-	config.layout.border = s.border.? or_else Border{}
-	config.layout.position_mode = s.position_mode.? or_else .Flow
+	config.layout.sizing[base.Axis2.X] = pick(style.sizing_x, default_style.sizing_x, sizing_fit())
+	config.layout.sizing[base.Axis2.Y] = pick(style.sizing_y, default_style.sizing_y, sizing_fit())
+	config.layout.padding = pick(style.padding, default_style.padding)
+	config.layout.margin = pick(style.margin, default_style.margin)
+	config.layout.child_gap = pick(style.child_gap, default_style.child_gap)
+	config.layout.layout_direction = pick(style.layout_direction, default_style.layout_direction)
+	config.layout.relative_position = pick(
+		style.relative_position,
+		default_style.relative_position,
+	)
+	config.layout.alignment_x = pick(style.alignment_x, default_style.alignment_x)
+	config.layout.alignment_y = pick(style.alignment_y, default_style.alignment_y)
+	config.layout.text_alignment_x = pick(style.text_alignment_x, default_style.text_alignment_x)
+	config.layout.text_alignment_y = pick(style.text_alignment_y, default_style.text_alignment_y)
+	config.layout.text_wrap_mode = pick(style.text_wrap_mode, default_style.text_wrap_mode, .Wrap)
+	config.layout.border_radius = pick(style.border_radius, default_style.border_radius)
+	config.layout.border = pick(style.border, default_style.border)
+	config.layout.position_mode = pick(style.position_mode, default_style.position_mode, .Flow)
 
+	// Inheritable typography
+	inherited_font := default_style.font_id
+	if top, ok := top_font(ctx); ok {
+		inherited_font = top
+	}
+	config.layout.font_id = pick(style.font_id, inherited_font, 0)
 
-	// Visual properties (Fill)
-	config.background_fill = s.background_fill
-	config.text_fill = s.text_fill
-	config.border_fill = s.border_fill
+	inherited_text_fill := pick(top_text_fill(ctx), default_style.text_fill)
+	config.text_fill = pick(style.text_fill, inherited_text_fill)
 
-	config.clip = s.clip.? or_else Clip_Config{}
+	// Visual properties
+	config.background_fill = pick(style.background_fill, default_style.background_fill)
+	config.border_fill = pick(style.border_fill, default_style.border_fill)
 
-	config.capability_flags = capability_flags
+	config.clip = pick(style.clip, default_style.clip)
+	config.capability_flags = pick(style.capability_flags, default_style.capability_flags)
 
 	return config
 }
 
-@(private)
-resolve_capability_flags :: proc(ctx: ^Context, style, default_style: Style) -> Capability_Flags {
-	result: Capability_Flags
-
-	// Add default flags
-	if flags, ok := default_style.capability_flags.?; ok {
-		result |= flags
-	}
-
-	// Add flags from style_stack
-	for stack_style in small_array.slice(&ctx.style_stack) {
-		if flags, ok := stack_style.capability_flags.?; ok {
-			result |= flags
-		}
-	}
-
-	// Set user flags, these override the default and style stack flags.
-	if flags, ok := style.capability_flags.?; ok {
-		result = flags
-	}
-
-	return result
-}
-
 // Theme holds default Styles for each widget type.
 Theme :: struct {
-	button:       Style,
-	checkbox:     Style,
-	image:        Style,
-	label:        Style,
-	panel:        Style,
-	scrollbar:    Style,
-	slider:       Style,
-	slider_thumb: Style,
-	spacer:       Style,
-	text:         Style,
-	text_input:   Style,
+	// Interactive state colors
+	hot_color:          base.Color,
+	active_color:       base.Color,
+	click_color:        base.Color,
+	selection_bg_color: base.Color,
+
+	// Widget default styles
+	button:             Style,
+	checkbox:           Style,
+	image:              Style,
+	scrollbar:          Style,
+	slider:             Style,
+	slider_thumb:       Style,
+	spacer:             Style,
+	text:               Style,
+	text_input:         Style,
 }
 
 default_theme :: proc() -> Theme {
 	return Theme {
+		hot_color = {95, 95, 95, 255},
+		active_color = {115, 115, 115, 255},
+		click_color = {200, 200, 200, 255},
+		selection_bg_color = {255, 255, 255, 128},
 		button = Style {
 			sizing_x = sizing_fit(),
 			sizing_y = sizing_fit(),
@@ -253,12 +255,6 @@ default_theme :: proc() -> Theme {
 			capability_flags = Capability_Flags{.Clickable, .Click_Animation, .Hot_Animation},
 		},
 		image = Style {
-			padding = padding_all(16),
-			background_fill = base.fill_color(35, 35, 40),
-			border_radius = border_radius_all(8),
-		},
-		label = Style{text_fill = base.fill_color(230, 230, 230)},
-		panel = Style {
 			padding = padding_all(16),
 			background_fill = base.fill_color(35, 35, 40),
 			border_radius = border_radius_all(8),
@@ -318,48 +314,42 @@ default_theme :: proc() -> Theme {
 	}
 }
 
-
-// Merges two styles, style b overrides style a for any "set" fields
-merge_styles :: proc(a, b: Style) -> Style {
-	result := a
-
-	if b.sizing_x != nil do result.sizing_x = b.sizing_x
-	if b.sizing_y != nil do result.sizing_y = b.sizing_y
-	if b.padding != nil do result.padding = b.padding
-	if b.margin != nil do result.margin = b.margin
-	if b.border != nil do result.border = b.border
-	if b.border_radius != nil do result.border_radius = b.border_radius
-	if b.child_gap != nil do result.child_gap = b.child_gap
-	if b.layout_direction != nil do result.layout_direction = b.layout_direction
-	if b.relative_position != nil do result.relative_position = b.relative_position
-	if b.alignment_x != nil do result.alignment_x = b.alignment_x
-	if b.alignment_y != nil do result.alignment_y = b.alignment_y
-	if b.text_alignment_x != nil do result.text_alignment_x = b.text_alignment_x
-	if b.text_alignment_y != nil do result.text_alignment_y = b.text_alignment_y
-	if b.text_wrap_mode != nil do result.text_wrap_mode = b.text_wrap_mode
-	if b.font_id != nil do result.font_id = b.font_id
-	if b.position_mode != nil do result.position_mode = b.position_mode
-
-	if b.background_fill != nil do result.background_fill = b.background_fill
-	if b.text_fill != nil do result.text_fill = b.text_fill
-	if b.border_fill != nil do result.border_fill = b.border_fill
-
-	if b.clip != nil do result.clip = b.clip
-
-	if b.capability_flags != nil do result.capability_flags = b.capability_flags
-
-	return result
+push_font :: proc(ctx: ^Context, font_id: int) {
+	push_ok := small_array.push_back(&ctx.font_stack, font_id)
+	assert(push_ok, "font nesting is deeper than STYLE_STACK_SIZE allows")
 }
 
-// Push a Style onto the style stack.
-// Use with defer pop_style(ctx) to ensure proper cleanup.
-push_style :: proc(ctx: ^Context, style: Style) {
-	push_ok := small_array.push_back(&ctx.style_stack, style)
-	assert(push_ok, "style nesting is deeper than STYLE_STACK_SIZE allows")
+pop_font :: proc(ctx: ^Context) {
+	_, pop_ok := small_array.pop_back_safe(&ctx.font_stack)
+	assert(pop_ok, "pop_font without a matching push_font")
 }
 
-// Pop a Style from the style stack.
-pop_style :: proc(ctx: ^Context) {
-	_, pop_ok := small_array.pop_back_safe(&ctx.style_stack)
-	assert(pop_ok, "pop_style without a matching push_style")
+push_text_fill :: proc(ctx: ^Context, fill: base.Fill) {
+	push_ok := small_array.push_back(&ctx.text_fill_stack, fill)
+	assert(push_ok, "text_fill nesting is deeper than STYLE_STACK_SIZE allows")
+}
+
+pop_text_fill :: proc(ctx: ^Context) {
+	_, pop_ok := small_array.pop_back_safe(&ctx.text_fill_stack)
+	assert(pop_ok, "pop_text_fill without a matching push_text_fill")
+}
+
+@(private)
+@(require_results)
+top_font :: proc(ctx: ^Context) -> (int, bool) {
+	n := small_array.len(ctx.font_stack)
+	if n == 0 {
+		return 0, false
+	}
+	return small_array.get(ctx.font_stack, n - 1), true
+}
+
+@(private)
+@(require_results)
+top_text_fill :: proc(ctx: ^Context) -> base.Fill {
+	n := small_array.len(ctx.text_fill_stack)
+	if n == 0 {
+		return nil
+	}
+	return small_array.get(ctx.text_fill_stack, n - 1)
 }

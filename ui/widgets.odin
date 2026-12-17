@@ -67,38 +67,30 @@ slider :: proc(
 ) -> Comm {
 	is_vert := axis == .Y
 
-	// Merge user thumb_style with theme default
-	resolved_thumb := merge_styles(ctx.theme.slider_thumb, thumb_style)
-
-	// Set axis-dependent alignment if not explicitly set by user
-	if resolved_thumb.alignment_x == nil {
-		resolved_thumb.alignment_x = is_vert ? .Center : .Left
+	thumb_defaults := ctx.theme.slider_thumb
+	if thumb_defaults.alignment_x == nil {
+		thumb_defaults.alignment_x = is_vert ? .Center : .Left
+	}
+	if thumb_defaults.alignment_y == nil {
+		thumb_defaults.alignment_y = is_vert ? .Top : .Center
 	}
 
-	if resolved_thumb.alignment_y == nil {
-		resolved_thumb.alignment_y = is_vert ? .Top : .Center
-	}
-
-	// Extract thumb size from resolved style
-	thumb_size := base.Vec2{20, 20}
-	if sizing, ok := resolved_thumb.sizing_x.?; ok {
-		thumb_size.x = sizing.value
-	}
-	if sizing, ok := resolved_thumb.sizing_y.?; ok {
-		thumb_size.y = sizing.value
-	}
+	thumb_sizing_x := pick(thumb_style.sizing_x, thumb_defaults.sizing_x, sizing_fixed(20))
+	thumb_sizing_y := pick(thumb_style.sizing_y, thumb_defaults.sizing_y, sizing_fixed(20))
+	thumb_size := base.Vec2{thumb_sizing_x.value, thumb_sizing_y.value}
 
 	// Setup Track style
-	track_style := ctx.theme.slider
-	track_style.sizing_x = is_vert ? sizing_fixed(thumb_size.x) : sizing_grow()
-	track_style.sizing_y = is_vert ? sizing_grow() : sizing_fixed(thumb_size.y)
+	track_defaults := ctx.theme.slider
+	track_defaults.sizing_x = is_vert ? sizing_fixed(thumb_size.x) : sizing_grow()
+	track_defaults.sizing_y = is_vert ? sizing_grow() : sizing_fixed(thumb_size.y)
 
 	track_key := ui_key(ctx, id, loc)
-	track_ref := open_element(ctx, track_key, style, track_style, name = track_name)
+	track_ref := open_element(ctx, track_key, style, track_defaults, name = track_name)
 
 	// Make thumb
 	thumb_key := ui_key_current_loc(track_key.hash)
-	thumb_ref := open_element(ctx, thumb_key, resolved_thumb, name = thumb_name)
+	thumb_ref := open_element(ctx, thumb_key, thumb_style, thumb_defaults, name = thumb_name)
+
 
 	track := get_element_ptr(ctx.elements, track_ref)
 	thumb := get_element_ptr(ctx.elements, thumb_ref)
@@ -171,16 +163,26 @@ scrollbar :: proc(
 
 			thumb_radius := min(thumb_size.x, thumb_size.y) * 0.5
 
-			track_style := merge_styles(ctx.theme.scrollbar, style)
+			track_style := style
+			if track_style.background_fill == nil {
+				track_style.background_fill = ctx.theme.scrollbar.background_fill
+			}
+			if track_style.position_mode == nil {
+				track_style.position_mode = ctx.theme.scrollbar.position_mode
+			}
 
 			if mode, ok := track_style.position_mode.?; ok && mode == .Anchored {
 				if axis == .Y {
-					track_style.sizing_y = sizing_percent(1.0)
+					if track_style.sizing_y == nil {
+						track_style.sizing_y = sizing_percent(1.0)
+					}
 					if track_style.alignment_x == nil {
 						track_style.alignment_x = .Right
 					}
 				} else {
-					track_style.sizing_x = sizing_percent(1.0)
+					if track_style.sizing_x == nil {
+						track_style.sizing_x = sizing_percent(1.0)
+					}
 					if track_style.alignment_y == nil {
 						track_style.alignment_y = .Bottom
 					}

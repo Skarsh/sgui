@@ -40,9 +40,6 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 
 	ui.begin(ctx)
 
-	ui.push_style(ctx, ui.Style{background_fill = base.fill_color(128, 128, 128)})
-	defer ui.pop_style(ctx)
-
 	ui.begin_container(
 		ctx,
 		ui.Style {
@@ -51,6 +48,7 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 			padding = ui.padding_all(10),
 			child_gap = 10,
 			layout_direction = .Left_To_Right,
+			background_fill = base.fill_color(128, 128, 128),
 		},
 		name = "main_container",
 	)

@@ -93,6 +93,10 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 
 	ui.begin(ctx)
 	free_all(data.scratch)
+
+	ui.push_text_fill(ctx, theme.text_primary)
+	defer ui.pop_text_fill(ctx)
+
 	// Main layout container (ui.begin already creates implicit root)
 	ui.begin_container(
 		ctx,
@@ -136,11 +140,7 @@ build_sidebar :: proc(ctx: ^ui.Context, data: ^Data, theme: Theme) {
 	ui.text(
 		ctx,
 		"Dashboard",
-		ui.Style {
-			sizing_x = ui.sizing_grow(),
-			text_fill = theme.text_primary,
-			text_alignment_x = .Center,
-		},
+		ui.Style{sizing_x = ui.sizing_grow(), text_alignment_x = .Center},
 		name = "logo",
 	)
 
@@ -214,7 +214,7 @@ build_sidebar :: proc(ctx: ^ui.Context, data: ^Data, theme: Theme) {
 		},
 		name = "user_info",
 	)
-	ui.text(ctx, "John Doe", ui.Style{text_fill = theme.text_primary}, name = "user_name")
+	ui.text(ctx, "John Doe", name = "user_name")
 	ui.text(ctx, "Admin", ui.Style{text_fill = theme.text_muted}, name = "user_role")
 
 	ui.end_container(ctx)
@@ -279,12 +279,7 @@ build_header :: proc(ctx: ^ui.Context, data: ^Data, theme: Theme) {
 		name = "header",
 	)
 	// Title
-	ui.text(
-		ctx,
-		"Welcome back, John!",
-		ui.Style{sizing_x = ui.sizing_fit(), text_fill = theme.text_primary},
-		name = "page_title",
-	)
+	ui.text(ctx, "Welcome back, John!", ui.Style{sizing_x = ui.sizing_fit()}, name = "page_title")
 
 	// Spacer - push search and buttons to right
 	ui.spacer(ctx)
@@ -323,6 +318,7 @@ build_header :: proc(ctx: ^ui.Context, data: ^Data, theme: Theme) {
 			sizing_x = ui.sizing_fit(),
 			sizing_y = ui.sizing_fixed(40),
 			background_fill = theme.accent_primary,
+			text_fill = DARK_THEME.text_primary,
 			border_radius = ui.border_radius_all(8),
 		},
 		name = "btn_new",
@@ -433,12 +429,7 @@ stat_card :: proc(
 		ui.Style{text_fill = theme.text_secondary},
 		name = fmt.aprintf("%s_label", name, allocator = scratch),
 	)
-	ui.text(
-		ctx,
-		value,
-		ui.Style{text_fill = theme.text_primary},
-		name = fmt.aprintf("%s_value", name, allocator = scratch),
-	)
+	ui.text(ctx, value, name = fmt.aprintf("%s_value", name, allocator = scratch))
 
 	ui.end_container(ctx)
 
@@ -465,7 +456,7 @@ build_form_panel :: proc(ctx: ^ui.Context, data: ^Data, theme: Theme, name: stri
 		name = name,
 	)
 	// Panel header
-	ui.text(ctx, "User Profile", ui.Style{text_fill = theme.text_primary}, name = "form_title")
+	ui.text(ctx, "User Profile", name = "form_title")
 
 	// Form fields
 	form_field(ctx, "username_field", "Username", &data.username_buf, theme, data.scratch)
@@ -512,6 +503,7 @@ build_form_panel :: proc(ctx: ^ui.Context, data: ^Data, theme: Theme, name: stri
 			sizing_x = ui.sizing_grow(),
 			sizing_y = ui.sizing_fixed(44),
 			background_fill = theme.accent_primary,
+			text_fill = DARK_THEME.text_primary,
 			border_radius = ui.border_radius_all(8),
 		},
 		name = "btn_save",
@@ -651,12 +643,7 @@ build_settings_panel :: proc(ctx: ^ui.Context, data: ^Data, theme: Theme, name: 
 		},
 		name = "settings_panel",
 	)
-	ui.text(
-		ctx,
-		"Quick Settings",
-		ui.Style{text_fill = theme.text_primary},
-		name = "settings_title",
-	)
+	ui.text(ctx, "Quick Settings", name = "settings_title")
 
 	// Toggle settings
 	toggle_setting(
@@ -708,6 +695,7 @@ build_settings_panel :: proc(ctx: ^ui.Context, data: ^Data, theme: Theme, name: 
 			sizing_x = ui.sizing_grow(),
 			sizing_y = ui.sizing_fixed(40),
 			background_fill = theme.accent_danger,
+			text_fill = DARK_THEME.text_primary,
 			border_radius = ui.border_radius_all(8),
 		},
 		name = "btn_reset",
@@ -743,7 +731,7 @@ toggle_setting :: proc(
 	ui.text(
 		ctx,
 		label,
-		ui.Style{sizing_x = ui.sizing_grow(), text_fill = theme.text_primary},
+		ui.Style{sizing_x = ui.sizing_grow()},
 		name = fmt.aprintf("%s_label", name, allocator = scratch),
 	)
 	checkbox_color := theme.accent_success if value^ else theme.bg_input

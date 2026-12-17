@@ -32,9 +32,6 @@ cycle_enum :: proc(v: $T) -> T where intrinsics.type_is_enum(T) {
 build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 	ui.begin(ctx)
 
-	ui.push_style(ctx, ui.Style{background_fill = base.fill_color(40, 40, 40)})
-	defer ui.pop_style(ctx)
-
 	ui.begin_container(
 		ctx,
 		ui.Style {
@@ -44,6 +41,7 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 			padding = ui.padding_all(10),
 			child_gap = 40,
 			layout_direction = .Top_To_Bottom,
+			background_fill = base.fill_color(40, 40, 40),
 		},
 		name = "main_container",
 	)
@@ -65,19 +63,18 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 		ui.Style{child_gap = 10, layout_direction = .Left_To_Right},
 		name = "controls",
 	)
-	ui.push_style(ctx, ui.Style{background_fill = base.fill_color(80, 80, 80)})
-	if ui.button(ctx, "align x", name = "cycle_align_x").clicked {
+	btn_style := ui.Style{background_fill = base.fill_color(80, 80, 80)}
+	if ui.button(ctx, "align x", btn_style, name = "cycle_align_x").clicked {
 		data.align_x = cycle_enum(data.align_x)
 	}
 
-	if ui.button(ctx, "align y", name = "cycle_align_y").clicked {
+	if ui.button(ctx, "align y", btn_style, name = "cycle_align_y").clicked {
 		data.align_y = cycle_enum(data.align_y)
 	}
 
-	if ui.button(ctx, "wrap mode", name = "cycle_wrap_mode").clicked {
+	if ui.button(ctx, "wrap mode", btn_style, name = "cycle_wrap_mode").clicked {
 		data.wrap_mode = cycle_enum(data.wrap_mode)
 	}
-	ui.pop_style(ctx)
 
 	// controls
 	ui.end_container(ctx)

@@ -18,24 +18,19 @@ Data :: struct {
 
 build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 	ui.begin(ctx)
-	ui.push_style(
+
+	ui.begin_container(
 		ctx,
 		ui.Style {
+			sizing_x = ui.sizing_percent(1.0),
+			sizing_y = ui.sizing_percent(1.0),
 			background_fill = base.fill_color(55, 55, 55),
 			border = ui.border_all(5),
 			border_radius = ui.border_radius_all(5),
 			border_fill = base.fill_color(24, 36, 55),
 			alignment_x = .Center,
 			alignment_y = .Center,
-			text_alignment_x = .Center,
-			text_alignment_y = .Center,
 		},
-	)
-	defer ui.pop_style(ctx)
-
-	ui.begin_container(
-		ctx,
-		ui.Style{sizing_x = ui.sizing_percent(1.0), sizing_y = ui.sizing_percent(1.0)},
 		name = "main_container",
 	)
 
@@ -46,7 +41,12 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 			sizing_y = ui.sizing_fixed(70),
 			padding = ui.padding_all(10),
 			child_gap = 10,
+			background_fill = base.fill_color(55, 55, 55),
+			border = ui.border_all(5),
+			border_radius = ui.border_radius_all(5),
 			border_fill = base.fill_color(24, 36, 0),
+			alignment_x = .Center,
+			alignment_y = .Center,
 		},
 		name = "counter_container",
 	)
@@ -57,18 +57,19 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 	ui.text(
 		ctx,
 		num_str,
-		ui.Style {
-			border_fill = base.fill_color(0, 0, 0, 0),
-			background_fill = base.fill_color(0, 0, 0, 0),
-		},
+		ui.Style{text_alignment_x = .Center, text_alignment_y = .Center},
 		name = "counter_text",
 	)
 
 	button_style := ui.Style {
-		sizing_x        = ui.sizing_fixed(48),
-		sizing_y        = ui.sizing_fixed(48),
-		background_fill = base.fill_color(45, 45, 45),
-		border          = ui.border_all(2),
+		sizing_x         = ui.sizing_fixed(48),
+		sizing_y         = ui.sizing_fixed(48),
+		background_fill  = base.fill_color(45, 45, 45),
+		border           = ui.border_all(2),
+		border_radius    = ui.border_radius_all(5),
+		border_fill      = base.fill_color(24, 36, 55),
+		text_alignment_x = .Center,
+		text_alignment_y = .Center,
 	}
 
 	if ui.button(ctx, "-", button_style, name = "counter_minus_button").clicked {
