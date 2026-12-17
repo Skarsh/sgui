@@ -26,7 +26,6 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 			child_gap = 20,
 			layout_direction = .Top_To_Bottom,
 			background_fill = base.fill_color(30, 30, 35),
-			capability_flags = ui.Capability_Flags{.Background},
 		},
 		data,
 		name = "main",
@@ -67,7 +66,6 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 							sizing_x         = ui.sizing_grow(), // factor = 1.0 (default)
 							sizing_y         = ui.sizing_grow(),
 							background_fill  = base.fill_color(70, 130, 180),
-							capability_flags = ui.Capability_Flags{.Background},
 							alignment_x      = .Center,
 							alignment_y      = .Center,
 						},
@@ -87,7 +85,6 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 							sizing_x = ui.sizing_grow(),
 							sizing_y = ui.sizing_grow(),
 							background_fill = base.fill_color(70, 130, 180),
-							capability_flags = ui.Capability_Flags{.Background},
 							alignment_x = .Center,
 							alignment_y = .Center,
 						},
@@ -107,7 +104,6 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 							sizing_x = ui.sizing_grow(),
 							sizing_y = ui.sizing_grow(),
 							background_fill = base.fill_color(70, 130, 180),
-							capability_flags = ui.Capability_Flags{.Background},
 							alignment_x = .Center,
 							alignment_y = .Center,
 						},
@@ -147,7 +143,6 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 							sizing_x         = ui.sizing_grow_weighted(1), // factor = 1
 							sizing_y         = ui.sizing_grow(),
 							background_fill  = base.fill_color(180, 100, 100),
-							capability_flags = ui.Capability_Flags{.Background},
 							alignment_x      = .Center,
 							alignment_y      = .Center,
 						},
@@ -167,7 +162,6 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 							sizing_x         = ui.sizing_grow_weighted(2), // factor = 2 (gets double)
 							sizing_y         = ui.sizing_grow(),
 							background_fill  = base.fill_color(180, 100, 100),
-							capability_flags = ui.Capability_Flags{.Background},
 							alignment_x      = .Center,
 							alignment_y      = .Center,
 						},
@@ -187,7 +181,6 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 							sizing_x         = ui.sizing_grow_weighted(1), // factor = 1
 							sizing_y         = ui.sizing_grow(),
 							background_fill  = base.fill_color(180, 100, 100),
-							capability_flags = ui.Capability_Flags{.Background},
 							alignment_x      = .Center,
 							alignment_y      = .Center,
 						},
@@ -227,7 +220,6 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 							sizing_x         = ui.sizing_grow_weighted(1), // 1 part
 							sizing_y         = ui.sizing_grow(),
 							background_fill  = base.fill_color(60, 60, 70),
-							capability_flags = ui.Capability_Flags{.Background},
 							alignment_x      = .Center,
 							alignment_y      = .Center,
 						},
@@ -247,7 +239,6 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 							sizing_x         = ui.sizing_grow_weighted(3), // 3 parts
 							sizing_y         = ui.sizing_grow(),
 							background_fill  = base.fill_color(100, 149, 237),
-							capability_flags = ui.Capability_Flags{.Background},
 							alignment_x      = .Center,
 							alignment_y      = .Center,
 						},
@@ -287,7 +278,6 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 							sizing_x = ui.sizing_grow_weighted(1),
 							sizing_y = ui.sizing_grow(),
 							background_fill = base.fill_color(144, 238, 144),
-							capability_flags = ui.Capability_Flags{.Background},
 							alignment_x = .Center,
 							alignment_y = .Center,
 						},
@@ -307,7 +297,6 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 							sizing_x         = ui.sizing_fixed(80), // Fixed, doesn't participate
 							sizing_y         = ui.sizing_grow(),
 							background_fill  = base.fill_color(200, 200, 200),
-							capability_flags = ui.Capability_Flags{.Background},
 							alignment_x      = .Center,
 							alignment_y      = .Center,
 						},
@@ -327,7 +316,6 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 							sizing_x = ui.sizing_grow_weighted(1),
 							sizing_y = ui.sizing_grow(),
 							background_fill = base.fill_color(144, 238, 144),
-							capability_flags = ui.Capability_Flags{.Background},
 							alignment_x = .Center,
 							alignment_y = .Center,
 						},
@@ -367,7 +355,6 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 							sizing_x         = ui.sizing_grow_weighted(1, 0, 100), // max = 100
 							sizing_y         = ui.sizing_grow(),
 							background_fill  = base.fill_color(255, 165, 0),
-							capability_flags = ui.Capability_Flags{.Background},
 							alignment_x      = .Center,
 							alignment_y      = .Center,
 						},
@@ -387,7 +374,6 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 							sizing_x = ui.sizing_grow_weighted(1),
 							sizing_y = ui.sizing_grow(),
 							background_fill = base.fill_color(255, 200, 100),
-							capability_flags = ui.Capability_Flags{.Background},
 							alignment_x = .Center,
 							alignment_y = .Center,
 						},
@@ -427,7 +413,6 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 							sizing_x         = ui.sizing_grow(min = 50), // Has min constraint
 							sizing_y         = ui.sizing_grow(),
 							background_fill  = base.fill_color(138, 43, 226), // Purple
-							capability_flags = ui.Capability_Flags{.Background},
 							alignment_x      = .Center,
 							alignment_y      = .Center,
 						},
@@ -447,7 +432,6 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 							sizing_x         = ui.sizing_grow(), // No min constraint
 							sizing_y         = ui.sizing_grow(),
 							background_fill  = base.fill_color(138, 43, 226), // Purple
-							capability_flags = ui.Capability_Flags{.Background},
 							alignment_x      = .Center,
 							alignment_y      = .Center,
 						},

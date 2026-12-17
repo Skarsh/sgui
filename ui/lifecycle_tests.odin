@@ -107,7 +107,7 @@ test_capabilities :: proc(t: ^testing.T) {
 	ctx := &test_env.ctx
 
 	build_ui :: proc(ctx: ^Context) {
-		push_style(ctx, Style{capability_flags = Capability_Flags{.Background}})
+		push_style(ctx, Style{capability_flags = Capability_Flags{.Focusable}})
 		defer pop_style(ctx)
 
 		// Element 1 does not set any capability flags itself, should "inherit" the
@@ -121,7 +121,7 @@ test_capabilities :: proc(t: ^testing.T) {
 		// Element 3 is a superset of the capabilities on the style stack
 		container(
 			ctx,
-			Style{capability_flags = Capability_Flags{.Background, .Clickable}},
+			Style{capability_flags = Capability_Flags{.Focusable, .Clickable}},
 			name = "element_3",
 		)
 	}
@@ -140,8 +140,8 @@ test_capabilities :: proc(t: ^testing.T) {
 	child_2, ok_2 := next_child_element(&iter)
 	assert(ok_0 && ok_1 && ok_2)
 
-	check_capability_flags(t, ctx.elements^, child_0, {.Background})
+	check_capability_flags(t, ctx.elements^, child_0, {.Focusable})
 	check_capability_flags(t, ctx.elements^, child_1, Capability_Flags{})
-	check_capability_flags(t, ctx.elements^, child_2, {.Background, .Clickable})
+	check_capability_flags(t, ctx.elements^, child_2, {.Focusable, .Clickable})
 
 }

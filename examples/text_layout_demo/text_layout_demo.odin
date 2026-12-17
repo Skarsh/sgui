@@ -32,13 +32,7 @@ cycle_enum :: proc(v: $T) -> T where intrinsics.type_is_enum(T) {
 build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 	ui.begin(ctx)
 
-	ui.push_style(
-		ctx,
-		ui.Style {
-			background_fill = base.fill_color(40, 40, 40),
-			capability_flags = ui.Capability_Flags{.Background},
-		},
-	)
+	ui.push_style(ctx, ui.Style{background_fill = base.fill_color(40, 40, 40)})
 	defer ui.pop_style(ctx)
 
 	ui.begin_container(

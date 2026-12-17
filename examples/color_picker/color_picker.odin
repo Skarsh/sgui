@@ -106,7 +106,7 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 	free_all(data.scratch)
 
 	// --- Global Style Scope ---
-	ui.push_style(ctx, ui.Style{background_fill = WINDOW_BG, text_fill = TEXT_COLOR})
+	ui.push_style(ctx, ui.Style{text_fill = TEXT_COLOR})
 	defer ui.pop_style(ctx)
 
 	// --- Main Panel (centered) ---
@@ -117,7 +117,7 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 			sizing_y = ui.sizing_percent(1.0),
 			alignment_x = .Center,
 			alignment_y = .Center,
-			capability_flags = ui.Capability_Flags{.Background},
+			background_fill = WINDOW_BG,
 		},
 		name = "main_panel",
 	)
@@ -131,7 +131,6 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 			child_gap = 10,
 			border_radius = ui.border_radius_all(10),
 			background_fill = PANEL_BG,
-			capability_flags = ui.Capability_Flags{.Background},
 		},
 		name = "panel",
 	)
@@ -158,7 +157,6 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 				u8(data.b * 200),
 				u8(data.a * 200),
 			},
-			capability_flags = ui.Capability_Flags{.Background},
 		},
 		name = "color_viewer",
 	)
@@ -182,7 +180,6 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 			border_radius = ui.border_radius_all(5),
 			child_gap = 10,
 			background_fill = ITEM_BG,
-			capability_flags = ui.Capability_Flags{.Background},
 		},
 		name = "hex_container",
 	)

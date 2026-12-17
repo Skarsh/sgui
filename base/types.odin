@@ -31,6 +31,17 @@ fill_gradient :: proc(start, end: Color, direction: Vec2 = {0, 1}) -> Fill {
 // so it overrides an inherited fill instead of falling through to it.
 TRANSPARENT :: Color{0, 0, 0, 0}
 
+@(require_results)
+fill_is_visible :: proc(fill: Fill) -> (visible: bool) {
+	switch v in fill {
+	case Color:
+		visible = v.a > 0
+	case Gradient:
+		visible = v.color_start.a > 0 || v.color_end.a > 0
+	}
+	return
+}
+
 Rect :: struct {
 	x, y, w, h: i32,
 }

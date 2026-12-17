@@ -240,12 +240,7 @@ default_theme :: proc() -> Theme {
 			background_fill = base.fill_color(60, 60, 65),
 			text_fill = base.fill_color(230, 230, 230),
 			border_radius = border_radius_all(4),
-			capability_flags = Capability_Flags {
-				.Background,
-				.Clickable,
-				.Click_Animation,
-				.Hot_Animation,
-			},
+			capability_flags = Capability_Flags{.Clickable, .Click_Animation, .Hot_Animation},
 			clip = Clip_Config{clip_axes = {true, true}},
 		},
 		checkbox = Style {
@@ -255,25 +250,18 @@ default_theme :: proc() -> Theme {
 			border = border_all(2),
 			border_fill = base.fill_color(80, 80, 85),
 			border_radius = border_radius_all(4),
-			capability_flags = Capability_Flags {
-				.Background,
-				.Clickable,
-				.Click_Animation,
-				.Hot_Animation,
-			},
+			capability_flags = Capability_Flags{.Clickable, .Click_Animation, .Hot_Animation},
 		},
 		image = Style {
 			padding = padding_all(16),
 			background_fill = base.fill_color(35, 35, 40),
 			border_radius = border_radius_all(8),
-			capability_flags = Capability_Flags{.Background},
 		},
 		label = Style{text_fill = base.fill_color(230, 230, 230)},
 		panel = Style {
 			padding = padding_all(16),
 			background_fill = base.fill_color(35, 35, 40),
 			border_radius = border_radius_all(8),
-			capability_flags = Capability_Flags{.Background},
 		},
 		scrollbar = Style{background_fill = base.TRANSPARENT, position_mode = .Anchored},
 		slider = Style {
@@ -282,7 +270,6 @@ default_theme :: proc() -> Theme {
 			background_fill = base.fill_color(40, 40, 45),
 			border_radius = border_radius_all(2),
 			capability_flags = Capability_Flags {
-				.Background,
 				.Clickable,
 				.Click_Animation,
 				.Focusable,
@@ -295,12 +282,7 @@ default_theme :: proc() -> Theme {
 			background_fill = base.fill_color(255, 200, 200),
 			border_fill = base.fill_color(240, 240, 240),
 			border_radius = border_radius_all(10),
-			capability_flags = Capability_Flags {
-				.Background,
-				.Clickable,
-				.Click_Animation,
-				.Focusable,
-			},
+			capability_flags = Capability_Flags{.Clickable, .Click_Animation, .Focusable},
 			position_mode = .Anchored,
 		},
 		spacer = Style{sizing_x = sizing_grow(), sizing_y = sizing_grow()},
@@ -325,7 +307,6 @@ default_theme :: proc() -> Theme {
 			border_fill = base.fill_color(80, 80, 85),
 			border_radius = border_radius_all(4),
 			capability_flags = Capability_Flags {
-				.Background,
 				.Clickable,
 				.Focusable,
 				.Hot_Animation,

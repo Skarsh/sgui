@@ -38,7 +38,6 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 			padding = ui.padding_all(24),
 			child_gap = 20,
 			background_fill = WINDOW_BG,
-			capability_flags = ui.Capability_Flags{.Background},
 		},
 		name = "main_container",
 	)
@@ -61,7 +60,6 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 			padding = ui.padding_xy(20, 0),
 			background_fill = card_bg,
 			border_radius = ui.border_radius_all(8),
-			capability_flags = ui.Capability_Flags{.Background},
 		},
 		name = "custom_card",
 	)
@@ -93,7 +91,7 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 			padding = ui.padding_xy(20, 0),
 			background_fill = CARD_BG,
 			border_radius = ui.border_radius_all(8),
-			capability_flags = ui.Capability_Flags{.Background, .Hot_Animation},
+			capability_flags = ui.Capability_Flags{.Hot_Animation},
 		},
 		name = "hover_row",
 	)

@@ -213,17 +213,7 @@ process_interaction :: proc(ctx: ^Context) {
 		if in_bounds {
 			flags := elem.config.capability_flags
 
-			// Check if .Background has a visible fill (alpha > 0)
-			// so transparent layout containers still let hits pass through
-			has_visible_bg := false
-			if .Background in flags {
-				switch v in elem.config.background_fill {
-				case base.Color:
-					has_visible_bg = v.a > 0
-				case base.Gradient:
-					has_visible_bg = v.color_start.a > 0 || v.color_end.a > 0
-				}
-			}
+			has_visible_bg := base.fill_is_visible(elem.config.background_fill)
 
 			blocks :=
 				(flags & INTERACTIVE_FLAGS) != {} ||

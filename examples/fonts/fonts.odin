@@ -14,13 +14,7 @@ Data :: struct {}
 
 build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 	ui.begin(ctx)
-	ui.push_style(
-		ctx,
-		ui.Style {
-			capability_flags = ui.Capability_Flags{.Background},
-			background_fill = base.fill_color(55, 55, 55),
-		},
-	)
+	ui.push_style(ctx, ui.Style{background_fill = base.fill_color(55, 55, 55)})
 	defer ui.pop_style(ctx)
 
 	ui.begin_container(
@@ -82,8 +76,8 @@ main :: proc() {
 	}
 
 	config := app.App_Config {
-		title = "Fonts App",
-		window_size = {640, 480},
+		title        = "Fonts App",
+		window_size  = {640, 480},
 		font_configs = {
 			base.Font_Config{"data/fonts/JetBrains_Mono/JetBrainsMono-Regular.ttf", 24, nil},
 			base.Font_Config{"data/fonts/Roboto/Roboto-Regular.ttf", 64, nil},
@@ -91,9 +85,9 @@ main :: proc() {
 			base.Font_Config{"data/fonts/JetBrains_Mono/JetBrainsMono-Regular.ttf", 64, nil},
 		},
 		platform_api = backend.create_sdl_platform_api(),
-		window_api = backend.create_sdl_window_api(),
-		memory = app_memory,
-		allocator = context.allocator,
+		window_api   = backend.create_sdl_window_api(),
+		memory       = app_memory,
+		allocator    = context.allocator,
 	}
 
 	my_app, my_app_ok := app.init(config)

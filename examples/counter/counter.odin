@@ -21,7 +21,6 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 	ui.push_style(
 		ctx,
 		ui.Style {
-			capability_flags = ui.Capability_Flags{.Background},
 			background_fill = base.fill_color(55, 55, 55),
 			border = ui.border_all(5),
 			border_radius = ui.border_radius_all(5),

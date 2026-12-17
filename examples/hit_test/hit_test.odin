@@ -40,7 +40,6 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 			padding = ui.padding_all(20),
 			child_gap = 16,
 			background_fill = WINDOW_BG,
-			capability_flags = ui.Capability_Flags{.Background},
 		},
 		name = "main_container",
 	)
@@ -102,7 +101,7 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 			child_gap = 10,
 			background_fill = LIST_BG,
 			border_radius = ui.border_radius_all(8),
-			capability_flags = ui.Capability_Flags{.Background, .Scrollable_Y},
+			capability_flags = ui.Capability_Flags{.Scrollable_Y},
 			clip = ui.Clip_Config{clip_axes = {true, true}},
 		},
 		name = "scroll_list",
@@ -147,7 +146,6 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 				child_gap = 14,
 				background_fill = POPUP_BG,
 				border_radius = ui.border_radius_all(12),
-				capability_flags = ui.Capability_Flags{.Background},
 			},
 			name = "popup_panel",
 		)

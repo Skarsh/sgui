@@ -46,7 +46,6 @@ Context :: struct {
 }
 
 Capability :: enum {
-	Background,
 	Text,
 	Image,
 	Shape,
@@ -178,7 +177,6 @@ begin :: proc(ctx: ^Context) {
 		Style {
 			sizing_x = sizing_fixed(f32(ctx.window_size.x)),
 			sizing_y = sizing_fixed(f32(ctx.window_size.y)),
-			background_fill = base.fill_color(128, 128, 128),
 		},
 		name = "root",
 	)

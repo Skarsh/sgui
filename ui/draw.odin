@@ -133,7 +133,7 @@ draw_element :: proc(ctx: ^Context, ref: UI_Element_Ref) {
 
 	rect := element_rect(ctx.elements, ref)
 
-	if .Background in cap_flags {
+	if base.fill_is_visible(final_bg_fill) {
 		draw_rect(draw_state, rect, final_bg_fill, elem.config.layout.border_radius, z_index = 0)
 	}
 
@@ -267,7 +267,7 @@ draw_all_elements :: proc(ctx: ^Context, root_ref: UI_Element_Ref) {
 			elem := get_element_ptr(ctx.elements, frame.ref)
 			border := elem.config.layout.border
 			border_sum := border.left + border.right + border.top + border.bottom
-			if .Background in elem.config.capability_flags && border_sum > EPSILON {
+			if border_sum > EPSILON && base.fill_is_visible(elem.config.border_fill) {
 				ctx.draw_state.current_clip_rect = elem.clip_rect
 				draw_rect(
 					&ctx.draw_state,

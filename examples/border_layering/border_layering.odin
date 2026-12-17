@@ -36,7 +36,6 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 			padding = ui.padding_all(24),
 			child_gap = 16,
 			background_fill = WINDOW_BG,
-			capability_flags = ui.Capability_Flags{.Background},
 		},
 		name = "main_container",
 	)
@@ -73,7 +72,7 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 			border_fill = CORAL_BORDER,
 			border_radius = ui.border_radius_all(8),
 			clip = ui.Clip_Config{clip_axes = {true, true}},
-			capability_flags = ui.Capability_Flags{.Background, .Scrollable_Y},
+			capability_flags = ui.Capability_Flags{.Scrollable_Y},
 		},
 		name = "bg_panel",
 	)
@@ -114,7 +113,6 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 			border = ui.border_all(3),
 			border_fill = CYAN_BORDER,
 			border_radius = ui.border_radius_all(12),
-			capability_flags = ui.Capability_Flags{.Background},
 		},
 		name = "popup_panel",
 	)
@@ -162,7 +160,6 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 			border = ui.border_all(3),
 			border_fill = CYAN_BORDER,
 			border_radius = ui.border_radius_tb(28, 0),
-			capability_flags = ui.Capability_Flags{.Background},
 		},
 		name = "top_rounded",
 	)
@@ -187,7 +184,6 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 			border = ui.border_all(3),
 			border_fill = CYAN_BORDER,
 			border_radius = ui.border_radius_tb(0, 28),
-			capability_flags = ui.Capability_Flags{.Background},
 		},
 		name = "bottom_rounded",
 	)
@@ -212,7 +208,6 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 			border = ui.border_all(3),
 			border_fill = CYAN_BORDER,
 			border_radius = ui.border_radius(32, 0, 0, 0),
-			capability_flags = ui.Capability_Flags{.Background},
 		},
 		name = "tl_rounded",
 	)

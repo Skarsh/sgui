@@ -40,13 +40,7 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 
 	ui.begin(ctx)
 
-	ui.push_style(
-		ctx,
-		ui.Style {
-			capability_flags = ui.Capability_Flags{.Background},
-			background_fill = base.fill_color(128, 128, 128),
-		},
-	)
+	ui.push_style(ctx, ui.Style{background_fill = base.fill_color(128, 128, 128)})
 	defer ui.pop_style(ctx)
 
 	ui.begin_container(

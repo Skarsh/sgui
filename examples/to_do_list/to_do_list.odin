@@ -115,14 +115,7 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 	ui.begin(ctx)
 	free_all(data.scratch)
 	// --- Global Style Scope ---
-	ui.push_style(
-		ctx,
-		ui.Style {
-			background_fill = WINDOW_BG,
-			capability_flags = ui.Capability_Flags{.Background},
-			text_fill = TEXT_COLOR,
-		},
-	)
+	ui.push_style(ctx, ui.Style{background_fill = WINDOW_BG, text_fill = TEXT_COLOR})
 	defer ui.pop_style(ctx)
 
 	// --- Main Panel (centered) ---
