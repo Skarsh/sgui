@@ -59,7 +59,7 @@ build_ui :: proc(ctx: ^ui.Context, benchmark: ^Benchmark) {
 			child_gap = 40,
 			layout_direction = .Top_To_Bottom,
 			background_fill = base.fill_color(40, 40, 40),
-			capability_flags = ui.Capability_Flags{.Scrollable_Y},
+			scroll = {.Y},
 		},
 		name = "main_container",
 	)

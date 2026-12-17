@@ -71,8 +71,7 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 			border = ui.border_all(4),
 			border_fill = CORAL_BORDER,
 			border_radius = ui.border_radius_all(8),
-			clip = ui.Clip_Config{clip_axes = {true, true}},
-			capability_flags = ui.Capability_Flags{.Scrollable_Y},
+			scroll = {.Y},
 		},
 		name = "bg_panel",
 	)

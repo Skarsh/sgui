@@ -93,6 +93,7 @@ draw_element :: proc(ctx: ^Context, ref: UI_Element_Ref) {
 	draw_state.current_clip_rect = elem.clip_rect
 
 	cap_flags := elem.config.capability_flags
+	content_flags := elem.config.content_flags
 	final_bg_fill := elem.config.background_fill
 	last_comm := elem.last_comm
 
@@ -137,7 +138,7 @@ draw_element :: proc(ctx: ^Context, ref: UI_Element_Ref) {
 		draw_rect(draw_state, rect, final_bg_fill, elem.config.layout.border_radius, z_index = 0)
 	}
 
-	if .Image in cap_flags {
+	if .Image in content_flags {
 		if texture_id, has_texture := elem.config.content.texture_id.?; has_texture {
 			draw_image(
 				draw_state,
@@ -151,7 +152,7 @@ draw_element :: proc(ctx: ^Context, ref: UI_Element_Ref) {
 		}
 	}
 
-	if .Text in cap_flags {
+	if .Text in content_flags {
 		text_layout := elem.text_layout_cache_entry.layout
 		start_pos := text_origin(ctx.elements, ref, text_layout)
 		selection := elem.text_state.selection
@@ -225,7 +226,7 @@ draw_element :: proc(ctx: ^Context, ref: UI_Element_Ref) {
 		}
 	}
 
-	if .Shape in cap_flags {
+	if .Shape in content_flags {
 		draw_shape(draw_state, rect, elem.config.content.shape_data, z_index = 0)
 	}
 }

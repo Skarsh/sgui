@@ -101,8 +101,7 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 			child_gap = 10,
 			background_fill = LIST_BG,
 			border_radius = ui.border_radius_all(8),
-			capability_flags = ui.Capability_Flags{.Scrollable_Y},
-			clip = ui.Clip_Config{clip_axes = {true, true}},
+			scroll = {.Y},
 		},
 		name = "scroll_list",
 	)

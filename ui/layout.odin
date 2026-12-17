@@ -78,9 +78,7 @@ Layout_Config :: struct {
 	position_mode:     Position_Mode,
 }
 
-Clip_Config :: struct {
-	clip_axes: [2]bool,
-}
+Axis_Set :: bit_set[base.Axis2]
 
 Scroll_Region :: struct {
 	offset:        base.Vec2,
@@ -124,8 +122,10 @@ Element_Config :: struct {
 	background_fill:  base.Fill,
 	text_fill:        base.Fill,
 	border_fill:      base.Fill,
-	clip:             Clip_Config,
+	scroll:           Axis_Set,
+	clip:             Axis_Set,
 	capability_flags: Capability_Flags,
+	content_flags:    Content_Flags,
 	content:          Element_Content,
 }
 
@@ -136,7 +136,7 @@ element_equip_text :: proc(
 	text_fill: base.Fill = {},
 ) {
 	elem := get_element_ptr(elements, ref)
-	elem.config.capability_flags |= {.Text}
+	elem.config.content_flags |= {.Text}
 
 	if elem.config.text_fill == nil {
 		if text_fill == nil {
@@ -153,13 +153,13 @@ element_equip_text :: proc(
 
 element_equip_shape :: proc(elements: ^UI_Elements, ref: UI_Element_Ref, shape_data: Shape_Data) {
 	elem := get_element_ptr(elements, ref)
-	elem.config.capability_flags |= {.Shape}
+	elem.config.content_flags |= {.Shape}
 	elem.config.content.shape_data = shape_data
 }
 
 element_equip_image :: proc(elements: ^UI_Elements, ref: UI_Element_Ref, texture_id: Texture_Id) {
 	elem := get_element_ptr(elements, ref)
-	elem.config.capability_flags |= {.Image}
+	elem.config.content_flags |= {.Image}
 	elem.config.content.texture_id = texture_id
 }
 
@@ -190,7 +190,7 @@ calculate_element_size_for_axis :: proc(
 	total_size := content_size + inset_sum
 
 	// text_content_size already includes padding and border
-	if .Text in elem.config.capability_flags {
+	if .Text in elem.config.content_flags {
 		total_size = max(total_size, elem.text_content_size[axis])
 	}
 
@@ -546,7 +546,7 @@ measure_text_sizes :: proc(ctx: ^Context, root_ref: UI_Element_Ref) {
 	for ref in next_tree_element(&iter) {
 		elem := get_element_ptr(ctx.elements, ref)
 
-		if .Text in elem.config.capability_flags {
+		if .Text in elem.config.content_flags {
 			intrinsic := textpkg.measure_text_intrinsic(
 				elem.config.content.text_data.text,
 				&ctx.text_system,
@@ -578,7 +578,7 @@ wrap_text :: proc(ctx: ^Context, root_ref: UI_Element_Ref) -> mem.Allocator_Erro
 	for ref in next_tree_element(&iter) {
 		elem := get_element_ptr(ctx.elements, ref)
 
-		if .Text in elem.config.capability_flags {
+		if .Text in elem.config.content_flags {
 			inset := content_inset(elem.config.layout)
 			text := elem.config.content.text_data.text
 			text_wrap_mode := elem.config.layout.text_wrap_mode
@@ -837,13 +837,13 @@ measure_flow_content_size :: proc(
 
 update_scroll_region :: proc(elements: ^UI_Elements, ref: UI_Element_Ref) {
 	elem := get_element_ptr(elements, ref)
-	flags := elem.config.capability_flags
+	scroll_axes := elem.config.scroll
 
-	if .Scrollable_X in flags || .Scrollable_Y in flags {
+	if scroll_axes != {} {
 		available_size := content_box(elements, ref).size
 		content_size := measure_flow_content_size(elements, ref)
 
-		if .Text in flags {
+		if .Text in elem.config.content_flags {
 			text_size := elem.text_layout_cache_entry.layout.size
 			content_size.x = max(content_size.x, text_size.x)
 			content_size.y = max(content_size.y, text_size.y)
@@ -854,8 +854,8 @@ update_scroll_region :: proc(elements: ^UI_Elements, ref: UI_Element_Ref) {
 			max(0.0, content_size.y - available_size.y),
 		}
 
-		if .Scrollable_X not_in flags do max_offset.x = 0
-		if .Scrollable_Y not_in flags do max_offset.y = 0
+		if .X not_in scroll_axes do max_offset.x = 0
+		if .Y not_in scroll_axes do max_offset.y = 0
 
 		elem.scroll_region.content_size = content_size
 		elem.scroll_region.max_offset = max_offset
@@ -946,22 +946,21 @@ update_clip_rect :: proc(
 		elem.clip_rect = base.Rect{0, 0, window_size.x, window_size.y}
 	} else {
 		parent := get_element_ptr(elements, parent_ref)
-		clip_config := elem.config.clip
-		should_clip := clip_config.clip_axes.x || clip_config.clip_axes.y
+		clip_axes := elem.config.clip
 
-		if should_clip {
+		if clip_axes != {} {
 			new_constraint := element_rect(elements, ref)
 
 			// NOTE(Thomas): If X clipping is disabled, we ignore the element's width constraint
 			// and use the parent's width constraint instead.
-			if !clip_config.clip_axes.x {
+			if .X not_in clip_axes {
 				new_constraint.x = parent.clip_rect.x
 				new_constraint.w = parent.clip_rect.w
 			}
 
 			// NOTE(Thomas): If Y clipping is disabled, we ignore the element's height constraint
 			// and use the parent's height constraint instead.
-			if !clip_config.clip_axes.y {
+			if .Y not_in clip_axes {
 				new_constraint.y = parent.clip_rect.y
 				new_constraint.h = parent.clip_rect.h
 			}

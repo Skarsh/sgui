@@ -187,13 +187,7 @@ dispatch_keyboard_to_focused :: proc(ctx: ^Context, focused_ref: UI_Element_Ref)
 }
 
 process_interaction :: proc(ctx: ^Context) {
-	INTERACTIVE_FLAGS :: Capability_Flags {
-		.Clickable,
-		.Focusable,
-		.Scrollable_X,
-		.Scrollable_Y,
-		.Hot_Animation,
-	}
+	INTERACTIVE_FLAGS :: Capability_Flags{.Clickable, .Focusable, .Hot_Animation}
 
 	interaction := &ctx.interaction
 	elements := ctx.elements
@@ -212,13 +206,15 @@ process_interaction :: proc(ctx: ^Context) {
 
 		if in_bounds {
 			flags := elem.config.capability_flags
+			content := elem.config.content_flags
 
 			has_visible_bg := base.fill_is_visible(elem.config.background_fill)
 
 			blocks :=
 				(flags & INTERACTIVE_FLAGS) != {} ||
-				.Image in flags ||
-				.Shape in flags ||
+				elem.config.scroll != {} ||
+				.Image in content ||
+				.Shape in content ||
 				has_visible_bg
 
 			if blocks {
@@ -258,7 +254,7 @@ process_interaction :: proc(ctx: ^Context) {
 				clickable_ref = curr
 			}
 
-			if scrollable_ref == NIL_REF && (.Scrollable_X in flags || .Scrollable_Y in flags) {
+			if scrollable_ref == NIL_REF && elem.config.scroll != {} {
 				scrollable_ref = curr
 			}
 
@@ -327,7 +323,7 @@ process_interaction :: proc(ctx: ^Context) {
 	if scrollable_ref != NIL_REF {
 		scrollable := get_element_ptr(elements, scrollable_ref)
 		// Mouse wheel scrolling only makes sense in Y-axis
-		if .Scrollable_Y in scrollable.config.capability_flags {
+		if .Y in scrollable.config.scroll {
 			if math.abs(interaction.input.scroll_delta.y) > 0 {
 				// TODO(Thomas): This should probably be per element
 				SCROLL_SPEED :: 30.0

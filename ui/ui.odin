@@ -34,18 +34,21 @@ Context :: struct {
 	element_ref_stack:    small_array.Small_Array(ELEMENT_STACK_SIZE, UI_Element_Ref),
 }
 
-Capability :: enum {
+Content_Flag :: enum {
 	Text,
 	Image,
 	Shape,
+}
+
+Content_Flags :: bit_set[Content_Flag]
+
+Capability :: enum {
 	Active_Animation,
 	Hot_Animation,
 	Click_Animation,
 	Clickable,
 	Focusable,
 	Selectable,
-	Scrollable_X,
-	Scrollable_Y,
 }
 
 Capability_Flags :: bit_set[Capability]

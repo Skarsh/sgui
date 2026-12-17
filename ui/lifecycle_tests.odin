@@ -206,3 +206,45 @@ test_typography_stacks_inheritance_and_override :: proc(t: ^testing.T) {
 	testing.expect_value(t, get_config(ctx.elements^, c4).layout.font_id, 2)
 	testing.expect_value(t, get_config(ctx.elements^, c4).text_fill, outer_color)
 }
+
+@(test)
+test_scroll_implies_clip_and_allows_override :: proc(t: ^testing.T) {
+	test_env := setup_test_environment(DEFAULT_TESTING_WINDOW_SIZE)
+	defer cleanup_test_environment(test_env)
+	ctx := &test_env.ctx
+
+	begin(ctx)
+	// 0: plain container — no scroll, no clip
+	container(ctx, name = "plain")
+	// 1: scroll = {.Y} implies clip = {.X, .Y}
+	container(ctx, Style{scroll = {.Y}}, name = "scroll_default_clip")
+	// 2: explicit clip overrides implied scroll clipping
+	container(ctx, Style{scroll = {.Y}, clip = {.Y}}, name = "scroll_custom_clip")
+	// 3: explicit empty Axis_Set{} disables clipping even when scrollable
+	container(ctx, Style{scroll = {.Y}, clip = Axis_Set{}}, name = "scroll_no_clip")
+	// 4: clearing capability_flags on text must not clear .Text content_flag
+	text(ctx, "hello", Style{capability_flags = Capability_Flags{}}, name = "text_cleared_caps")
+	end(ctx)
+
+	iter := make_child_element_iterator(ctx.elements, ctx.root_element_ref)
+	c0, _ := next_child_element(&iter)
+	c1, _ := next_child_element(&iter)
+	c2, _ := next_child_element(&iter)
+	c3, _ := next_child_element(&iter)
+	c4, _ := next_child_element(&iter)
+
+	testing.expect_value(t, get_config(ctx.elements^, c0).scroll, Axis_Set{})
+	testing.expect_value(t, get_config(ctx.elements^, c0).clip, Axis_Set{})
+
+	testing.expect_value(t, get_config(ctx.elements^, c1).scroll, Axis_Set{.Y})
+	testing.expect_value(t, get_config(ctx.elements^, c1).clip, Axis_Set{.X, .Y})
+
+	testing.expect_value(t, get_config(ctx.elements^, c2).scroll, Axis_Set{.Y})
+	testing.expect_value(t, get_config(ctx.elements^, c2).clip, Axis_Set{.Y})
+
+	testing.expect_value(t, get_config(ctx.elements^, c3).scroll, Axis_Set{.Y})
+	testing.expect_value(t, get_config(ctx.elements^, c3).clip, Axis_Set{})
+
+	testing.expect_value(t, get_config(ctx.elements^, c4).content_flags, Content_Flags{.Text})
+	testing.expect_value(t, get_config(ctx.elements^, c4).capability_flags, Capability_Flags{})
+}

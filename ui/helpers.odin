@@ -132,7 +132,8 @@ Style :: struct {
 	border_fill:       base.Fill,
 
 	// Other
-	clip:              Maybe(Clip_Config),
+	scroll:            Maybe(Axis_Set),
+	clip:              Maybe(Axis_Set),
 	capability_flags:  Maybe(Capability_Flags),
 }
 
@@ -201,7 +202,9 @@ resolve_style :: proc(ctx: ^Context, style: Style, default_style: Style = {}) ->
 	config.background_fill = pick(style.background_fill, default_style.background_fill)
 	config.border_fill = pick(style.border_fill, default_style.border_fill)
 
-	config.clip = pick(style.clip, default_style.clip)
+	config.scroll = pick(style.scroll, default_style.scroll)
+	default_clip := Axis_Set{.X, .Y} if config.scroll != {} else Axis_Set{}
+	config.clip = pick(style.clip, default_style.clip, default_clip)
 	config.capability_flags = pick(style.capability_flags, default_style.capability_flags)
 
 	return config
@@ -243,7 +246,7 @@ default_theme :: proc() -> Theme {
 			text_fill = base.fill_color(230, 230, 230),
 			border_radius = border_radius_all(4),
 			capability_flags = Capability_Flags{.Clickable, .Click_Animation, .Hot_Animation},
-			clip = Clip_Config{clip_axes = {true, true}},
+			clip = Axis_Set{.X, .Y},
 		},
 		checkbox = Style {
 			sizing_x = sizing_fixed(24),
@@ -287,7 +290,6 @@ default_theme :: proc() -> Theme {
 			text_alignment_y = .Top,
 			text_wrap_mode = .Wrap,
 			text_fill = base.fill_color(255, 255, 255),
-			capability_flags = Capability_Flags{.Text},
 		},
 		text_input = Style {
 			alignment_x = .Left,
@@ -306,10 +308,9 @@ default_theme :: proc() -> Theme {
 				.Clickable,
 				.Focusable,
 				.Hot_Animation,
-				.Scrollable_X,
 				.Selectable,
 			},
-			clip = Clip_Config{clip_axes = {true, true}},
+			scroll = {.X},
 		},
 	}
 }
