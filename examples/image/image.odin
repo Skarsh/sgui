@@ -24,13 +24,12 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 	// --- Main Panel (centered) ---
 	ui.begin_container(
 		ctx,
-		ui.Style {
-			sizing_x = ui.sizing_percent(1.0),
-			sizing_y = ui.sizing_percent(1.0),
-			alignment_x = .Center,
-			alignment_y = .Center,
-			background_fill = WINDOW_BG,
-			padding = ui.padding_all(15),
+		{
+			width = ui.pct(1.0),
+			height = ui.pct(1.0),
+			align = {.Center, .Center},
+			bg = WINDOW_BG,
+			padding = 15,
 		},
 		name = "main_panel",
 	)
@@ -39,11 +38,7 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 	ui.image(
 		ctx,
 		data.tex_id,
-		style = ui.Style {
-			sizing_x = ui.sizing_percent(1.0),
-			sizing_y = ui.sizing_percent(1.0),
-			background_fill = base.fill_color(255, 165, 0),
-		},
+		style = {width = ui.pct(1.0), height = ui.pct(1.0), bg = base.fill_color(255, 165, 0)},
 		name = "image",
 	)
 

@@ -10,34 +10,22 @@ test_fit_element_with_multiple_rows_of_text_and_pure_grow_sizing_elements :: pro
 		t,
 		Element_Spec {
 			name = "main",
-			style = {
-				sizing_x = sizing_fit(),
-				sizing_y = sizing_fit(),
-				padding = padding_all(10),
-				child_gap = 5,
-				layout_direction = .Top_To_Bottom,
-			},
+			style = {width = fit(), height = fit(), padding = 10, gap = 5, direction = .Column},
 			children = {
 				{
 					name = "row_1",
-					style = {padding = padding_all(5), child_gap = 2},
+					style = {padding = 5, gap = 2},
 					children = {
 						{name = "text_1", text = "AAAA"},
-						{
-							name = "grow_1",
-							style = {sizing_x = sizing_grow(), sizing_y = sizing_grow()},
-						},
+						{name = "grow_1", style = {width = grow(), height = grow()}},
 					},
 				},
 				{
 					name = "row_2",
-					style = {padding = padding_all(5), child_gap = 2},
+					style = {padding = 5, gap = 2},
 					children = {
 						{name = "text_2", text = "AA"},
-						{
-							name = "grow_2",
-							style = {sizing_x = sizing_grow(), sizing_y = sizing_grow()},
-						},
+						{name = "grow_2", style = {width = grow(), height = grow()}},
 					},
 				},
 			},
@@ -83,15 +71,12 @@ test_basic_text_element_sizing :: proc(t: ^testing.T) {
 		t,
 		Element_Spec {
 			name = "text_fit_wrapper",
-			style = {sizing_x = sizing_fit(), sizing_y = sizing_fit()},
+			style = {width = fit(), height = fit()},
 			children = {
 				{
 					name = "text",
 					text = "012345",
-					style = {
-						sizing_x = sizing_grow_weighted(0, min = 50, max = 100),
-						sizing_y = sizing_grow_weighted(0),
-					},
+					style = {width = grow(0, min = 50, max = 100), height = grow(0)},
 				},
 			},
 		},
@@ -112,7 +97,7 @@ test_text_element_sizing_with_newlines :: proc(t: ^testing.T) {
 		t,
 		Element_Spec {
 			name = "text_fit_wrapper",
-			style = {sizing_x = sizing_fit(), sizing_y = sizing_fit()},
+			style = {width = fit(), height = fit()},
 			children = {{name = "text", text = "One\nTwo"}},
 		},
 		Expected_Element {
@@ -134,12 +119,8 @@ test_text_element_sizing_with_whitespace_overflowing_with_padding_and_text_wrapp
 		t,
 		Element_Spec {
 			name = "container",
-			style = {
-				sizing_x = sizing_fixed(60),
-				sizing_y = sizing_fit(),
-				padding = padding_all(10),
-			},
-			children = {{name = "text", text = "Button 1", style = {text_wrap_mode = .Wrap}}},
+			style = {width = 60, height = fit(), padding = 10},
+			children = {{name = "text", text = "Button 1", style = {text_wrap = .Wrap}}},
 		},
 		Expected_Element {
 			name = "container",
@@ -157,15 +138,12 @@ test_basic_text_element_underflow_sizing :: proc(t: ^testing.T) {
 		t,
 		Element_Spec {
 			name = "text_fit_wrapper",
-			style = {sizing_x = sizing_fit(), sizing_y = sizing_fit()},
+			style = {width = fit(), height = fit()},
 			children = {
 				{
 					name = "text",
 					text = "01",
-					style = {
-						sizing_x = sizing_grow_weighted(0, min = 50),
-						sizing_y = sizing_grow_weighted(0, min = 20),
-					},
+					style = {width = grow(0, min = 50), height = grow(0, min = 20)},
 				},
 			},
 		},
@@ -186,7 +164,7 @@ test_iterated_texts_layout :: proc(t: ^testing.T) {
 		t,
 		Element_Spec {
 			name = "parent",
-			style = {sizing_x = sizing_fit(), sizing_y = sizing_fit()},
+			style = {width = fit(), height = fit()},
 			children = {
 				{name = "One", text = "One"},
 				{name = "Two", text = "Two"},
@@ -217,11 +195,8 @@ test_text_overflows_parent_when_wrap_mode_none :: proc(t: ^testing.T) {
 		t,
 		Element_Spec {
 			name = "parent",
-			style = {
-				sizing_x = sizing_fixed(4 * MOCK_CHAR_WIDTH),
-				sizing_y = sizing_fixed(MOCK_LINE_HEIGHT),
-			},
-			children = {{name = "text", text = "12345", style = {text_wrap_mode = .None}}},
+			style = {width = 4 * MOCK_CHAR_WIDTH, height = MOCK_LINE_HEIGHT},
+			children = {{name = "text", text = "12345", style = {text_wrap = .None}}},
 		},
 		Expected_Element {
 			name = "parent",

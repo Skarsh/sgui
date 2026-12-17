@@ -19,13 +19,13 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 	// Main container
 	ui.container(
 		ctx,
-		ui.Style {
-			sizing_x = ui.sizing_percent(1.0),
-			sizing_y = ui.sizing_percent(1.0),
-			padding = ui.padding_all(20),
-			child_gap = 20,
-			layout_direction = .Top_To_Bottom,
-			background_fill = base.fill_color(30, 30, 35),
+		{
+			width = ui.pct(1.0),
+			height = ui.pct(1.0),
+			padding = 20,
+			gap = 20,
+			direction = .Column,
+			bg = base.fill_color(30, 30, 35),
 		},
 		data,
 		name = "main",
@@ -34,11 +34,7 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 			ui.text(
 				ctx,
 				"Flex Layout Demo - Weighted Grow Factors",
-				ui.Style {
-					sizing_x = ui.sizing_grow(),
-					text_fill = base.fill_color(255, 255, 255),
-					text_alignment_x = .Center,
-				},
+				{width = ui.grow(), text_color = base.fill_color(255, 255, 255), text_align = {x = .Center}},
 				name = "title",
 			)
 
@@ -46,75 +42,43 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 			ui.text(
 				ctx,
 				"1. Equal Factors (1:1:1) - Elements split space equally",
-				ui.Style{text_fill = base.fill_color(200, 200, 200)},
+				{text_color = base.fill_color(200, 200, 200)},
 				name = "demo1_label",
 			)
 			ui.container(
 				ctx,
-				ui.Style {
-					sizing_x = ui.sizing_grow(),
-					sizing_y = ui.sizing_fixed(60),
-					layout_direction = .Left_To_Right,
-					child_gap = 4,
-				},
+				{width = ui.grow(), height = 60, direction = .Row, gap = 4},
 				name = "demo1",
 				body = proc(ctx: ^ui.Context) {
 					// Three boxes with equal grow factor (1:1:1)
+					box_style := ui.Style {
+						width  = ui.grow(), // factor = 1.0 (default)
+						height = ui.grow(),
+						bg     = base.fill_color(70, 130, 180),
+						align  = {.Center, .Center},
+					}
 					ui.container(
 						ctx,
-						ui.Style {
-							sizing_x         = ui.sizing_grow(), // factor = 1.0 (default)
-							sizing_y         = ui.sizing_grow(),
-							background_fill  = base.fill_color(70, 130, 180),
-							alignment_x      = .Center,
-							alignment_y      = .Center,
-						},
+						box_style,
 						name = "d1_box1",
 						body = proc(ctx: ^ui.Context) {
-							ui.text(
-								ctx,
-								"1",
-								ui.Style{text_fill = base.fill_color(255, 255, 255)},
-								name = "d1_t1",
-							)
+							ui.text(ctx, "1", {text_color = base.fill_color(255, 255, 255)}, name = "d1_t1")
 						},
 					)
 					ui.container(
 						ctx,
-						ui.Style {
-							sizing_x = ui.sizing_grow(),
-							sizing_y = ui.sizing_grow(),
-							background_fill = base.fill_color(70, 130, 180),
-							alignment_x = .Center,
-							alignment_y = .Center,
-						},
+						box_style,
 						name = "d1_box2",
 						body = proc(ctx: ^ui.Context) {
-							ui.text(
-								ctx,
-								"1",
-								ui.Style{text_fill = base.fill_color(255, 255, 255)},
-								name = "d1_t2",
-							)
+							ui.text(ctx, "1", {text_color = base.fill_color(255, 255, 255)}, name = "d1_t2")
 						},
 					)
 					ui.container(
 						ctx,
-						ui.Style {
-							sizing_x = ui.sizing_grow(),
-							sizing_y = ui.sizing_grow(),
-							background_fill = base.fill_color(70, 130, 180),
-							alignment_x = .Center,
-							alignment_y = .Center,
-						},
+						box_style,
 						name = "d1_box3",
 						body = proc(ctx: ^ui.Context) {
-							ui.text(
-								ctx,
-								"1",
-								ui.Style{text_fill = base.fill_color(255, 255, 255)},
-								name = "d1_t3",
-							)
+							ui.text(ctx, "1", {text_color = base.fill_color(255, 255, 255)}, name = "d1_t3")
 						},
 					)
 				},
@@ -124,74 +88,51 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 			ui.text(
 				ctx,
 				"2. Weighted Factors (1:2:1) - Middle element gets 2x space",
-				ui.Style{text_fill = base.fill_color(200, 200, 200)},
+				{text_color = base.fill_color(200, 200, 200)},
 				name = "demo2_label",
 			)
 			ui.container(
 				ctx,
-				ui.Style {
-					sizing_x = ui.sizing_grow(),
-					sizing_y = ui.sizing_fixed(60),
-					layout_direction = .Left_To_Right,
-					child_gap = 4,
-				},
+				{width = ui.grow(), height = 60, direction = .Row, gap = 4},
 				name = "demo2",
 				body = proc(ctx: ^ui.Context) {
 					ui.container(
 						ctx,
-						ui.Style {
-							sizing_x         = ui.sizing_grow_weighted(1), // factor = 1
-							sizing_y         = ui.sizing_grow(),
-							background_fill  = base.fill_color(180, 100, 100),
-							alignment_x      = .Center,
-							alignment_y      = .Center,
+						{
+							width  = ui.grow(1), // factor = 1
+							height = ui.grow(),
+							bg     = base.fill_color(180, 100, 100),
+							align  = {.Center, .Center},
 						},
 						name = "d2_box1",
 						body = proc(ctx: ^ui.Context) {
-							ui.text(
-								ctx,
-								"1",
-								ui.Style{text_fill = base.fill_color(255, 255, 255)},
-								name = "d2_t1",
-							)
+							ui.text(ctx, "1", {text_color = base.fill_color(255, 255, 255)}, name = "d2_t1")
 						},
 					)
 					ui.container(
 						ctx,
-						ui.Style {
-							sizing_x         = ui.sizing_grow_weighted(2), // factor = 2 (gets double)
-							sizing_y         = ui.sizing_grow(),
-							background_fill  = base.fill_color(180, 100, 100),
-							alignment_x      = .Center,
-							alignment_y      = .Center,
+						{
+							width  = ui.grow(2), // factor = 2 (gets double)
+							height = ui.grow(),
+							bg     = base.fill_color(180, 100, 100),
+							align  = {.Center, .Center},
 						},
 						name = "d2_box2",
 						body = proc(ctx: ^ui.Context) {
-							ui.text(
-								ctx,
-								"2",
-								ui.Style{text_fill = base.fill_color(255, 255, 255)},
-								name = "d2_t2",
-							)
+							ui.text(ctx, "2", {text_color = base.fill_color(255, 255, 255)}, name = "d2_t2")
 						},
 					)
 					ui.container(
 						ctx,
-						ui.Style {
-							sizing_x         = ui.sizing_grow_weighted(1), // factor = 1
-							sizing_y         = ui.sizing_grow(),
-							background_fill  = base.fill_color(180, 100, 100),
-							alignment_x      = .Center,
-							alignment_y      = .Center,
+						{
+							width  = ui.grow(1), // factor = 1
+							height = ui.grow(),
+							bg     = base.fill_color(180, 100, 100),
+							align  = {.Center, .Center},
 						},
 						name = "d2_box3",
 						body = proc(ctx: ^ui.Context) {
-							ui.text(
-								ctx,
-								"1",
-								ui.Style{text_fill = base.fill_color(255, 255, 255)},
-								name = "d2_t3",
-							)
+							ui.text(ctx, "1", {text_color = base.fill_color(255, 255, 255)}, name = "d2_t3")
 						},
 					)
 				},
@@ -201,55 +142,38 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 			ui.text(
 				ctx,
 				"3. Sidebar Layout (1:3) - Sidebar takes 25%, Content takes 75%",
-				ui.Style{text_fill = base.fill_color(200, 200, 200)},
+				{text_color = base.fill_color(200, 200, 200)},
 				name = "demo3_label",
 			)
 			ui.container(
 				ctx,
-				ui.Style {
-					sizing_x = ui.sizing_grow(),
-					sizing_y = ui.sizing_fixed(80),
-					layout_direction = .Left_To_Right,
-					child_gap = 4,
-				},
+				{width = ui.grow(), height = 80, direction = .Row, gap = 4},
 				name = "demo3",
 				body = proc(ctx: ^ui.Context) {
 					ui.container(
 						ctx,
-						ui.Style {
-							sizing_x         = ui.sizing_grow_weighted(1), // 1 part
-							sizing_y         = ui.sizing_grow(),
-							background_fill  = base.fill_color(60, 60, 70),
-							alignment_x      = .Center,
-							alignment_y      = .Center,
+						{
+							width  = ui.grow(1), // 1 part
+							height = ui.grow(),
+							bg     = base.fill_color(60, 60, 70),
+							align  = {.Center, .Center},
 						},
 						name = "d3_sidebar",
 						body = proc(ctx: ^ui.Context) {
-							ui.text(
-								ctx,
-								"Sidebar (1)",
-								ui.Style{text_fill = base.fill_color(255, 255, 255)},
-								name = "d3_t1",
-							)
+							ui.text(ctx, "Sidebar (1)", {text_color = base.fill_color(255, 255, 255)}, name = "d3_t1")
 						},
 					)
 					ui.container(
 						ctx,
-						ui.Style {
-							sizing_x         = ui.sizing_grow_weighted(3), // 3 parts
-							sizing_y         = ui.sizing_grow(),
-							background_fill  = base.fill_color(100, 149, 237),
-							alignment_x      = .Center,
-							alignment_y      = .Center,
+						{
+							width  = ui.grow(3), // 3 parts
+							height = ui.grow(),
+							bg     = base.fill_color(100, 149, 237),
+							align  = {.Center, .Center},
 						},
 						name = "d3_content",
 						body = proc(ctx: ^ui.Context) {
-							ui.text(
-								ctx,
-								"Content (3)",
-								ui.Style{text_fill = base.fill_color(255, 255, 255)},
-								name = "d3_t2",
-							)
+							ui.text(ctx, "Content (3)", {text_color = base.fill_color(255, 255, 255)}, name = "d3_t2")
 						},
 					)
 				},
@@ -259,74 +183,51 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 			ui.text(
 				ctx,
 				"4. Zero Factor - Middle element (factor=0) doesn't grow",
-				ui.Style{text_fill = base.fill_color(200, 200, 200)},
+				{text_color = base.fill_color(200, 200, 200)},
 				name = "demo4_label",
 			)
 			ui.container(
 				ctx,
-				ui.Style {
-					sizing_x = ui.sizing_grow(),
-					sizing_y = ui.sizing_fixed(60),
-					layout_direction = .Left_To_Right,
-					child_gap = 4,
-				},
+				{width = ui.grow(), height = 60, direction = .Row, gap = 4},
 				name = "demo4",
 				body = proc(ctx: ^ui.Context) {
 					ui.container(
 						ctx,
-						ui.Style {
-							sizing_x = ui.sizing_grow_weighted(1),
-							sizing_y = ui.sizing_grow(),
-							background_fill = base.fill_color(144, 238, 144),
-							alignment_x = .Center,
-							alignment_y = .Center,
+						{
+							width  = ui.grow(1),
+							height = ui.grow(),
+							bg     = base.fill_color(144, 238, 144),
+							align  = {.Center, .Center},
 						},
 						name = "d4_box1",
 						body = proc(ctx: ^ui.Context) {
-							ui.text(
-								ctx,
-								"Grows (1)",
-								ui.Style{text_fill = base.fill_color(0, 0, 0)},
-								name = "d4_t1",
-							)
+							ui.text(ctx, "Grows (1)", {text_color = base.fill_color(0, 0, 0)}, name = "d4_t1")
 						},
 					)
 					ui.container(
 						ctx,
-						ui.Style {
-							sizing_x         = ui.sizing_fixed(80), // Fixed, doesn't participate
-							sizing_y         = ui.sizing_grow(),
-							background_fill  = base.fill_color(200, 200, 200),
-							alignment_x      = .Center,
-							alignment_y      = .Center,
+						{
+							width  = 80, // Fixed, doesn't participate
+							height = ui.grow(),
+							bg     = base.fill_color(200, 200, 200),
+							align  = {.Center, .Center},
 						},
 						name = "d4_box2",
 						body = proc(ctx: ^ui.Context) {
-							ui.text(
-								ctx,
-								"Fixed",
-								ui.Style{text_fill = base.fill_color(0, 0, 0)},
-								name = "d4_t2",
-							)
+							ui.text(ctx, "Fixed", {text_color = base.fill_color(0, 0, 0)}, name = "d4_t2")
 						},
 					)
 					ui.container(
 						ctx,
-						ui.Style {
-							sizing_x = ui.sizing_grow_weighted(1),
-							sizing_y = ui.sizing_grow(),
-							background_fill = base.fill_color(144, 238, 144),
-							alignment_x = .Center,
-							alignment_y = .Center,
+						{
+							width  = ui.grow(1),
+							height = ui.grow(),
+							bg     = base.fill_color(144, 238, 144),
+							align  = {.Center, .Center},
 						},
 						name = "d4_box3",
 						body = proc(ctx: ^ui.Context) {
-							ui.text(
-								ctx,
-								"Grows (1)",
-								ui.Style{text_fill = base.fill_color(0, 0, 0)},
-								name = "d4_t3",
-							)
+							ui.text(ctx, "Grows (1)", {text_color = base.fill_color(0, 0, 0)}, name = "d4_t3")
 						},
 					)
 				},
@@ -336,55 +237,38 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 			ui.text(
 				ctx,
 				"5. Max Constraint - Left element capped at 100px, rest goes to right",
-				ui.Style{text_fill = base.fill_color(200, 200, 200)},
+				{text_color = base.fill_color(200, 200, 200)},
 				name = "demo5_label",
 			)
 			ui.container(
 				ctx,
-				ui.Style {
-					sizing_x = ui.sizing_grow(),
-					sizing_y = ui.sizing_fixed(60),
-					layout_direction = .Left_To_Right,
-					child_gap = 4,
-				},
+				{width = ui.grow(), height = 60, direction = .Row, gap = 4},
 				name = "demo5",
 				body = proc(ctx: ^ui.Context) {
 					ui.container(
 						ctx,
-						ui.Style {
-							sizing_x         = ui.sizing_grow_weighted(1, 0, 100), // max = 100
-							sizing_y         = ui.sizing_grow(),
-							background_fill  = base.fill_color(255, 165, 0),
-							alignment_x      = .Center,
-							alignment_y      = .Center,
+						{
+							width  = ui.grow(1, 0, 100), // max = 100
+							height = ui.grow(),
+							bg     = base.fill_color(255, 165, 0),
+							align  = {.Center, .Center},
 						},
 						name = "d5_box1",
 						body = proc(ctx: ^ui.Context) {
-							ui.text(
-								ctx,
-								"Max 100px",
-								ui.Style{text_fill = base.fill_color(0, 0, 0)},
-								name = "d5_t1",
-							)
+							ui.text(ctx, "Max 100px", {text_color = base.fill_color(0, 0, 0)}, name = "d5_t1")
 						},
 					)
 					ui.container(
 						ctx,
-						ui.Style {
-							sizing_x = ui.sizing_grow_weighted(1),
-							sizing_y = ui.sizing_grow(),
-							background_fill = base.fill_color(255, 200, 100),
-							alignment_x = .Center,
-							alignment_y = .Center,
+						{
+							width  = ui.grow(1),
+							height = ui.grow(),
+							bg     = base.fill_color(255, 200, 100),
+							align  = {.Center, .Center},
 						},
 						name = "d5_box2",
 						body = proc(ctx: ^ui.Context) {
-							ui.text(
-								ctx,
-								"Gets remainder",
-								ui.Style{text_fill = base.fill_color(0, 0, 0)},
-								name = "d5_t2",
-							)
+							ui.text(ctx, "Gets remainder", {text_color = base.fill_color(0, 0, 0)}, name = "d5_t2")
 						},
 					)
 				},
@@ -394,53 +278,46 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 			ui.text(
 				ctx,
 				"6. Equal Factors + Min Constraints - Both reach equal size (target-based)",
-				ui.Style{text_fill = base.fill_color(200, 200, 200)},
+				{text_color = base.fill_color(200, 200, 200)},
 				name = "demo6_label",
 			)
 			ui.container(
 				ctx,
-				ui.Style {
-					sizing_x = ui.sizing_grow(),
-					sizing_y = ui.sizing_fixed(60),
-					layout_direction = .Left_To_Right,
-					child_gap = 4,
-				},
+				{width = ui.grow(), height = 60, direction = .Row, gap = 4},
 				name = "demo6",
 				body = proc(ctx: ^ui.Context) {
 					ui.container(
 						ctx,
-						ui.Style {
-							sizing_x         = ui.sizing_grow(min = 50), // Has min constraint
-							sizing_y         = ui.sizing_grow(),
-							background_fill  = base.fill_color(138, 43, 226), // Purple
-							alignment_x      = .Center,
-							alignment_y      = .Center,
+						{
+							width  = ui.grow(min = 50), // Has min constraint
+							height = ui.grow(),
+							bg     = base.fill_color(138, 43, 226), // Purple
+							align  = {.Center, .Center},
 						},
 						name = "d6_box1",
 						body = proc(ctx: ^ui.Context) {
 							ui.text(
 								ctx,
 								"min=50, factor=1",
-								ui.Style{text_fill = base.fill_color(255, 255, 255)},
+								{text_color = base.fill_color(255, 255, 255)},
 								name = "d6_t1",
 							)
 						},
 					)
 					ui.container(
 						ctx,
-						ui.Style {
-							sizing_x         = ui.sizing_grow(), // No min constraint
-							sizing_y         = ui.sizing_grow(),
-							background_fill  = base.fill_color(138, 43, 226), // Purple
-							alignment_x      = .Center,
-							alignment_y      = .Center,
+						{
+							width  = ui.grow(), // No min constraint
+							height = ui.grow(),
+							bg     = base.fill_color(138, 43, 226), // Purple
+							align  = {.Center, .Center},
 						},
 						name = "d6_box2",
 						body = proc(ctx: ^ui.Context) {
 							ui.text(
 								ctx,
 								"min=0, factor=1",
-								ui.Style{text_fill = base.fill_color(255, 255, 255)},
+								{text_color = base.fill_color(255, 255, 255)},
 								name = "d6_t2",
 							)
 						},

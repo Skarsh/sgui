@@ -6,63 +6,49 @@ import "core:math"
 import base "../base"
 import textpkg "../text"
 
-// Uniform padding (all sides same)
-padding_all :: proc(value: f32) -> Padding {
-	return Padding{value, value, value, value}
+// Sizing input on Style: either a pixel count (width = 200) or fit()/grow()/pct()/fixed().
+// Keeps internal Layout_Config.sizing as flat concrete Sizing structs.
+Size_Value :: union {
+	f32,
+	Sizing,
 }
 
-// Symmetric padding (horizontal, vertical)
-padding_xy :: proc(horizontal, vertical: f32) -> Padding {
-	return Padding{vertical, horizontal, vertical, horizontal}
+// Box edge input for padding, margin, and border:
+// uniform scalar (10), horizontal/vertical (xy(12, 8)), or per-side (trbl(...) / Box{...}).
+Edges :: union {
+	f32,
+	[2]f32,
+	Box,
 }
 
-// Individual padding
-padding_trbl :: proc(top, right, bottom, left: f32) -> Padding {
-	return Padding{top, right, bottom, left}
+// Corner radius input: uniform scalar (8) or per-corner [tl, tr, br, bl].
+Radius :: union {
+	f32,
+	[4]f32,
 }
 
-// Uniform margin (all sides same)
-margin_all :: proc(value: f32) -> Margin {
-	return Margin{value, value, value, value}
+Align :: struct {
+	x: Maybe(base.Alignment_X),
+	y: Maybe(base.Alignment_Y),
 }
 
-// Symmetric margin (horizontal, vertical)
-margin_xy :: proc(horizontal, vertical: f32) -> Margin {
-	return Margin{vertical, horizontal, vertical, horizontal}
+// Symmetric edge values (horizontal, vertical).
+xy :: proc(horizontal, vertical: f32) -> [2]f32 {
+	return {horizontal, vertical}
 }
 
-// Individual margin
-margin_trbl :: proc(top, right, bottom, left: f32) -> Margin {
-	return Margin{top, right, bottom, left}
+// Individual edge values (top, right, bottom, left).
+trbl :: proc(top, right, bottom, left: f32) -> Box {
+	return Box{top, right, bottom, left}
 }
 
-// Uniform border (all sides same)
-border_all :: proc(value: f32) -> Border {
-	return Border{value, value, value, value}
-}
-
-// Symmetric border (horizontal, vertical)
-border_xy :: proc(horizontal, vertical: f32) -> Border {
-	return Border{vertical, horizontal, vertical, horizontal}
-}
-
-// Individual border
-border_trbl :: proc(top, right, bottom, left: f32) -> Border {
-	return Border{top, right, bottom, left}
-}
-
-// Uniform border radius (all corners same)
-border_radius_all :: proc(value: f32) -> base.Vec4 {
-	return {value, value, value, value}
-}
-
-// Symmetric border radius (top corners, bottom corners)
-border_radius_tb :: proc(top, bottom: f32) -> base.Vec4 {
+// Symmetric corner radii (top corners, bottom corners).
+corners_tb :: proc(top, bottom: f32) -> [4]f32 {
 	return {top, top, bottom, bottom}
 }
 
-// Individual border radius (top-left, top-right, bottom-right, bottom-left)
-border_radius :: proc(tl, tr, br, bl: f32) -> base.Vec4 {
+// Individual corner radii (top-left, top-right, bottom-right, bottom-left).
+corners :: proc(tl, tr, br, bl: f32) -> [4]f32 {
 	return {tl, tr, br, bl}
 }
 
@@ -72,69 +58,58 @@ border_radius :: proc(tl, tr, br, bl: f32) -> base.Vec4 {
 // Omitted max uses math.F32_MAX, an explicit zero is a real upper bound.
 
 // Fixed size in pixels.
-sizing_fixed :: proc(value: f32) -> Sizing {
+fixed :: proc(value: f32) -> Sizing {
 	return Sizing{kind = .Fixed, value = value}
 }
 
-// Grow to fill available space within min/max bounds, with weight 1.
-sizing_grow :: proc(min: f32 = 0, max: f32 = math.F32_MAX) -> Sizing {
-	return Sizing{kind = .Grow, min_value = min, max_value = max, grow_factor = 1.0}
-}
-
-// Grow with a relative weight for main-axis space distribution.
-// Factor must be in [0, MAX_GROW_FACTOR].
-// Zero opts out of that distribution, cross-axis sizing ignores the factor.
-sizing_grow_weighted :: proc(factor: f32, min: f32 = 0, max: f32 = math.F32_MAX) -> Sizing {
-	return Sizing{kind = .Grow, min_value = min, max_value = max, grow_factor = factor}
-}
-
 // Fit to content within min/max bounds.
-sizing_fit :: proc(min: f32 = 0, max: f32 = math.F32_MAX) -> Sizing {
-	return Sizing{kind = .Fit, min_value = min, max_value = max, grow_factor = 0.0}
+fit :: proc(min: f32 = 0, max: f32 = math.F32_MAX) -> Sizing {
+	return Sizing{kind = .Fit, min_value = min, max_value = max}
+}
+
+// Grow to fill available space within min/max bounds with a relative weight (default 1.0).
+// Weight must be in [0, MAX_GROW_FACTOR].
+// Zero opts out of main-axis distribution, cross-axis sizing ignores weight.
+grow :: proc(weight: f32 = 1.0, min: f32 = 0, max: f32 = math.F32_MAX) -> Sizing {
+	return Sizing{kind = .Grow, min_value = min, max_value = max, grow_factor = weight}
 }
 
 // Fraction of the parent's content-box size, with percent in [0, 1].
 // Min/max constrain the resulting pixel size.
-sizing_percent :: proc(percent: f32, min: f32 = 0, max: f32 = math.F32_MAX) -> Sizing {
-	return Sizing {
-		kind = .Percentage,
-		value = percent,
-		min_value = min,
-		max_value = max,
-		grow_factor = 0.0,
-	}
+pct :: proc(percent: f32, min: f32 = 0, max: f32 = math.F32_MAX) -> Sizing {
+	return Sizing{kind = .Percentage, value = percent, min_value = min, max_value = max}
 }
 
-// Uses Maybe(T) for optional simple types and tagged structs for unions (Fill).
-// Zero-value fields mean "not set" and will inherit from stack or defaults.
+// Zero-value fields mean "not set" and fall back to widget theme defaults (or inherited
+// typography stacks for font_id / text_color).
 Style :: struct {
-	// Layout properties
-	sizing_x:          Maybe(Sizing),
-	sizing_y:          Maybe(Sizing),
-	padding:           Maybe(Padding),
-	margin:            Maybe(Margin),
-	border:            Maybe(Border),
-	border_radius:     Maybe(base.Vec4),
-	child_gap:         Maybe(f32),
-	layout_direction:  Maybe(Layout_Direction),
-	relative_position: Maybe(base.Vec2),
-	alignment_x:       Maybe(base.Alignment_X),
-	alignment_y:       Maybe(base.Alignment_Y),
-	text_alignment_x:  Maybe(base.Alignment_X),
-	text_alignment_y:  Maybe(base.Alignment_Y),
-	text_wrap_mode:    Maybe(textpkg.Text_Wrap_Mode),
-	font_id:           Maybe(int),
-	position_mode:     Maybe(Position_Mode),
+	// Layout
+	width:        Size_Value,
+	height:       Size_Value,
+	padding:      Edges,
+	margin:       Edges,
+	gap:          Maybe(f32),
+	direction:    Maybe(Layout_Direction),
+	align:        Align,
+	position:     Maybe(Position_Mode),
+	offset:       Maybe(base.Vec2),
 
-	// Visual properties
-	background_fill:   base.Fill,
-	text_fill:         base.Fill,
-	border_fill:       base.Fill,
+	// Visual
+	bg:           base.Fill,
+	border:       Edges,
+	border_color: base.Fill,
+	radius:       Radius,
 
-	// Other
-	scroll:            Maybe(Axis_Set),
-	clip:              Maybe(Axis_Set),
-	capability_flags:  Maybe(Capability_Flags),
+	// Typography
+	text_color:   base.Fill,
+	text_align:   Align,
+	text_wrap:    Maybe(textpkg.Text_Wrap_Mode),
+	font_id:      Maybe(int),
+
+	// Overflow & Interaction
+	scroll:       Maybe(Axis_Set),
+	clip:         Maybe(Axis_Set),
+	capabilities: Maybe(Capability_Flags),
 }
 
 @(private)
@@ -162,6 +137,50 @@ pick :: proc {
 	pick_fill,
 }
 
+@(private)
+@(require_results)
+resolve_size :: proc(
+	primary, fallback: Size_Value,
+	default_val := Sizing{kind = .Fit, max_value = math.F32_MAX},
+) -> Sizing {
+	val := primary if primary != nil else fallback
+	switch v in val {
+	case f32:
+		return fixed(v)
+	case Sizing:
+		return v
+	}
+	return default_val
+}
+
+@(private)
+@(require_results)
+resolve_edges :: proc(primary, fallback: Edges) -> Box {
+	val := primary if primary != nil else fallback
+	switch v in val {
+	case f32:
+		return {v, v, v, v}
+	case [2]f32:
+		return {v.y, v.x, v.y, v.x}
+	case Box:
+		return v
+	}
+	return {}
+}
+
+@(private)
+@(require_results)
+resolve_radius :: proc(primary, fallback: Radius) -> base.Vec4 {
+	val := primary if primary != nil else fallback
+	switch v in val {
+	case f32:
+		return {v, v, v, v}
+	case [4]f32:
+		return v
+	}
+	return {}
+}
+
 // Resolves a user Style against a widget default Style and inherited typography stacks.
 // Typography precedence: user style -> stack -> default_style -> fallback.
 // All other properties:  user style -> default_style -> fallback.
@@ -169,24 +188,21 @@ resolve_style :: proc(ctx: ^Context, style: Style, default_style: Style = {}) ->
 	config: Element_Config
 
 	// Layout properties
-	config.layout.sizing[base.Axis2.X] = pick(style.sizing_x, default_style.sizing_x, sizing_fit())
-	config.layout.sizing[base.Axis2.Y] = pick(style.sizing_y, default_style.sizing_y, sizing_fit())
-	config.layout.padding = pick(style.padding, default_style.padding)
-	config.layout.margin = pick(style.margin, default_style.margin)
-	config.layout.child_gap = pick(style.child_gap, default_style.child_gap)
-	config.layout.layout_direction = pick(style.layout_direction, default_style.layout_direction)
-	config.layout.relative_position = pick(
-		style.relative_position,
-		default_style.relative_position,
-	)
-	config.layout.alignment_x = pick(style.alignment_x, default_style.alignment_x)
-	config.layout.alignment_y = pick(style.alignment_y, default_style.alignment_y)
-	config.layout.text_alignment_x = pick(style.text_alignment_x, default_style.text_alignment_x)
-	config.layout.text_alignment_y = pick(style.text_alignment_y, default_style.text_alignment_y)
-	config.layout.text_wrap_mode = pick(style.text_wrap_mode, default_style.text_wrap_mode, .Wrap)
-	config.layout.border_radius = pick(style.border_radius, default_style.border_radius)
-	config.layout.border = pick(style.border, default_style.border)
-	config.layout.position_mode = pick(style.position_mode, default_style.position_mode, .Flow)
+	config.layout.sizing[base.Axis2.X] = resolve_size(style.width, default_style.width)
+	config.layout.sizing[base.Axis2.Y] = resolve_size(style.height, default_style.height)
+	config.layout.padding = Padding(resolve_edges(style.padding, default_style.padding))
+	config.layout.margin = Margin(resolve_edges(style.margin, default_style.margin))
+	config.layout.child_gap = pick(style.gap, default_style.gap)
+	config.layout.layout_direction = pick(style.direction, default_style.direction)
+	config.layout.relative_position = pick(style.offset, default_style.offset)
+	config.layout.alignment_x = pick(style.align.x, default_style.align.x)
+	config.layout.alignment_y = pick(style.align.y, default_style.align.y)
+	config.layout.text_alignment_x = pick(style.text_align.x, default_style.text_align.x)
+	config.layout.text_alignment_y = pick(style.text_align.y, default_style.text_align.y)
+	config.layout.text_wrap_mode = pick(style.text_wrap, default_style.text_wrap, .Wrap)
+	config.layout.border_radius = resolve_radius(style.radius, default_style.radius)
+	config.layout.border = Border(resolve_edges(style.border, default_style.border))
+	config.layout.position_mode = pick(style.position, default_style.position, .Flow)
 
 	// Inheritable typography
 	inherited_font := default_style.font_id
@@ -195,22 +211,22 @@ resolve_style :: proc(ctx: ^Context, style: Style, default_style: Style = {}) ->
 	}
 	config.layout.font_id = pick(style.font_id, inherited_font, 0)
 
-	inherited_text_fill := pick(top_text_fill(ctx), default_style.text_fill)
-	config.text_fill = pick(style.text_fill, inherited_text_fill)
+	inherited_text_color := pick(top_text_color(ctx), default_style.text_color)
+	config.text_fill = pick(style.text_color, inherited_text_color)
 
 	// Visual properties
-	config.background_fill = pick(style.background_fill, default_style.background_fill)
-	config.border_fill = pick(style.border_fill, default_style.border_fill)
+	config.background_fill = pick(style.bg, default_style.bg)
+	config.border_fill = pick(style.border_color, default_style.border_color)
 
 	config.scroll = pick(style.scroll, default_style.scroll)
 	default_clip := Axis_Set{.X, .Y} if config.scroll != {} else Axis_Set{}
 	config.clip = pick(style.clip, default_style.clip, default_clip)
-	config.capability_flags = pick(style.capability_flags, default_style.capability_flags)
+	config.capability_flags = pick(style.capabilities, default_style.capabilities)
 
 	return config
 }
 
-// Theme holds default Styles for each widget type.
+// Theme holds interactive colors and default Styles for each widget type.
 Theme :: struct {
 	// Interactive state colors
 	hot_color:          base.Color,
@@ -237,38 +253,34 @@ default_theme :: proc() -> Theme {
 		click_color = {200, 200, 200, 255},
 		selection_bg_color = {255, 255, 255, 128},
 		button = Style {
-			sizing_x = sizing_fit(),
-			sizing_y = sizing_fit(),
-			padding = padding_all(10),
-			text_alignment_x = .Center,
-			text_wrap_mode = .Wrap,
-			background_fill = base.fill_color(60, 60, 65),
-			text_fill = base.fill_color(230, 230, 230),
-			border_radius = border_radius_all(4),
-			capability_flags = Capability_Flags{.Clickable, .Click_Animation, .Hot_Animation},
-			clip = Axis_Set{.X, .Y},
+			width = fit(),
+			height = fit(),
+			padding = 10,
+			text_align = {x = .Center},
+			text_wrap = .Wrap,
+			bg = base.fill_color(60, 60, 65),
+			text_color = base.fill_color(230, 230, 230),
+			radius = 4,
+			capabilities = Capability_Flags{.Clickable, .Click_Animation, .Hot_Animation},
+			clip = {.X, .Y},
 		},
 		checkbox = Style {
-			sizing_x = sizing_fixed(24),
-			sizing_y = sizing_fixed(24),
-			background_fill = base.fill_color(45, 45, 50),
-			border = border_all(2),
-			border_fill = base.fill_color(80, 80, 85),
-			border_radius = border_radius_all(4),
-			capability_flags = Capability_Flags{.Clickable, .Click_Animation, .Hot_Animation},
+			width = 24,
+			height = 24,
+			bg = base.fill_color(45, 45, 50),
+			border = 2,
+			border_color = base.fill_color(80, 80, 85),
+			radius = 4,
+			capabilities = Capability_Flags{.Clickable, .Click_Animation, .Hot_Animation},
 		},
-		image = Style {
-			padding = padding_all(16),
-			background_fill = base.fill_color(35, 35, 40),
-			border_radius = border_radius_all(8),
-		},
-		scrollbar = Style{background_fill = base.TRANSPARENT, position_mode = .Anchored},
+		image = Style{padding = 16, bg = base.fill_color(35, 35, 40), radius = 8},
+		scrollbar = Style{bg = base.TRANSPARENT, position = .Anchored},
 		slider = Style {
-			sizing_x = sizing_grow(),
-			sizing_y = sizing_fixed(20),
-			background_fill = base.fill_color(40, 40, 45),
-			border_radius = border_radius_all(2),
-			capability_flags = Capability_Flags {
+			width = grow(),
+			height = 20,
+			bg = base.fill_color(40, 40, 45),
+			radius = 2,
+			capabilities = Capability_Flags {
 				.Clickable,
 				.Click_Animation,
 				.Focusable,
@@ -276,40 +288,33 @@ default_theme :: proc() -> Theme {
 			},
 		},
 		slider_thumb = Style {
-			sizing_x = sizing_fixed(20),
-			sizing_y = sizing_fixed(20),
-			background_fill = base.fill_color(255, 200, 200),
-			border_fill = base.fill_color(240, 240, 240),
-			border_radius = border_radius_all(10),
-			capability_flags = Capability_Flags{.Clickable, .Click_Animation, .Focusable},
-			position_mode = .Anchored,
+			width = 20,
+			height = 20,
+			bg = base.fill_color(255, 200, 200),
+			border_color = base.fill_color(240, 240, 240),
+			radius = 10,
+			capabilities = Capability_Flags{.Clickable, .Click_Animation, .Focusable},
+			position = .Anchored,
 		},
-		spacer = Style{sizing_x = sizing_grow(), sizing_y = sizing_grow()},
+		spacer = Style{width = grow(), height = grow()},
 		text = Style {
-			text_alignment_x = .Left,
-			text_alignment_y = .Top,
-			text_wrap_mode = .Wrap,
-			text_fill = base.fill_color(255, 255, 255),
+			text_align = {.Left, .Top},
+			text_wrap = .Wrap,
+			text_color = base.fill_color(255, 255, 255),
 		},
 		text_input = Style {
-			alignment_x = .Left,
-			alignment_y = .Center,
-			text_alignment_y = .Center,
-			text_wrap_mode = .None,
-			sizing_x = sizing_grow(),
-			sizing_y = sizing_fixed(48),
-			padding = padding_xy(8, 12),
-			background_fill = base.fill_color(30, 30, 35),
-			text_fill = base.fill_color(230, 230, 230),
-			border = border_all(0),
-			border_fill = base.fill_color(80, 80, 85),
-			border_radius = border_radius_all(4),
-			capability_flags = Capability_Flags {
-				.Clickable,
-				.Focusable,
-				.Hot_Animation,
-				.Selectable,
-			},
+			align = {.Left, .Center},
+			text_align = {y = .Center},
+			text_wrap = .None,
+			width = grow(),
+			height = 48,
+			padding = xy(8, 12),
+			bg = base.fill_color(30, 30, 35),
+			text_color = base.fill_color(230, 230, 230),
+			border = 0,
+			border_color = base.fill_color(80, 80, 85),
+			radius = 4,
+			capabilities = Capability_Flags{.Clickable, .Focusable, .Hot_Animation, .Selectable},
 			scroll = {.X},
 		},
 	}
@@ -325,14 +330,14 @@ pop_font :: proc(ctx: ^Context) {
 	assert(pop_ok, "pop_font without a matching push_font")
 }
 
-push_text_fill :: proc(ctx: ^Context, fill: base.Fill) {
-	push_ok := small_array.push_back(&ctx.text_fill_stack, fill)
-	assert(push_ok, "text_fill nesting is deeper than STYLE_STACK_SIZE allows")
+push_text_color :: proc(ctx: ^Context, color: base.Fill) {
+	push_ok := small_array.push_back(&ctx.text_color_stack, color)
+	assert(push_ok, "text_color nesting is deeper than STYLE_STACK_SIZE allows")
 }
 
-pop_text_fill :: proc(ctx: ^Context) {
-	_, pop_ok := small_array.pop_back_safe(&ctx.text_fill_stack)
-	assert(pop_ok, "pop_text_fill without a matching push_text_fill")
+pop_text_color :: proc(ctx: ^Context) {
+	_, pop_ok := small_array.pop_back_safe(&ctx.text_color_stack)
+	assert(pop_ok, "pop_text_color without a matching push_text_color")
 }
 
 @(private)
@@ -347,10 +352,10 @@ top_font :: proc(ctx: ^Context) -> (int, bool) {
 
 @(private)
 @(require_results)
-top_text_fill :: proc(ctx: ^Context) -> base.Fill {
-	n := small_array.len(ctx.text_fill_stack)
+top_text_color :: proc(ctx: ^Context) -> base.Fill {
+	n := small_array.len(ctx.text_color_stack)
 	if n == 0 {
 		return nil
 	}
-	return small_array.get(ctx.text_fill_stack, n - 1)
+	return small_array.get(ctx.text_color_stack, n - 1)
 }

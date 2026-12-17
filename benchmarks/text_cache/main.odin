@@ -51,14 +51,14 @@ build_ui :: proc(ctx: ^ui.Context, benchmark: ^Benchmark) {
 
 	ui.begin_container(
 		ctx,
-		ui.Style {
-			alignment_x = .Center,
-			sizing_x = ui.sizing_percent(1.0),
-			sizing_y = ui.sizing_percent(1.0),
-			padding = ui.padding_all(10),
-			child_gap = 40,
-			layout_direction = .Top_To_Bottom,
-			background_fill = base.fill_color(40, 40, 40),
+		{
+			align = {x = .Center},
+			width = ui.pct(1.0),
+			height = ui.pct(1.0),
+			padding = 10,
+			gap = 40,
+			direction = .Column,
+			bg = base.fill_color(40, 40, 40),
 			scroll = {.Y},
 		},
 		name = "main_container",
@@ -69,10 +69,7 @@ build_ui :: proc(ctx: ^ui.Context, benchmark: ^Benchmark) {
 		ui.text(
 			ctx,
 			benchmark.config.sample_text,
-			ui.Style {
-				text_wrap_mode = benchmark.config.text_wrap_mode,
-				capability_flags = ui.Capability_Flags{.Selectable},
-			},
+			{text_wrap = benchmark.config.text_wrap_mode, capabilities = {.Selectable}},
 		)
 		ui.pop_id(ctx)
 	}

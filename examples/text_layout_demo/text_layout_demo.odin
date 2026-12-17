@@ -34,14 +34,14 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 
 	ui.begin_container(
 		ctx,
-		ui.Style {
-			alignment_x = .Center,
-			sizing_x = ui.sizing_percent(1.0),
-			sizing_y = ui.sizing_percent(1.0),
-			padding = ui.padding_all(10),
-			child_gap = 40,
-			layout_direction = .Top_To_Bottom,
-			background_fill = base.fill_color(40, 40, 40),
+		{
+			align = {x = .Center},
+			width = ui.pct(1.0),
+			height = ui.pct(1.0),
+			padding = 10,
+			gap = 40,
+			direction = .Column,
+			bg = base.fill_color(40, 40, 40),
 		},
 		name = "main_container",
 	)
@@ -52,18 +52,14 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 	ui.text_input(
 		ctx,
 		&data.text_input_buf,
-		ui.Style{background_fill = base.fill_color(20, 20, 20)},
+		{bg = base.fill_color(20, 20, 20)},
 		name = "text_input",
 	)
 
 	ui.text(ctx, "Sample Text Controls", name = "controls_label")
 
-	ui.begin_container(
-		ctx,
-		ui.Style{child_gap = 10, layout_direction = .Left_To_Right},
-		name = "controls",
-	)
-	btn_style := ui.Style{background_fill = base.fill_color(80, 80, 80)}
+	ui.begin_container(ctx, {gap = 10, direction = .Row}, name = "controls")
+	btn_style := ui.Style{bg = base.fill_color(80, 80, 80)}
 	if ui.button(ctx, "align x", btn_style, name = "cycle_align_x").clicked {
 		data.align_x = cycle_enum(data.align_x)
 	}
@@ -86,27 +82,21 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 		data.align_y,
 		data.wrap_mode,
 	)
-	ui.text(
-		ctx,
-		status_str,
-		ui.Style{capability_flags = ui.Capability_Flags{.Selectable}},
-		name = "status",
-	)
+	ui.text(ctx, status_str, {capabilities = {.Selectable}}, name = "status")
 
 
 	ui.text(
 		ctx,
 		SAMPLE_TEXT,
-		ui.Style {
-			sizing_x = ui.sizing_fixed(700),
-			sizing_y = ui.sizing_fixed(400),
-			text_alignment_x = data.align_x,
-			text_alignment_y = data.align_y,
-			text_wrap_mode = data.wrap_mode,
-			padding = ui.padding_all(20),
-			border = ui.border_all(10),
-			background_fill = base.fill_color(60, 60, 60),
-			capability_flags = ui.Capability_Flags{.Selectable},
+		{
+			width = 700,
+			height = 400,
+			text_align = {data.align_x, data.align_y},
+			text_wrap = data.wrap_mode,
+			padding = 20,
+			border = 10,
+			bg = base.fill_color(60, 60, 60),
+			capabilities = {.Selectable},
 			scroll = {.Y},
 		},
 		name = "label",

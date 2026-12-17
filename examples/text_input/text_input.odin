@@ -43,15 +43,14 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 
 	ui.begin_container(
 		ctx,
-		ui.Style {
-			alignment_x = .Center,
-			alignment_y = .Center,
-			sizing_x = ui.sizing_percent(1.0),
-			sizing_y = ui.sizing_percent(1.0),
-			padding = ui.padding_all(10),
-			child_gap = 10,
-			background_fill = base.fill_color(40, 40, 40),
-			layout_direction = .Top_To_Bottom,
+		{
+			align = {.Center, .Center},
+			width = ui.pct(1.0),
+			height = ui.pct(1.0),
+			padding = 10,
+			gap = 10,
+			bg = base.fill_color(40, 40, 40),
+			direction = .Column,
 		},
 		name = "main_container",
 	)
@@ -61,11 +60,11 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 
 	ui.begin_container(
 		ctx,
-		ui.Style {
-			sizing_x = ui.sizing_grow(),
-			sizing_y = ui.sizing_grow(),
-			background_fill = base.fill_color(60, 60, 60),
-			alignment_y = .Center,
+		{
+			width = ui.grow(),
+			height = ui.grow(),
+			bg = base.fill_color(60, 60, 60),
+			align = {y = .Center},
 		},
 		name = "stats_wrapper",
 	)
@@ -77,7 +76,7 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 			ui.get_size(ctx.elements^, text_input_comm.element_ref),
 			text_input_scroll_region,
 		),
-		ui.Style{background_fill = base.fill_color(60, 60, 60), alignment_x = .Center},
+		{bg = base.fill_color(60, 60, 60), align = {x = .Center}},
 		name = "scroll_stats",
 	)
 

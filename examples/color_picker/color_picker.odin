@@ -51,19 +51,13 @@ make_slider_row :: proc(
 
 	ui.begin_container(
 		ctx,
-		ui.Style {
-			sizing_x = ui.sizing_grow(),
-			sizing_y = ui.sizing_fit(),
-			layout_direction = .Left_To_Right,
-			alignment_y = .Center,
-			child_gap = 10,
-		},
+		{width = ui.grow(), direction = .Row, align = {y = .Center}, gap = 10},
 		name = fmt.aprintf("%s_slider_row", id_suffix, allocator = scratch),
 	)
 	ui.text(
 		ctx,
 		label,
-		ui.Style{sizing_x = ui.sizing_fit(), sizing_y = ui.sizing_fit(), text_fill = color},
+		{text_color = color},
 		name = fmt.aprintf("%s_label", id_suffix, allocator = scratch),
 	)
 
@@ -74,12 +68,7 @@ make_slider_row :: proc(
 		1,
 		.X,
 		{},
-		ui.Style {
-			sizing_x = ui.sizing_fixed(20),
-			sizing_y = ui.sizing_fixed(20),
-			background_fill = color,
-			border = ui.border_all(2),
-		},
+		{width = 20, height = 20, bg = color, border = 2},
 		track_name = fmt.aprintf("%s_slider", id_suffix, allocator = scratch),
 		thumb_name = fmt.aprintf("%s_thumb", id_suffix, allocator = scratch),
 	)
@@ -87,11 +76,7 @@ make_slider_row :: proc(
 	ui.text(
 		ctx,
 		value_str,
-		ui.Style {
-			sizing_x = ui.sizing_fit(),
-			sizing_y = ui.sizing_fit(),
-			text_alignment_x = .Right,
-		},
+		{text_align = {x = .Right}},
 		name = fmt.aprintf("%s_value", id_suffix, allocator = scratch),
 	)
 
@@ -106,31 +91,29 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 	free_all(data.scratch)
 
 	// --- Global Text Color Scope ---
-	ui.push_text_fill(ctx, TEXT_COLOR)
-	defer ui.pop_text_fill(ctx)
+	ui.push_text_color(ctx, TEXT_COLOR)
+	defer ui.pop_text_color(ctx)
 
 	// --- Main Panel (centered) ---
 	ui.begin_container(
 		ctx,
-		ui.Style {
-			sizing_x = ui.sizing_percent(1.0),
-			sizing_y = ui.sizing_percent(1.0),
-			alignment_x = .Center,
-			alignment_y = .Center,
-			background_fill = WINDOW_BG,
+		{
+			width = ui.pct(1.0),
+			height = ui.pct(1.0),
+			align = {.Center, .Center},
+			bg = WINDOW_BG,
 		},
 		name = "main_panel",
 	)
 	ui.begin_container(
 		ctx,
-		ui.Style {
-			alignment_x = .Center,
-			alignment_y = .Center,
-			layout_direction = .Top_To_Bottom,
-			padding = ui.padding_all(15),
-			child_gap = 10,
-			border_radius = ui.border_radius_all(10),
-			background_fill = PANEL_BG,
+		{
+			align = {.Center, .Center},
+			direction = .Column,
+			padding = 15,
+			gap = 10,
+			radius = 10,
+			bg = PANEL_BG,
 		},
 		name = "panel",
 	)
@@ -139,19 +122,19 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 	color_viewer_size: f32 = 300
 	ui.container(
 		ctx,
-		ui.Style {
-			sizing_x = ui.sizing_fixed(color_viewer_size),
-			sizing_y = ui.sizing_fixed(color_viewer_size),
-			border_radius = ui.border_radius_all(color_viewer_size / 2),
-			alignment_x = .Center,
-			border = ui.border_all(4),
-			background_fill = base.fill_color(
+		{
+			width = color_viewer_size,
+			height = color_viewer_size,
+			radius = color_viewer_size / 2,
+			align = {x = .Center},
+			border = 4,
+			bg = base.fill_color(
 				u8(data.r * 255),
 				u8(data.g * 255),
 				u8(data.b * 255),
 				u8(data.a * 255),
 			),
-			border_fill = base.Color {
+			border_color = base.Color {
 				u8(data.r * 200),
 				u8(data.g * 200),
 				u8(data.b * 200),
@@ -171,30 +154,24 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 	hex_comm: ui.Comm
 	ui.begin_container(
 		ctx,
-		ui.Style {
-			sizing_x = ui.sizing_grow(),
-			sizing_y = ui.sizing_fit(),
-			layout_direction = .Left_To_Right,
-			alignment_y = .Center,
-			padding = ui.padding_xy(5, 10),
-			border_radius = ui.border_radius_all(5),
-			child_gap = 10,
-			background_fill = ITEM_BG,
+		{
+			width = ui.grow(),
+			direction = .Row,
+			align = {y = .Center},
+			padding = ui.xy(5, 10),
+			radius = 5,
+			gap = 10,
+			bg = ITEM_BG,
 		},
 		name = "hex_container",
 	)
 	hex_label_str := "#"
-	ui.text(
-		ctx,
-		hex_label_str,
-		ui.Style{sizing_x = ui.sizing_fit(), sizing_y = ui.sizing_fit()},
-		name = "hex_label",
-	)
+	ui.text(ctx, hex_label_str, name = "hex_label")
 
 	hex_comm = ui.text_input(
 		ctx,
 		&data.buf,
-		ui.Style{background_fill = base.fill_color(0, 0, 0, 0)},
+		{bg = base.TRANSPARENT},
 		name = "hex_field",
 	)
 

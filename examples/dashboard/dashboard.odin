@@ -94,18 +94,13 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 	ui.begin(ctx)
 	free_all(data.scratch)
 
-	ui.push_text_fill(ctx, theme.text_primary)
-	defer ui.pop_text_fill(ctx)
+	ui.push_text_color(ctx, theme.text_primary)
+	defer ui.pop_text_color(ctx)
 
 	// Main layout container (ui.begin already creates implicit root)
 	ui.begin_container(
 		ctx,
-		ui.Style {
-			sizing_x = ui.sizing_percent(1.0),
-			sizing_y = ui.sizing_percent(1.0),
-			background_fill = theme.bg_main,
-			layout_direction = .Left_To_Right,
-		},
+		{width = ui.pct(1.0), height = ui.pct(1.0), bg = theme.bg_main, direction = .Row},
 		name = "layout",
 	)
 	// ==========================================
@@ -126,25 +121,20 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 build_sidebar :: proc(ctx: ^ui.Context, data: ^Data, theme: Theme) {
 	ui.begin_container(
 		ctx,
-		ui.Style {
-			sizing_x = ui.sizing_grow_weighted(1, min = 180, max = 250),
-			sizing_y = ui.sizing_grow(),
-			background_fill = theme.bg_sidebar,
-			layout_direction = .Top_To_Bottom,
-			padding = ui.padding_all(16),
-			child_gap = 8,
+		{
+			width = ui.grow(1, min = 180, max = 250),
+			height = ui.grow(),
+			bg = theme.bg_sidebar,
+			direction = .Column,
+			padding = 16,
+			gap = 8,
 		},
 		name = "sidebar",
 	)
 	// Logo/Title
-	ui.text(
-		ctx,
-		"Dashboard",
-		ui.Style{sizing_x = ui.sizing_grow(), text_alignment_x = .Center},
-		name = "logo",
-	)
+	ui.text(ctx, "Dashboard", {width = ui.grow(), text_align = {x = .Center}}, name = "logo")
 
-	ui.container(ctx, ui.Style{sizing_y = ui.sizing_fixed(24)}, name = "logo_spacer")
+	ui.container(ctx, {height = 24}, name = "logo_spacer")
 
 	// Navigation items
 	nav_items := []string{"Overview", "Analytics", "Users", "Settings", "Help"}
@@ -157,14 +147,14 @@ build_sidebar :: proc(ctx: ^ui.Context, data: ^Data, theme: Theme) {
 		comm := ui.button(
 			ctx,
 			item,
-			ui.Style {
-				sizing_x = ui.sizing_grow(),
-				sizing_y = ui.sizing_fixed(40),
-				background_fill = bg_color,
-				text_fill = text_color,
-				border_radius = ui.border_radius_all(6),
-				text_alignment_x = .Left,
-				padding = ui.padding_xy(0, 12),
+			{
+				width = ui.grow(),
+				height = 40,
+				bg = bg_color,
+				text_color = text_color,
+				radius = 6,
+				text_align = {x = .Left},
+				padding = ui.xy(0, 12),
 			},
 			name = fmt.aprintf("nav_%d", i, allocator = data.scratch),
 		)
@@ -180,42 +170,23 @@ build_sidebar :: proc(ctx: ^ui.Context, data: ^Data, theme: Theme) {
 	// User section at bottom
 	ui.begin_container(
 		ctx,
-		ui.Style {
-			sizing_x = ui.sizing_grow(),
-			sizing_y = ui.sizing_fit(),
-			layout_direction = .Left_To_Right,
-			child_gap = 12,
-			padding = ui.padding_all(12),
-			background_fill = theme.bg_card,
-			border_radius = ui.border_radius_all(8),
-			alignment_y = .Center,
+		{
+			width = ui.grow(),
+			direction = .Row,
+			gap = 12,
+			padding = 12,
+			bg = theme.bg_card,
+			radius = 8,
+			align = {y = .Center},
 		},
 		name = "user_section",
 	)
 	// Avatar placeholder
-	ui.container(
-		ctx,
-		ui.Style {
-			sizing_x = ui.sizing_fixed(36),
-			sizing_y = ui.sizing_fixed(36),
-			background_fill = theme.accent_primary,
-			border_radius = ui.border_radius_all(18),
-		},
-		name = "avatar",
-	)
+	ui.container(ctx, {width = 36, height = 36, bg = theme.accent_primary, radius = 18}, name = "avatar")
 	// User info - grows to fill remaining space
-	ui.begin_container(
-		ctx,
-		ui.Style {
-			sizing_x = ui.sizing_grow(),
-			sizing_y = ui.sizing_fit(),
-			layout_direction = .Top_To_Bottom,
-			child_gap = 2,
-		},
-		name = "user_info",
-	)
+	ui.begin_container(ctx, {width = ui.grow(), direction = .Column, gap = 2}, name = "user_info")
 	ui.text(ctx, "John Doe", name = "user_name")
-	ui.text(ctx, "Admin", ui.Style{text_fill = theme.text_muted}, name = "user_role")
+	ui.text(ctx, "Admin", {text_color = theme.text_muted}, name = "user_role")
 
 	ui.end_container(ctx)
 
@@ -228,13 +199,7 @@ build_sidebar :: proc(ctx: ^ui.Context, data: ^Data, theme: Theme) {
 build_main_content :: proc(ctx: ^ui.Context, data: ^Data, theme: Theme) {
 	ui.begin_container(
 		ctx,
-		ui.Style {
-			sizing_x = ui.sizing_grow_weighted(4),
-			sizing_y = ui.sizing_grow(),
-			layout_direction = .Top_To_Bottom,
-			padding = ui.padding_all(24),
-			child_gap = 24,
-		},
+		{width = ui.grow(4), height = ui.grow(), direction = .Column, padding = 24, gap = 24},
 		name = "main_content",
 	)
 	// Header with search
@@ -246,12 +211,7 @@ build_main_content :: proc(ctx: ^ui.Context, data: ^Data, theme: Theme) {
 	// Main panels - 2:1 ratio
 	ui.begin_container(
 		ctx,
-		ui.Style {
-			sizing_x = ui.sizing_grow(),
-			sizing_y = ui.sizing_grow(),
-			layout_direction = .Left_To_Right,
-			child_gap = 24,
-		},
+		{width = ui.grow(), height = ui.grow(), direction = .Row, gap = 24},
 		name = "panels_row",
 	)
 	// Left panel (2 parts) - Form
@@ -269,17 +229,11 @@ build_main_content :: proc(ctx: ^ui.Context, data: ^Data, theme: Theme) {
 build_header :: proc(ctx: ^ui.Context, data: ^Data, theme: Theme) {
 	ui.begin_container(
 		ctx,
-		ui.Style {
-			sizing_x = ui.sizing_grow(),
-			sizing_y = ui.sizing_fit(),
-			layout_direction = .Left_To_Right,
-			child_gap = 16,
-			alignment_y = .Center,
-		},
+		{width = ui.grow(), direction = .Row, gap = 16, align = {y = .Center}},
 		name = "header",
 	)
 	// Title
-	ui.text(ctx, "Welcome back, John!", ui.Style{sizing_x = ui.sizing_fit()}, name = "page_title")
+	ui.text(ctx, "Welcome back, John!", name = "page_title")
 
 	// Spacer - push search and buttons to right
 	ui.spacer(ctx)
@@ -288,12 +242,12 @@ build_header :: proc(ctx: ^ui.Context, data: ^Data, theme: Theme) {
 	ui.text_input(
 		ctx,
 		&data.search_buf,
-		style = ui.Style {
-			sizing_x = ui.sizing_grow(min = 200, max = 300),
-			sizing_y = ui.sizing_fixed(40),
-			background_fill = theme.bg_input,
-			border_radius = ui.border_radius_all(8),
-			text_fill = theme.text_primary,
+		style = {
+			width = ui.grow(min = 200, max = 300),
+			height = 40,
+			bg = theme.bg_input,
+			radius = 8,
+			text_color = theme.text_primary,
 		},
 		name = "search",
 	)
@@ -302,25 +256,13 @@ build_header :: proc(ctx: ^ui.Context, data: ^Data, theme: Theme) {
 	ui.button(
 		ctx,
 		"Alerts",
-		ui.Style {
-			sizing_x = ui.sizing_fit(),
-			sizing_y = ui.sizing_fixed(40),
-			background_fill = theme.bg_card,
-			text_fill = theme.text_primary,
-			border_radius = ui.border_radius_all(8),
-		},
+		{height = 40, bg = theme.bg_card, text_color = theme.text_primary, radius = 8},
 		name = "btn_notifications",
 	)
 	ui.button(
 		ctx,
 		"+ New",
-		ui.Style {
-			sizing_x = ui.sizing_fit(),
-			sizing_y = ui.sizing_fixed(40),
-			background_fill = theme.accent_primary,
-			text_fill = DARK_THEME.text_primary,
-			border_radius = ui.border_radius_all(8),
-		},
+		{height = 40, bg = theme.accent_primary, text_color = DARK_THEME.text_primary, radius = 8},
 		name = "btn_new",
 	)
 
@@ -333,16 +275,7 @@ build_stats_row :: proc(ctx: ^ui.Context, data: ^Data, theme: Theme) {
 	// EQUAL DISTRIBUTION - 4 cards with factor=1
 	// Each gets exactly 25% of available space
 	// ==========================================
-	ui.begin_container(
-		ctx,
-		ui.Style {
-			sizing_x = ui.sizing_grow(),
-			sizing_y = ui.sizing_fit(),
-			layout_direction = .Left_To_Right,
-			child_gap = 16,
-		},
-		name = "stats_row",
-	)
+	ui.begin_container(ctx, {width = ui.grow(), direction = .Row, gap = 16}, name = "stats_row")
 	stat_card(
 		ctx,
 		"stat_users",
@@ -397,17 +330,16 @@ stat_card :: proc(
 	defer ui.pop_id(ctx)
 	ui.begin_container(
 		ctx,
-		ui.Style {
+		{
 			// Equal grow factor - all cards same size
-			sizing_x         = ui.sizing_grow(),
-			sizing_y         = ui.sizing_fit(),
-			layout_direction = .Top_To_Bottom,
-			padding          = ui.padding_all(20),
-			child_gap        = 8,
-			background_fill  = theme.bg_card,
-			border_radius    = ui.border_radius_all(12),
-			border           = ui.border_all(1),
-			border_fill      = theme.border,
+			width        = ui.grow(),
+			direction    = .Column,
+			padding      = 20,
+			gap          = 8,
+			bg           = theme.bg_card,
+			radius       = 12,
+			border       = 1,
+			border_color = theme.border,
 		},
 		name,
 	)
@@ -415,18 +347,13 @@ stat_card :: proc(
 	// Accent bar
 	ui.container(
 		ctx,
-		ui.Style {
-			sizing_x = ui.sizing_fixed(40),
-			sizing_y = ui.sizing_fixed(4),
-			background_fill = accent,
-			border_radius = ui.border_radius_all(2),
-		},
+		{width = 40, height = 4, bg = accent, radius = 2},
 		name = fmt.aprintf("%s_accent", name, allocator = scratch),
 	)
 	ui.text(
 		ctx,
 		label,
-		ui.Style{text_fill = theme.text_secondary},
+		{text_color = theme.text_secondary},
 		name = fmt.aprintf("%s_label", name, allocator = scratch),
 	)
 	ui.text(ctx, value, name = fmt.aprintf("%s_value", name, allocator = scratch))
@@ -444,14 +371,14 @@ build_form_panel :: proc(ctx: ^ui.Context, data: ^Data, theme: Theme, name: stri
 
 	ui.begin_container(
 		ctx,
-		ui.Style {
-			sizing_x = ui.sizing_grow_weighted(2),
-			sizing_y = ui.sizing_grow(),
-			layout_direction = .Top_To_Bottom,
-			padding = ui.padding_all(24),
-			child_gap = 20,
-			background_fill = theme.bg_card,
-			border_radius = ui.border_radius_all(12),
+		{
+			width = ui.grow(2),
+			height = ui.grow(),
+			direction = .Column,
+			padding = 24,
+			gap = 20,
+			bg = theme.bg_card,
+			radius = 12,
 		},
 		name = name,
 	)
@@ -463,7 +390,7 @@ build_form_panel :: proc(ctx: ^ui.Context, data: ^Data, theme: Theme, name: stri
 	form_field(ctx, "email_field", "Email", &data.email_buf, theme, data.scratch)
 
 	// Sliders section
-	ui.text(ctx, "Preferences", ui.Style{text_fill = theme.text_secondary}, name = "sliders_title")
+	ui.text(ctx, "Preferences", {text_color = theme.text_secondary}, name = "sliders_title")
 
 	slider_field(ctx, "volume_field", "Volume", &data.volume, theme, data.scratch)
 	slider_field(ctx, "brightness_field", "Brightness", &data.brightness, theme, data.scratch)
@@ -473,38 +400,29 @@ build_form_panel :: proc(ctx: ^ui.Context, data: ^Data, theme: Theme, name: stri
 	ui.spacer(ctx)
 
 	// Action buttons row - demonstrates equal distribution
-	ui.begin_container(
-		ctx,
-		ui.Style {
-			sizing_x = ui.sizing_grow(),
-			sizing_y = ui.sizing_fit(),
-			layout_direction = .Left_To_Right,
-			child_gap = 12,
-		},
-		name = "form_actions",
-	)
+	ui.begin_container(ctx, {width = ui.grow(), direction = .Row, gap = 12}, name = "form_actions")
 	// Cancel and Save buttons - equal width (both factor=1)
 	ui.button(
 		ctx,
 		"Cancel",
-		ui.Style {
-			sizing_x = ui.sizing_grow(),
-			sizing_y = ui.sizing_fixed(44),
-			background_fill = theme.bg_input,
-			text_fill = theme.text_primary,
-			border_radius = ui.border_radius_all(8),
+		{
+			width = ui.grow(),
+			height = 44,
+			bg = theme.bg_input,
+			text_color = theme.text_primary,
+			radius = 8,
 		},
 		name = "btn_cancel",
 	)
 	ui.button(
 		ctx,
 		"Save Changes",
-		ui.Style {
-			sizing_x = ui.sizing_grow(),
-			sizing_y = ui.sizing_fixed(44),
-			background_fill = theme.accent_primary,
-			text_fill = DARK_THEME.text_primary,
-			border_radius = ui.border_radius_all(8),
+		{
+			width = ui.grow(),
+			height = 44,
+			bg = theme.accent_primary,
+			text_color = DARK_THEME.text_primary,
+			radius = 8,
 		},
 		name = "btn_save",
 	)
@@ -527,33 +445,24 @@ form_field :: proc(
 	ui.push_id(ctx, name)
 	defer ui.pop_id(ctx)
 
-	ui.begin_container(
-		ctx,
-		ui.Style {
-			sizing_x = ui.sizing_grow(),
-			sizing_y = ui.sizing_fit(),
-			layout_direction = .Top_To_Bottom,
-			child_gap = 8,
-		},
-		name,
-	)
+	ui.begin_container(ctx, {width = ui.grow(), direction = .Column, gap = 8}, name)
 	ui.text(
 		ctx,
 		label,
-		ui.Style{text_fill = theme.text_secondary},
+		{text_color = theme.text_secondary},
 		name = fmt.aprintf("%s_label", name, allocator = scratch),
 	)
 	ui.text_input(
 		ctx,
 		buf,
-		style = ui.Style {
-			sizing_x = ui.sizing_grow(),
-			sizing_y = ui.sizing_fixed(44),
-			background_fill = theme.bg_input,
-			border_radius = ui.border_radius_all(8),
-			border = ui.border_all(1),
-			border_fill = theme.border,
-			text_fill = theme.text_primary,
+		style = {
+			width = ui.grow(),
+			height = 44,
+			bg = theme.bg_input,
+			radius = 8,
+			border = 1,
+			border_color = theme.border,
+			text_color = theme.text_primary,
 		},
 		name = fmt.aprintf("%s_input", name, allocator = scratch),
 	)
@@ -575,20 +484,14 @@ slider_field :: proc(
 
 	ui.begin_container(
 		ctx,
-		ui.Style {
-			sizing_x = ui.sizing_grow(),
-			sizing_y = ui.sizing_fit(),
-			layout_direction = .Left_To_Right,
-			child_gap = 16,
-			alignment_y = .Center,
-		},
+		{width = ui.grow(), direction = .Row, gap = 16, align = {y = .Center}},
 		name,
 	)
 	// Label - grows with weight 1
 	ui.text(
 		ctx,
 		label,
-		ui.Style{sizing_x = ui.sizing_grow_weighted(1), text_fill = theme.text_secondary},
+		{width = ui.grow(1), text_color = theme.text_secondary},
 		name = fmt.aprintf("%s_label", name, allocator = scratch),
 	)
 	// Slider - grows with weight 3
@@ -597,12 +500,7 @@ slider_field :: proc(
 		value,
 		0.0,
 		1.0,
-		style = ui.Style {
-			sizing_x = ui.sizing_grow_weighted(3),
-			sizing_y = ui.sizing_fixed(8),
-			background_fill = theme.bg_input,
-			border_radius = ui.border_radius_all(4),
-		},
+		style = {width = ui.grow(3), height = 8, bg = theme.bg_input, radius = 4},
 		track_name = fmt.aprintf("%s_slider", name, allocator = scratch),
 		thumb_name = fmt.aprintf("%s_thumb", name, allocator = scratch),
 	)
@@ -610,11 +508,7 @@ slider_field :: proc(
 	ui.text(
 		ctx,
 		fmt.aprintf("%.0f%%", value^ * 100, allocator = scratch),
-		ui.Style {
-			sizing_x = ui.sizing_grow_weighted(0.5),
-			text_fill = theme.text_muted,
-			text_alignment_x = .Right,
-		},
+		{width = ui.grow(0.5), text_color = theme.text_muted, text_align = {x = .Right}},
 		name = fmt.aprintf("%s_value", name, allocator = scratch),
 	)
 
@@ -632,14 +526,14 @@ build_settings_panel :: proc(ctx: ^ui.Context, data: ^Data, theme: Theme, name: 
 
 	ui.begin_container(
 		ctx,
-		ui.Style {
-			sizing_x = ui.sizing_grow_weighted(1, min = 250),
-			sizing_y = ui.sizing_grow(),
-			layout_direction = .Top_To_Bottom,
-			padding = ui.padding_all(24),
-			child_gap = 16,
-			background_fill = theme.bg_card,
-			border_radius = ui.border_radius_all(12),
+		{
+			width = ui.grow(1, min = 250),
+			height = ui.grow(),
+			direction = .Column,
+			padding = 24,
+			gap = 16,
+			bg = theme.bg_card,
+			radius = 12,
 		},
 		name = "settings_panel",
 	)
@@ -660,23 +554,9 @@ build_settings_panel :: proc(ctx: ^ui.Context, data: ^Data, theme: Theme, name: 
 	ui.spacer(ctx)
 
 	// Status indicators - demonstrates 1:1:1 equal distribution
-	ui.text(
-		ctx,
-		"System Status",
-		ui.Style{text_fill = theme.text_secondary},
-		name = "status_title",
-	)
+	ui.text(ctx, "System Status", {text_color = theme.text_secondary}, name = "status_title")
 
-	ui.begin_container(
-		ctx,
-		ui.Style {
-			sizing_x = ui.sizing_grow(),
-			sizing_y = ui.sizing_fit(),
-			layout_direction = .Left_To_Right,
-			child_gap = 8,
-		},
-		name = "status_row",
-	)
+	ui.begin_container(ctx, {width = ui.grow(), direction = .Row, gap = 8}, name = "status_row")
 	status_indicator(ctx, "API", theme.accent_success, theme, "status_api", data.scratch)
 	status_indicator(ctx, "DB", theme.accent_success, theme, "status_db", data.scratch)
 	status_indicator(ctx, "CDN", theme.accent_warning, theme, "status_cdn", data.scratch)
@@ -687,16 +567,16 @@ build_settings_panel :: proc(ctx: ^ui.Context, data: ^Data, theme: Theme, name: 
 	ui.spacer(ctx)
 
 	// Danger zone
-	ui.text(ctx, "Danger Zone", ui.Style{text_fill = theme.accent_danger}, name = "danger_title")
+	ui.text(ctx, "Danger Zone", {text_color = theme.accent_danger}, name = "danger_title")
 	ui.button(
 		ctx,
 		"Reset All Settings",
-		ui.Style {
-			sizing_x = ui.sizing_grow(),
-			sizing_y = ui.sizing_fixed(40),
-			background_fill = theme.accent_danger,
-			text_fill = DARK_THEME.text_primary,
-			border_radius = ui.border_radius_all(8),
+		{
+			width = ui.grow(),
+			height = 40,
+			bg = theme.accent_danger,
+			text_color = DARK_THEME.text_primary,
+			radius = 8,
 		},
 		name = "btn_reset",
 	)
@@ -717,13 +597,12 @@ toggle_setting :: proc(
 	defer ui.pop_id(ctx)
 	ui.begin_container(
 		ctx,
-		ui.Style {
-			sizing_x = ui.sizing_grow(),
-			sizing_y = ui.sizing_fit(),
-			layout_direction = .Left_To_Right,
-			child_gap = 12,
-			alignment_y = .Center,
-			padding = ui.padding_xy(12, 0),
+		{
+			width = ui.grow(),
+			direction = .Row,
+			gap = 12,
+			align = {y = .Center},
+			padding = ui.xy(12, 0),
 		},
 		name = name,
 	)
@@ -731,7 +610,7 @@ toggle_setting :: proc(
 	ui.text(
 		ctx,
 		label,
-		ui.Style{sizing_x = ui.sizing_grow()},
+		{width = ui.grow()},
 		name = fmt.aprintf("%s_label", name, allocator = scratch),
 	)
 	checkbox_color := theme.accent_success if value^ else theme.bg_input
@@ -739,12 +618,7 @@ toggle_setting :: proc(
 		ctx,
 		value,
 		ui.Shape_Data{ui.Shape_Kind.Checkmark, base.fill_color(255, 255, 255), 2.0},
-		ui.Style {
-			sizing_x = ui.sizing_fixed(24),
-			sizing_y = ui.sizing_fixed(24),
-			background_fill = checkbox_color,
-			border_radius = ui.border_radius_all(4),
-		},
+		{width = 24, height = 24, bg = checkbox_color, radius = 4},
 		name = fmt.aprintf("%s_checkbox", name, allocator = scratch),
 	)
 
@@ -766,33 +640,27 @@ status_indicator :: proc(
 	// Equal grow factor - all indicators same width
 	ui.begin_container(
 		ctx,
-		ui.Style {
-			sizing_x = ui.sizing_grow(),
-			sizing_y = ui.sizing_fit(),
-			layout_direction = .Top_To_Bottom,
-			child_gap = 4,
-			padding = ui.padding_all(8),
-			background_fill = theme.bg_input,
-			border_radius = ui.border_radius_all(6),
-			alignment_x = .Center,
+		{
+			width = ui.grow(),
+			direction = .Column,
+			gap = 4,
+			padding = 8,
+			bg = theme.bg_input,
+			radius = 6,
+			align = {x = .Center},
 		},
 		name = name,
 	)
 	// Status dot
 	ui.container(
 		ctx,
-		ui.Style {
-			sizing_x = ui.sizing_fixed(8),
-			sizing_y = ui.sizing_fixed(8),
-			background_fill = color,
-			border_radius = ui.border_radius_all(4),
-		},
+		{width = 8, height = 8, bg = color, radius = 4},
 		name = fmt.aprintf("%s_dot", name, allocator = scratch),
 	)
 	ui.text(
 		ctx,
 		label,
-		ui.Style{text_fill = theme.text_muted},
+		{text_color = theme.text_muted},
 		name = fmt.aprintf("%s_label", name, allocator = scratch),
 	)
 

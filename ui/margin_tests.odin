@@ -10,35 +10,30 @@ test_margin_spacing_between_siblings_ltr :: proc(t: ^testing.T) {
 		t,
 		Element_Spec {
 			name = "parent",
-			style = {
-				sizing_x = sizing_fixed(500),
-				sizing_y = sizing_fixed(200),
-				layout_direction = .Left_To_Right,
-				padding = padding_all(10),
-			},
+			style = {width = 500, height = 200, direction = .Row, padding = 10},
 			children = {
 				{
 					name = "child_1",
 					style = {
-						sizing_x = sizing_fixed(100),
-						sizing_y = sizing_fixed(50),
-						margin = Margin{left = 5, top = 5, right = 10, bottom = 5},
+						width = 100,
+						height = 50,
+						margin = Box{left = 5, top = 5, right = 10, bottom = 5},
 					},
 				},
 				{
 					name = "child_2",
 					style = {
-						sizing_x = sizing_fixed(80),
-						sizing_y = sizing_fixed(60),
-						margin = Margin{left = 15, top = 8, right = 15, bottom = 8},
+						width = 80,
+						height = 60,
+						margin = Box{left = 15, top = 8, right = 15, bottom = 8},
 					},
 				},
 				{
 					name = "child_3",
 					style = {
-						sizing_x = sizing_fixed(120),
-						sizing_y = sizing_fixed(70),
-						margin = Margin{left = 20, top = 10, right = 5, bottom = 10},
+						width = 120,
+						height = 70,
+						margin = Box{left = 20, top = 10, right = 5, bottom = 10},
 					},
 				},
 			},
@@ -64,27 +59,22 @@ test_margin_spacing_between_siblings_ttb :: proc(t: ^testing.T) {
 		t,
 		Element_Spec {
 			name = "parent",
-			style = {
-				sizing_x = sizing_fixed(300),
-				sizing_y = sizing_fixed(400),
-				layout_direction = .Top_To_Bottom,
-				padding = padding_all(15),
-			},
+			style = {width = 300, height = 400, direction = .Column, padding = 15},
 			children = {
 				{
 					name = "child_1",
 					style = {
-						sizing_x = sizing_fixed(100),
-						sizing_y = sizing_fixed(80),
-						margin = Margin{left = 5, top = 10, right = 5, bottom = 20},
+						width = 100,
+						height = 80,
+						margin = Box{left = 5, top = 10, right = 5, bottom = 20},
 					},
 				},
 				{
 					name = "child_2",
 					style = {
-						sizing_x = sizing_fixed(120),
-						sizing_y = sizing_fixed(60),
-						margin = Margin{left = 8, top = 25, right = 8, bottom = 10},
+						width = 120,
+						height = 60,
+						margin = Box{left = 8, top = 25, right = 8, bottom = 10},
 					},
 				},
 			},
@@ -109,22 +99,12 @@ test_margin_does_not_reduce_parent_content_size :: proc(t: ^testing.T) {
 		t,
 		Element_Spec {
 			name = "grandparent",
-			style = {sizing_x = sizing_fixed(600), sizing_y = sizing_fixed(500)},
+			style = {width = 600, height = 500},
 			children = {
 				{
 					name = "parent",
-					style = {
-						sizing_x = sizing_fixed(300),
-						sizing_y = sizing_fixed(200),
-						padding = padding_all(20),
-						margin = margin_all(50),
-					},
-					children = {
-						{
-							name = "child",
-							style = {sizing_x = sizing_fixed(100), sizing_y = sizing_fixed(80)},
-						},
-					},
+					style = {width = 300, height = 200, padding = 20, margin = 50},
+					children = {{name = "child", style = {width = 100, height = 80}}},
 				},
 			},
 		},
@@ -152,26 +132,22 @@ test_asymmetric_margins :: proc(t: ^testing.T) {
 		t,
 		Element_Spec {
 			name = "parent",
-			style = {
-				sizing_x = sizing_fixed(500),
-				sizing_y = sizing_fixed(300),
-				layout_direction = .Left_To_Right,
-			},
+			style = {width = 500, height = 300, direction = .Row},
 			children = {
 				{
 					name = "child_1",
 					style = {
-						sizing_x = sizing_fixed(100),
-						sizing_y = sizing_fixed(100),
-						margin = Margin{left = 5, top = 10, right = 30, bottom = 15},
+						width = 100,
+						height = 100,
+						margin = Box{left = 5, top = 10, right = 30, bottom = 15},
 					},
 				},
 				{
 					name = "child_2",
 					style = {
-						sizing_x = sizing_fixed(100),
-						sizing_y = sizing_fixed(100),
-						margin = Margin{left = 40, top = 5, right = 10, bottom = 20},
+						width = 100,
+						height = 100,
+						margin = Box{left = 40, top = 5, right = 10, bottom = 20},
 					},
 				},
 			},
@@ -194,18 +170,14 @@ test_fit_size_includes_child_margins :: proc(t: ^testing.T) {
 		t,
 		Element_Spec {
 			name = "parent",
-			style = {
-				sizing_x = sizing_fit(),
-				sizing_y = sizing_fit(),
-				layout_direction = .Left_To_Right,
-			},
+			style = {width = fit(), height = fit(), direction = .Row},
 			children = {
 				{
 					name = "child",
 					style = {
-						sizing_x = sizing_fixed(100),
-						sizing_y = sizing_fixed(50),
-						margin = Margin{left = 10, right = 20, top = 5, bottom = 15},
+						width = 100,
+						height = 50,
+						margin = Box{left = 10, right = 20, top = 5, bottom = 15},
 					},
 				},
 			},
@@ -225,28 +197,15 @@ test_fit_size_includes_sibling_margins_and_gap :: proc(t: ^testing.T) {
 		t,
 		Element_Spec {
 			name = "parent",
-			style = {
-				sizing_x = sizing_fit(),
-				sizing_y = sizing_fit(),
-				child_gap = 10,
-				layout_direction = .Left_To_Right,
-			},
+			style = {width = fit(), height = fit(), gap = 10, direction = .Row},
 			children = {
 				{
 					name = "first_child",
-					style = {
-						sizing_x = sizing_fixed(100),
-						sizing_y = sizing_fixed(50),
-						margin = margin_trbl(5, 20, 15, 10),
-					},
+					style = {width = 100, height = 50, margin = trbl(5, 20, 15, 10)},
 				},
 				{
 					name = "second_child",
-					style = {
-						sizing_x = sizing_fixed(50),
-						sizing_y = sizing_fixed(40),
-						margin = margin_trbl(10, 15, 30, 5),
-					},
+					style = {width = 50, height = 40, margin = trbl(10, 15, 30, 5)},
 				},
 			},
 		},
@@ -268,27 +227,15 @@ test_grow_size_accounts_for_child_margins :: proc(t: ^testing.T) {
 		t,
 		Element_Spec {
 			name = "parent",
-			style = {
-				sizing_x = sizing_fixed(300),
-				sizing_y = sizing_fixed(100),
-				layout_direction = .Left_To_Right,
-			},
+			style = {width = 300, height = 100, direction = .Row},
 			children = {
 				{
 					name = "fixed_child",
-					style = {
-						sizing_x = sizing_fixed(100),
-						sizing_y = sizing_fixed(50),
-						margin = Margin{left = 10, right = 20},
-					},
+					style = {width = 100, height = 50, margin = Box{left = 10, right = 20}},
 				},
 				{
 					name = "grow_child",
-					style = {
-						sizing_x = sizing_grow(),
-						sizing_y = sizing_fixed(50),
-						margin = Margin{left = 5, right = 15},
-					},
+					style = {width = grow(), height = 50, margin = Box{left = 5, right = 15}},
 				},
 			},
 		},
@@ -310,19 +257,11 @@ test_grow_cross_axis_accounts_for_child_margins :: proc(t: ^testing.T) {
 		t,
 		Element_Spec {
 			name = "parent",
-			style = {
-				sizing_x = sizing_fixed(300),
-				sizing_y = sizing_fixed(100),
-				layout_direction = .Left_To_Right,
-			},
+			style = {width = 300, height = 100, direction = .Row},
 			children = {
 				{
 					name = "child",
-					style = {
-						sizing_x = sizing_fixed(100),
-						sizing_y = sizing_grow(),
-						margin = Margin{top = 10, bottom = 20},
-					},
+					style = {width = 100, height = grow(), margin = Box{top = 10, bottom = 20}},
 				},
 			},
 		},
@@ -342,18 +281,14 @@ test_fit_cross_axis_accounts_for_child_margins :: proc(t: ^testing.T) {
 		t,
 		Element_Spec {
 			name = "parent",
-			style = {
-				sizing_x = sizing_fixed(300),
-				sizing_y = sizing_fit(),
-				layout_direction = .Left_To_Right,
-			},
+			style = {width = 300, height = fit(), direction = .Row},
 			children = {
 				{
 					name = "child",
 					style = {
-						sizing_x = sizing_fixed(100),
-						sizing_y = sizing_fit(min = 50),
-						margin = Margin{top = 10, bottom = 20},
+						width = 100,
+						height = fit(min = 50),
+						margin = Box{top = 10, bottom = 20},
 					},
 				},
 			},

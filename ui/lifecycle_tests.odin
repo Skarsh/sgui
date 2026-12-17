@@ -33,11 +33,7 @@ test_fixed_sizing_updates_cached_element :: proc(t: ^testing.T) {
 	}
 
 	build_ui :: proc(ctx: ^Context, data: ^Test_Data) {
-		container(
-			ctx,
-			Style{sizing_x = sizing_fixed(100), sizing_y = sizing_fixed(data.element_height)},
-			name = "resizable_box",
-		)
+		container(ctx, {width = 100, height = data.element_height}, name = "resizable_box")
 	}
 
 	// --- Frame 1: Initial Render ---
@@ -106,7 +102,7 @@ test_capabilities :: proc(t: ^testing.T) {
 	ctx := &test_env.ctx
 
 	default_style := Style {
-		capability_flags = Capability_Flags{.Focusable},
+		capabilities = Capability_Flags{.Focusable},
 	}
 
 	begin(ctx)
@@ -118,7 +114,7 @@ test_capabilities :: proc(t: ^testing.T) {
 	_ = open_element(
 		ctx,
 		ui_key_current_loc(),
-		Style{capability_flags = Capability_Flags{}},
+		Style{capabilities = Capability_Flags{}},
 		default_style,
 		name = "element_2",
 	)
@@ -128,7 +124,7 @@ test_capabilities :: proc(t: ^testing.T) {
 	_ = open_element(
 		ctx,
 		ui_key_current_loc(),
-		Style{capability_flags = Capability_Flags{.Focusable, .Clickable}},
+		Style{capabilities = Capability_Flags{.Focusable, .Clickable}},
 		default_style,
 		name = "element_3",
 	)
@@ -165,22 +161,22 @@ test_typography_stacks_inheritance_and_override :: proc(t: ^testing.T) {
 	text(ctx, "default", name = "default_text")
 
 	push_font(ctx, 2)
-	push_text_fill(ctx, outer_color)
+	push_text_color(ctx, outer_color)
 	// 1: inherits outer stack (note: container avoids text_system font_id bounds check)
 	container(ctx, name = "outer")
 
 	push_font(ctx, 5)
-	push_text_fill(ctx, inner_color)
+	push_text_color(ctx, inner_color)
 	// 2: inherits inner stack
 	container(ctx, name = "inner")
 	// 3: explicit user style overrides inner stack
-	container(ctx, Style{font_id = 9, text_fill = override_color}, name = "override")
-	pop_text_fill(ctx)
+	container(ctx, {font_id = 9, text_color = override_color}, name = "override")
+	pop_text_color(ctx)
 	pop_font(ctx)
 
 	// 4: restored to outer stack after pop
 	container(ctx, name = "restored")
-	pop_text_fill(ctx)
+	pop_text_color(ctx)
 	pop_font(ctx)
 	end(ctx)
 
@@ -192,7 +188,7 @@ test_typography_stacks_inheritance_and_override :: proc(t: ^testing.T) {
 	c4, _ := next_child_element(&iter)
 
 	testing.expect_value(t, get_config(ctx.elements^, c0).layout.font_id, 0)
-	testing.expect_value(t, get_config(ctx.elements^, c0).text_fill, ctx.theme.text.text_fill)
+	testing.expect_value(t, get_config(ctx.elements^, c0).text_fill, ctx.theme.text.text_color)
 
 	testing.expect_value(t, get_config(ctx.elements^, c1).layout.font_id, 2)
 	testing.expect_value(t, get_config(ctx.elements^, c1).text_fill, outer_color)
@@ -217,13 +213,13 @@ test_scroll_implies_clip_and_allows_override :: proc(t: ^testing.T) {
 	// 0: plain container — no scroll, no clip
 	container(ctx, name = "plain")
 	// 1: scroll = {.Y} implies clip = {.X, .Y}
-	container(ctx, Style{scroll = {.Y}}, name = "scroll_default_clip")
+	container(ctx, {scroll = {.Y}}, name = "scroll_default_clip")
 	// 2: explicit clip overrides implied scroll clipping
-	container(ctx, Style{scroll = {.Y}, clip = {.Y}}, name = "scroll_custom_clip")
+	container(ctx, {scroll = {.Y}, clip = {.Y}}, name = "scroll_custom_clip")
 	// 3: explicit empty Axis_Set{} disables clipping even when scrollable
-	container(ctx, Style{scroll = {.Y}, clip = Axis_Set{}}, name = "scroll_no_clip")
-	// 4: clearing capability_flags on text must not clear .Text content_flag
-	text(ctx, "hello", Style{capability_flags = Capability_Flags{}}, name = "text_cleared_caps")
+	container(ctx, {scroll = {.Y}, clip = Axis_Set{}}, name = "scroll_no_clip")
+	// 4: clearing capabilities on text must not clear .Text content_flag
+	text(ctx, "hello", {capabilities = Capability_Flags{}}, name = "text_cleared_caps")
 	end(ctx)
 
 	iter := make_child_element_iterator(ctx.elements, ctx.root_element_ref)
@@ -247,4 +243,56 @@ test_scroll_implies_clip_and_allows_override :: proc(t: ^testing.T) {
 
 	testing.expect_value(t, get_config(ctx.elements^, c4).content_flags, Content_Flags{.Text})
 	testing.expect_value(t, get_config(ctx.elements^, c4).capability_flags, Capability_Flags{})
+}
+
+@(test)
+test_style_unions_and_partial_align_override :: proc(t: ^testing.T) {
+	test_env := setup_test_environment(DEFAULT_TESTING_WINDOW_SIZE)
+	defer cleanup_test_environment(test_env)
+	ctx := &test_env.ctx
+
+	defaults := Style {
+		width      = 100,
+		padding    = 10,
+		radius     = 8,
+		text_align = {.Center, .Center},
+	}
+
+	begin(ctx)
+	// 0: empty user style inherits all defaults
+	_ = open_element(ctx, ui_key_current_loc(), {}, defaults, name = "inherit_defaults")
+	close_element(ctx)
+
+	// 1: explicit 0 overrides non-zero defaults, xy maps (h, v) -> (l/r, t/b), partial align keeps y
+	_ = open_element(
+		ctx,
+		ui_key_current_loc(),
+		{width = 0, padding = xy(12, 6), radius = 0, text_align = {x = .Left}},
+		defaults,
+		name = "override_defaults",
+	)
+	close_element(ctx)
+	end(ctx)
+
+	iter := make_child_element_iterator(ctx.elements, ctx.root_element_ref)
+	c0, _ := next_child_element(&iter)
+	c1, _ := next_child_element(&iter)
+
+	cfg0 := get_config(ctx.elements^, c0)
+	testing.expect_value(t, cfg0.layout.sizing[base.Axis2.X], fixed(100))
+	testing.expect_value(t, cfg0.layout.padding, Padding{10, 10, 10, 10})
+	testing.expect_value(t, cfg0.layout.border_radius, base.Vec4{8, 8, 8, 8})
+	testing.expect_value(t, cfg0.layout.text_alignment_x, base.Alignment_X.Center)
+	testing.expect_value(t, cfg0.layout.text_alignment_y, base.Alignment_Y.Center)
+
+	cfg1 := get_config(ctx.elements^, c1)
+	testing.expect_value(t, cfg1.layout.sizing[base.Axis2.X], fixed(0))
+	testing.expect_value(
+		t,
+		cfg1.layout.padding,
+		Padding{top = 6, right = 12, bottom = 6, left = 12},
+	)
+	testing.expect_value(t, cfg1.layout.border_radius, base.Vec4{0, 0, 0, 0})
+	testing.expect_value(t, cfg1.layout.text_alignment_x, base.Alignment_X.Left)
+	testing.expect_value(t, cfg1.layout.text_alignment_y, base.Alignment_Y.Center)
 }

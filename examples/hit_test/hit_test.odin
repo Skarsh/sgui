@@ -33,13 +33,13 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 
 	ui.begin_container(
 		ctx,
-		ui.Style {
-			sizing_x = ui.sizing_percent(1.0),
-			sizing_y = ui.sizing_percent(1.0),
-			layout_direction = .Top_To_Bottom,
-			padding = ui.padding_all(20),
-			child_gap = 16,
-			background_fill = WINDOW_BG,
+		{
+			width = ui.pct(1.0),
+			height = ui.pct(1.0),
+			direction = .Column,
+			padding = 20,
+			gap = 16,
+			bg = WINDOW_BG,
 		},
 		name = "main_container",
 	)
@@ -47,13 +47,7 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 	// --- Top Status Bar ---
 	ui.begin_container(
 		ctx,
-		ui.Style {
-			sizing_x = ui.sizing_grow(),
-			sizing_y = ui.sizing_fit(),
-			layout_direction = .Left_To_Right,
-			alignment_y = .Center,
-			child_gap = 16,
-		},
+		{width = ui.grow(), direction = .Row, align = {y = .Center}, gap = 16},
 		name = "header",
 	)
 
@@ -63,17 +57,12 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 		data.popup_clicks,
 		allocator = data.scratch,
 	)
-	ui.text(ctx, status, ui.Style{text_fill = TEXT_PRIMARY}, name = "status_text")
+	ui.text(ctx, status, {text_color = TEXT_PRIMARY}, name = "status_text")
 
 	ui.spacer(ctx)
 
 	toggle_label := "Hide Popup" if data.show_popup else "Show Popup"
-	if ui.button(
-		ctx,
-		toggle_label,
-		ui.Style{background_fill = POPUP_BTN_COLOR, border_radius = ui.border_radius_all(6)},
-		name = "toggle_popup_btn",
-	).clicked {
+	if ui.button(ctx, toggle_label, {bg = POPUP_BTN_COLOR, radius = 6}, name = "toggle_popup_btn").clicked {
 		data.show_popup = !data.show_popup
 	}
 
@@ -82,25 +71,21 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 	// --- Layered Area: Scrollable Background List + Anchored Popup on Top ---
 	ui.begin_container(
 		ctx,
-		ui.Style {
-			sizing_x = ui.sizing_grow(),
-			sizing_y = ui.sizing_grow(),
-			layout_direction = .Top_To_Bottom,
-		},
+		{width = ui.grow(), height = ui.grow(), direction = .Column},
 		name = "layered_area",
 	)
 
 	// Back layer: scrollable list of full-width buttons
 	ui.begin_container(
 		ctx,
-		ui.Style {
-			sizing_x = ui.sizing_grow(),
-			sizing_y = ui.sizing_grow(),
-			layout_direction = .Top_To_Bottom,
-			padding = ui.padding_all(16),
-			child_gap = 10,
-			background_fill = LIST_BG,
-			border_radius = ui.border_radius_all(8),
+		{
+			width = ui.grow(),
+			height = ui.grow(),
+			direction = .Column,
+			padding = 16,
+			gap = 10,
+			bg = LIST_BG,
+			radius = 8,
 			scroll = {.Y},
 		},
 		name = "scroll_list",
@@ -112,14 +97,13 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 		if ui.button(
 			ctx,
 			label,
-			ui.Style {
-				sizing_x = ui.sizing_grow(),
-				sizing_y = ui.sizing_fixed(64),
-				background_fill = BG_BUTTON_COLOR,
-				text_alignment_x = .Left,
-				text_alignment_y = .Center,
-				padding = ui.padding_xy(20, 0),
-				border_radius = ui.border_radius_all(6),
+			{
+				width = ui.grow(),
+				height = 64,
+				bg = BG_BUTTON_COLOR,
+				text_align = {.Left, .Center},
+				padding = ui.xy(20, 0),
+				radius = 6,
 			},
 			name = "bg_btn",
 		).clicked {
@@ -134,26 +118,25 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 	if data.show_popup {
 		ui.begin_container(
 			ctx,
-			ui.Style {
-				position_mode = .Anchored,
-				alignment_x = .Center,
-				alignment_y = .Center,
-				sizing_x = ui.sizing_fixed(440),
-				sizing_y = ui.sizing_fixed(260),
-				layout_direction = .Top_To_Bottom,
-				padding = ui.padding_all(24),
-				child_gap = 14,
-				background_fill = POPUP_BG,
-				border_radius = ui.border_radius_all(12),
+			{
+				position = .Anchored,
+				align = {.Center, .Center},
+				width = 440,
+				height = 260,
+				direction = .Column,
+				padding = 24,
+				gap = 14,
+				bg = POPUP_BG,
+				radius = 12,
 			},
 			name = "popup_panel",
 		)
 
-		ui.text(ctx, "Popup Panel (Front Layer)", ui.Style{text_fill = TEXT_PRIMARY}, name = "popup_title")
+		ui.text(ctx, "Popup Panel (Front Layer)", {text_color = TEXT_PRIMARY}, name = "popup_title")
 		ui.text(
 			ctx,
 			"Hover, click, or scroll on the empty area of this panel. Background buttons and scrolling behind it should be blocked.",
-			ui.Style{sizing_x = ui.sizing_grow(), text_fill = TEXT_MUTED},
+			{width = ui.grow(), text_color = TEXT_MUTED},
 			name = "popup_desc",
 		)
 
@@ -161,23 +144,14 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 
 		ui.begin_container(
 			ctx,
-			ui.Style {
-				sizing_x = ui.sizing_grow(),
-				sizing_y = ui.sizing_fit(),
-				layout_direction = .Left_To_Right,
-				child_gap = 12,
-			},
+			{width = ui.grow(), direction = .Row, gap = 12},
 			name = "popup_actions",
 		)
 
 		if ui.button(
 			ctx,
 			"Popup Button",
-			ui.Style {
-				sizing_x = ui.sizing_grow(),
-				background_fill = POPUP_BTN_COLOR,
-				border_radius = ui.border_radius_all(6),
-			},
+			{width = ui.grow(), bg = POPUP_BTN_COLOR, radius = 6},
 			name = "popup_btn",
 		).clicked {
 			data.popup_clicks += 1
@@ -186,11 +160,7 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 		if ui.button(
 			ctx,
 			"Close",
-			ui.Style {
-				sizing_x = ui.sizing_fit(),
-				background_fill = CLOSE_BTN_COLOR,
-				border_radius = ui.border_radius_all(6),
-			},
+			{width = ui.fit(), bg = CLOSE_BTN_COLOR, radius = 6},
 			name = "popup_close_btn",
 		).clicked {
 			data.show_popup = false

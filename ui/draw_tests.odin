@@ -46,29 +46,9 @@ test_background_draws_only_when_fill_is_visible :: proc(t: ^testing.T) {
 	ctx := &env.ctx
 
 	begin(ctx)
-	container(
-		ctx,
-		Style{sizing_x = sizing_fixed(50), sizing_y = sizing_fixed(50)},
-		name = "no_fill",
-	)
-	container(
-		ctx,
-		Style {
-			sizing_x = sizing_fixed(50),
-			sizing_y = sizing_fixed(50),
-			background_fill = base.TRANSPARENT,
-		},
-		name = "transparent",
-	)
-	container(
-		ctx,
-		Style {
-			sizing_x = sizing_fixed(50),
-			sizing_y = sizing_fixed(50),
-			background_fill = base.fill_color(100, 120, 140),
-		},
-		name = "visible",
-	)
+	container(ctx, {width = 50, height = 50}, name = "no_fill")
+	container(ctx, {width = 50, height = 50, bg = base.TRANSPARENT}, name = "transparent")
+	container(ctx, {width = 50, height = 50, bg = base.fill_color(100, 120, 140)}, name = "visible")
 	end(ctx)
 
 	cmds := draw_commands(ctx)
@@ -87,21 +67,12 @@ test_border_draws_without_background_when_border_fill_is_visible :: proc(t: ^tes
 	ctx := &env.ctx
 
 	begin(ctx)
-	// Border with no border_fill should not draw
-	container(
-		ctx,
-		Style{sizing_x = sizing_fixed(50), sizing_y = sizing_fixed(50), border = border_all(2)},
-		name = "invisible_border",
-	)
+	// Border with no border_color should not draw
+	container(ctx, {width = 50, height = 50, border = 2}, name = "invisible_border")
 	// Hollow container with visible border should draw
 	container(
 		ctx,
-		Style {
-			sizing_x = sizing_fixed(50),
-			sizing_y = sizing_fixed(50),
-			border = border_all(2),
-			border_fill = base.fill_color(200, 50, 50),
-		},
+		{width = 50, height = 50, border = 2, border_color = base.fill_color(200, 50, 50)},
 		name = "hollow_bordered",
 	)
 	end(ctx)

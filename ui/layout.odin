@@ -14,8 +14,8 @@ EPSILON :: 0.001
 MAX_GROW_FACTOR :: 1000
 
 Layout_Direction :: enum {
-	Left_To_Right,
-	Top_To_Bottom,
+	Row,
+	Column,
 }
 
 Position_Mode :: enum {
@@ -403,8 +403,8 @@ measure_intrinsic_size_for_axis :: proc(
 @(require_results)
 is_main_axis :: proc(layout_direction: Layout_Direction, axis: base.Axis2) -> bool {
 	return(
-		(axis == .X && layout_direction == .Left_To_Right) ||
-		(axis == .Y && layout_direction == .Top_To_Bottom) \
+		(axis == .X && layout_direction == .Row) ||
+		(axis == .Y && layout_direction == .Column) \
 	)
 }
 
@@ -415,7 +415,7 @@ get_main_and_cross_axis :: proc(
 	main_axis: base.Axis2,
 	cross_axis: base.Axis2,
 ) {
-	if layout_direction == .Left_To_Right {
+	if layout_direction == .Row {
 		main_axis = .X
 		cross_axis = .Y
 	} else {

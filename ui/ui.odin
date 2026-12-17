@@ -16,7 +16,7 @@ Context :: struct {
 	persistent_allocator: mem.Allocator,
 	frame_allocator:      mem.Allocator,
 	font_stack:           small_array.Small_Array(STYLE_STACK_SIZE, int),
-	text_fill_stack:      small_array.Small_Array(STYLE_STACK_SIZE, base.Fill),
+	text_color_stack:     small_array.Small_Array(STYLE_STACK_SIZE, base.Fill),
 	theme:                Theme,
 	// Id stack for making unique keys
 	id_stack:             small_array.Small_Array(ID_STACK_SIZE, u64),
@@ -133,9 +133,9 @@ begin :: proc(ctx: ^Context) {
 		small_array.len(ctx.font_stack),
 	)
 	fmt.assertf(
-		small_array.len(ctx.text_fill_stack) == 0,
-		"expected text_fill_stack to be empty at the start of the frame, got %v open",
-		small_array.len(ctx.text_fill_stack),
+		small_array.len(ctx.text_color_stack) == 0,
+		"expected text_color_stack to be empty at the start of the frame, got %v open",
+		small_array.len(ctx.text_color_stack),
 	)
 
 	// Interaction runs against the tree that was laid out last frame.
@@ -161,10 +161,7 @@ begin :: proc(ctx: ^Context) {
 	ctx.root_element_ref = open_element(
 		ctx,
 		ui_key_current_loc(),
-		Style {
-			sizing_x = sizing_fixed(f32(ctx.window_size.x)),
-			sizing_y = sizing_fixed(f32(ctx.window_size.y)),
-		},
+		Style{width = f32(ctx.window_size.x), height = f32(ctx.window_size.y)},
 		name = "root",
 	)
 }

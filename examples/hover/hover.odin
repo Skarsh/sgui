@@ -31,13 +31,13 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 
 	ui.begin_container(
 		ctx,
-		ui.Style {
-			sizing_x = ui.sizing_percent(1.0),
-			sizing_y = ui.sizing_percent(1.0),
-			layout_direction = .Top_To_Bottom,
-			padding = ui.padding_all(24),
-			child_gap = 20,
-			background_fill = WINDOW_BG,
+		{
+			width = ui.pct(1.0),
+			height = ui.pct(1.0),
+			direction = .Column,
+			padding = 24,
+			gap = 20,
+			bg = WINDOW_BG,
 		},
 		name = "main_container",
 	)
@@ -46,20 +46,20 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 	ui.text(
 		ctx,
 		"1. Custom hover card (no .Hot_Animation) - should turn teal on hover",
-		ui.Style{text_fill = TEXT_MUTED},
+		{text_color = TEXT_MUTED},
 		name = "case1_label",
 	)
 
 	card_bg := CARD_HOVER_BG if data.card_hovered else CARD_BG
 	card_comm := ui.begin_container(
 		ctx,
-		ui.Style {
-			sizing_x = ui.sizing_grow(),
-			sizing_y = ui.sizing_fixed(72),
-			alignment_y = .Center,
-			padding = ui.padding_xy(20, 0),
-			background_fill = card_bg,
-			border_radius = ui.border_radius_all(8),
+		{
+			width = ui.grow(),
+			height = 72,
+			align = {y = .Center},
+			padding = ui.xy(20, 0),
+			bg = card_bg,
+			radius = 8,
 		},
 		name = "custom_card",
 	)
@@ -70,28 +70,28 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 		card_comm.hovering,
 		allocator = data.scratch,
 	)
-	ui.text(ctx, card_text, ui.Style{text_fill = TEXT_PRIMARY}, name = "custom_card_text")
+	ui.text(ctx, card_text, {text_color = TEXT_PRIMARY}, name = "custom_card_text")
 	ui.end_container(ctx) // custom_card
 
 	// --- Case 2: Hover-reveal row with child button ---
 	ui.text(
 		ctx,
 		"2. Hover row to reveal Delete button, then move onto Delete",
-		ui.Style{text_fill = TEXT_MUTED},
+		{text_color = TEXT_MUTED},
 		name = "case2_label",
 	)
 
 	row_comm := ui.begin_container(
 		ctx,
-		ui.Style {
-			sizing_x = ui.sizing_grow(),
-			sizing_y = ui.sizing_fixed(72),
-			layout_direction = .Left_To_Right,
-			alignment_y = .Center,
-			padding = ui.padding_xy(20, 0),
-			background_fill = CARD_BG,
-			border_radius = ui.border_radius_all(8),
-			capability_flags = ui.Capability_Flags{.Hot_Animation},
+		{
+			width = ui.grow(),
+			height = 72,
+			direction = .Row,
+			align = {y = .Center},
+			padding = ui.xy(20, 0),
+			bg = CARD_BG,
+			radius = 8,
+			capabilities = {.Hot_Animation},
 		},
 		name = "hover_row",
 	)
@@ -102,17 +102,12 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 		data.delete_clicks,
 		allocator = data.scratch,
 	)
-	ui.text(ctx, row_text, ui.Style{text_fill = TEXT_PRIMARY}, name = "hover_row_text")
+	ui.text(ctx, row_text, {text_color = TEXT_PRIMARY}, name = "hover_row_text")
 
 	ui.spacer(ctx)
 
 	if row_comm.hovering {
-		if ui.button(
-			ctx,
-			"Delete",
-			ui.Style{background_fill = DELETE_BG, border_radius = ui.border_radius_all(6)},
-			name = "delete_btn",
-		).clicked {
+		if ui.button(ctx, "Delete", {bg = DELETE_BG, radius = 6}, name = "delete_btn").clicked {
 			data.delete_clicks += 1
 		}
 	}
@@ -123,19 +118,14 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 	ui.text(
 		ctx,
 		"3. Press and hold button, then drag cursor outside it",
-		ui.Style{text_fill = TEXT_MUTED},
+		{text_color = TEXT_MUTED},
 		name = "case3_label",
 	)
 
 	drag_comm := ui.button(
 		ctx,
 		"Hold mouse down and drag outside me",
-		ui.Style {
-			sizing_x = ui.sizing_fixed(420),
-			sizing_y = ui.sizing_fixed(56),
-			background_fill = BTN_BG,
-			border_radius = ui.border_radius_all(8),
-		},
+		{width = 420, height = 56, bg = BTN_BG, radius = 8},
 		name = "drag_btn",
 	)
 
@@ -145,7 +135,7 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 		drag_comm.held,
 		allocator = data.scratch,
 	)
-	ui.text(ctx, drag_status, ui.Style{text_fill = TEXT_PRIMARY}, name = "drag_status")
+	ui.text(ctx, drag_status, {text_color = TEXT_PRIMARY}, name = "drag_status")
 
 	ui.end_container(ctx) // main_container
 	ui.end(ctx)

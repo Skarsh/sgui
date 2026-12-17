@@ -19,13 +19,12 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 
 	ui.begin_container(
 		ctx,
-		ui.Style {
-			alignment_x = .Center,
-			alignment_y = .Center,
-			sizing_x = ui.sizing_percent(1.0),
-			sizing_y = ui.sizing_percent(1.0),
-			padding = ui.padding_all(10),
-			background_fill = base.fill_color(40, 40, 40),
+		{
+			align = {.Center, .Center},
+			width = ui.pct(1.0),
+			height = ui.pct(1.0),
+			padding = 10,
+			bg = base.fill_color(40, 40, 40),
 		},
 		name = "main_container",
 	)

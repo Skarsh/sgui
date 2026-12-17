@@ -13,12 +13,12 @@ test_fit_container_no_children :: proc(t: ^testing.T) {
 		Element_Spec {
 			name = "empty_panel",
 			style = {
-				sizing_x = sizing_fit(),
-				sizing_y = sizing_fit(),
-				layout_direction = .Left_To_Right,
-				padding = Padding{left = 10, top = 20, right = 15, bottom = 25},
-				border = border_all(2),
-				child_gap = 5,
+				width = fit(),
+				height = fit(),
+				direction = .Row,
+				padding = Box{left = 10, top = 20, right = 15, bottom = 25},
+				border = 2,
+				gap = 5,
 			},
 		},
 		Expected_Element{name = "empty_panel", pos = {0, 0}, size = {29, 49}},
@@ -34,31 +34,29 @@ test_fit_container_nonzero_gap_only_anchored_children :: proc(t: ^testing.T) {
 		Element_Spec {
 			name = "anchored_panel",
 			style = {
-				sizing_x = sizing_fit(),
-				sizing_y = sizing_fit(),
-				padding = padding_all(10),
-				child_gap = 10,
+				width = fit(),
+				height = fit(),
+				padding = 10,
+				gap = 10,
 			},
 			children = {
 				{
 					name = "anchor_child_1",
 					style = {
-						sizing_x = sizing_fixed(50),
-						sizing_y = sizing_fixed(50),
-						alignment_x = .Left,
-						alignment_y = .Top,
-						position_mode = .Anchored,
+						width = 50,
+						height = 50,
+						align = {.Left, .Top},
+						position = .Anchored,
 					},
 				},
 				{
 					name = "anchor_child_2",
 					style = {
-						sizing_x = sizing_fixed(50),
-						sizing_y = sizing_fixed(50),
-						alignment_x = .Left,
-						alignment_y = .Top,
-						relative_position = base.Vec2{100, 0},
-						position_mode = .Anchored,
+						width = 50,
+						height = 50,
+						align = {.Left, .Top},
+						offset = base.Vec2{100, 0},
+						position = .Anchored,
 					},
 				},
 			},
@@ -84,25 +82,25 @@ test_fit_sizing_ltr :: proc(t: ^testing.T) {
 		Element_Spec {
 			name = "panel",
 			style = {
-				sizing_x = sizing_fit(),
-				sizing_y = sizing_fit(),
-				layout_direction = .Left_To_Right,
-				padding = padding_all(10),
-				border = border_all(5),
-				child_gap = 10,
+				width = fit(),
+				height = fit(),
+				direction = .Row,
+				padding = 10,
+				border = 5,
+				gap = 10,
 			},
 			children = {
 				{
 					name = "container_1",
-					style = {sizing_x = sizing_fixed(100), sizing_y = sizing_fixed(100)},
+					style = {width = 100, height = 100},
 				},
 				{
 					name = "container_2",
-					style = {sizing_x = sizing_fixed(50), sizing_y = sizing_fixed(150)},
+					style = {width = 50, height = 150},
 				},
 				{
 					name = "container_3",
-					style = {sizing_x = sizing_fixed(150), sizing_y = sizing_fixed(150)},
+					style = {width = 150, height = 150},
 				},
 			},
 		},
@@ -128,25 +126,25 @@ test_fit_sizing_ttb :: proc(t: ^testing.T) {
 		Element_Spec {
 			name = "panel",
 			style = {
-				sizing_x = sizing_fit(),
-				sizing_y = sizing_fit(),
-				layout_direction = .Top_To_Bottom,
-				padding = padding_all(10),
-				border = border_all(5),
-				child_gap = 10,
+				width = fit(),
+				height = fit(),
+				direction = .Column,
+				padding = 10,
+				border = 5,
+				gap = 10,
 			},
 			children = {
 				{
 					name = "container_1",
-					style = {sizing_x = sizing_fixed(100), sizing_y = sizing_fixed(100)},
+					style = {width = 100, height = 100},
 				},
 				{
 					name = "container_2",
-					style = {sizing_x = sizing_fixed(50), sizing_y = sizing_fixed(150)},
+					style = {width = 50, height = 150},
 				},
 				{
 					name = "container_3",
-					style = {sizing_x = sizing_fixed(150), sizing_y = sizing_fixed(150)},
+					style = {width = 150, height = 150},
 				},
 			},
 		},
@@ -172,25 +170,25 @@ test_grow_sizing_ltr :: proc(t: ^testing.T) {
 		Element_Spec {
 			name = "panel",
 			style = {
-				sizing_x = sizing_fixed(600),
-				sizing_y = sizing_fixed(400),
-				layout_direction = .Left_To_Right,
-				padding = padding_all(10),
-				border = border_all(3),
-				child_gap = 10,
+				width = 600,
+				height = 400,
+				direction = .Row,
+				padding = 10,
+				border = 3,
+				gap = 10,
 			},
 			children = {
 				{
 					name = "container_1",
-					style = {sizing_x = sizing_fixed(100), sizing_y = sizing_fixed(100)},
+					style = {width = 100, height = 100},
 				},
 				{
 					name = "container_2",
-					style = {sizing_x = sizing_grow(), sizing_y = sizing_grow()},
+					style = {width = grow(), height = grow()},
 				},
 				{
 					name = "container_3",
-					style = {sizing_x = sizing_fixed(150), sizing_y = sizing_fixed(150)},
+					style = {width = 150, height = 150},
 				},
 			},
 		},
@@ -216,25 +214,25 @@ test_grow_sizing_max_value_ltr :: proc(t: ^testing.T) {
 		Element_Spec {
 			name = "panel",
 			style = {
-				sizing_x = sizing_fixed(600),
-				sizing_y = sizing_fixed(400),
-				layout_direction = .Left_To_Right,
-				padding = Padding{left = 11, top = 12, right = 13, bottom = 14},
-				border = border_all(4),
-				child_gap = 10,
+				width = 600,
+				height = 400,
+				direction = .Row,
+				padding = Box{left = 11, top = 12, right = 13, bottom = 14},
+				border = 4,
+				gap = 10,
 			},
 			children = {
 				{
 					name = "container_1",
-					style = {sizing_x = sizing_grow(max = 150), sizing_y = sizing_grow()},
+					style = {width = grow(max = 150), height = grow()},
 				},
 				{
 					name = "container_2",
-					style = {sizing_x = sizing_grow(max = 50), sizing_y = sizing_grow()},
+					style = {width = grow(max = 50), height = grow()},
 				},
 				{
 					name = "container_3",
-					style = {sizing_x = sizing_fixed(150), sizing_y = sizing_fixed(150)},
+					style = {width = 150, height = 150},
 				},
 			},
 		},
@@ -260,25 +258,25 @@ test_grow_sizing_ttb :: proc(t: ^testing.T) {
 		Element_Spec {
 			name = "panel",
 			style = {
-				sizing_x = sizing_fixed(600),
-				sizing_y = sizing_fixed(400),
-				layout_direction = .Top_To_Bottom,
-				padding = padding_all(10),
-				border = Border{left = 1, top = 2, right = 3, bottom = 4},
-				child_gap = 10,
+				width = 600,
+				height = 400,
+				direction = .Column,
+				padding = 10,
+				border = Box{left = 1, top = 2, right = 3, bottom = 4},
+				gap = 10,
 			},
 			children = {
 				{
 					name = "container_1",
-					style = {sizing_x = sizing_fixed(100), sizing_y = sizing_fixed(100)},
+					style = {width = 100, height = 100},
 				},
 				{
 					name = "container_2",
-					style = {sizing_x = sizing_grow(), sizing_y = sizing_grow()},
+					style = {width = grow(), height = grow()},
 				},
 				{
 					name = "container_3",
-					style = {sizing_x = sizing_fixed(150), sizing_y = sizing_fixed(150)},
+					style = {width = 150, height = 150},
 				},
 			},
 		},
@@ -304,25 +302,25 @@ test_grow_sizing_max_value_ttb :: proc(t: ^testing.T) {
 		Element_Spec {
 			name = "panel",
 			style = {
-				sizing_x = sizing_fixed(600),
-				sizing_y = sizing_fixed(400),
-				layout_direction = .Top_To_Bottom,
-				padding = padding_all(10),
-				border = Border{left = 2, top = 3, right = 2, bottom = 3},
-				child_gap = 10,
+				width = 600,
+				height = 400,
+				direction = .Column,
+				padding = 10,
+				border = Box{left = 2, top = 3, right = 2, bottom = 3},
+				gap = 10,
 			},
 			children = {
 				{
 					name = "container_1",
-					style = {sizing_x = sizing_grow(), sizing_y = sizing_grow(max = 100)},
+					style = {width = grow(), height = grow(max = 100)},
 				},
 				{
 					name = "container_2",
-					style = {sizing_x = sizing_grow(), sizing_y = sizing_grow(max = 50)},
+					style = {width = grow(), height = grow(max = 50)},
 				},
 				{
 					name = "container_3",
-					style = {sizing_x = sizing_fixed(150), sizing_y = sizing_fixed(150)},
+					style = {width = 150, height = 150},
 				},
 			},
 		},
@@ -348,25 +346,25 @@ test_grow_sizing_max_value_on_non_primary_axis_ltr :: proc(t: ^testing.T) {
 		Element_Spec {
 			name = "panel",
 			style = {
-				sizing_x = sizing_fixed(600),
-				sizing_y = sizing_fixed(400),
-				layout_direction = .Left_To_Right,
-				padding = padding_all(10),
-				border = border_all(6),
-				child_gap = 10,
+				width = 600,
+				height = 400,
+				direction = .Row,
+				padding = 10,
+				border = 6,
+				gap = 10,
 			},
 			children = {
 				{
 					name = "container_1",
-					style = {sizing_x = sizing_grow(max = 100), sizing_y = sizing_grow(max = 100)},
+					style = {width = grow(max = 100), height = grow(max = 100)},
 				},
 				{
 					name = "container_2",
-					style = {sizing_x = sizing_grow(), sizing_y = sizing_grow(max = 75)},
+					style = {width = grow(), height = grow(max = 75)},
 				},
 				{
 					name = "container_3",
-					style = {sizing_x = sizing_grow(max = 150), sizing_y = sizing_grow()},
+					style = {width = grow(max = 150), height = grow()},
 				},
 			},
 		},
@@ -392,25 +390,25 @@ test_grow_sizing_max_value_on_non_primary_axis_ttb :: proc(t: ^testing.T) {
 		Element_Spec {
 			name = "panel",
 			style = {
-				sizing_x = sizing_fixed(600),
-				sizing_y = sizing_fixed(400),
-				layout_direction = .Top_To_Bottom,
-				padding = padding_all(10),
-				border = Border{left = 7, top = 8, right = 9, bottom = 10},
-				child_gap = 10,
+				width = 600,
+				height = 400,
+				direction = .Column,
+				padding = 10,
+				border = Box{left = 7, top = 8, right = 9, bottom = 10},
+				gap = 10,
 			},
 			children = {
 				{
 					name = "container_1",
-					style = {sizing_x = sizing_grow(max = 100), sizing_y = sizing_grow(max = 100)},
+					style = {width = grow(max = 100), height = grow(max = 100)},
 				},
 				{
 					name = "container_2",
-					style = {sizing_x = sizing_grow(max = 75), sizing_y = sizing_grow()},
+					style = {width = grow(max = 75), height = grow()},
 				},
 				{
 					name = "container_3",
-					style = {sizing_x = sizing_grow(), sizing_y = sizing_grow(max = 150)},
+					style = {width = grow(), height = grow(max = 150)},
 				},
 			},
 		},
@@ -435,13 +433,13 @@ test_grow_sizing_equal_factors_reach_equal_size_ltr :: proc(t: ^testing.T) {
 		t,
 		Element_Spec {
 			name = "parent",
-			style = {sizing_x = sizing_fixed(100), sizing_y = sizing_fixed(100)},
+			style = {width = 100, height = 100},
 			children = {
 				{
 					name = "child_1",
-					style = {sizing_x = sizing_grow(min = 50), sizing_y = sizing_grow()},
+					style = {width = grow(min = 50), height = grow()},
 				},
-				{name = "child_2", style = {sizing_x = sizing_grow(), sizing_y = sizing_grow()}},
+				{name = "child_2", style = {width = grow(), height = grow()}},
 			},
 		},
 		Expected_Element {
@@ -465,27 +463,27 @@ test_grow_sizing_with_mixed_elements_reach_equal_size_ltr :: proc(t: ^testing.T)
 		Element_Spec {
 			name = "panel",
 			style = {
-				sizing_x = sizing_fixed(300),
-				sizing_y = sizing_fixed(100),
-				layout_direction = .Left_To_Right,
-				padding = padding_all(10),
-				border = Border{left = 3, top = 4, right = 5, bottom = 6},
-				child_gap = 10,
+				width = 300,
+				height = 100,
+				direction = .Row,
+				padding = 10,
+				border = Box{left = 3, top = 4, right = 5, bottom = 6},
+				gap = 10,
 			},
 			children = {
 				{
 					name = "text_1",
 					text = "First",
-					style = {sizing_x = sizing_grow(min = 10), sizing_y = sizing_grow()},
+					style = {width = grow(min = 10), height = grow()},
 				},
 				{
 					name = "grow_box",
-					style = {sizing_x = sizing_grow(min = 5), sizing_y = sizing_grow()},
+					style = {width = grow(min = 5), height = grow()},
 				},
 				{
 					name = "text_2",
 					text = "Last",
-					style = {sizing_x = sizing_grow(min = 0), sizing_y = sizing_grow()},
+					style = {width = grow(min = 0), height = grow()},
 				},
 			},
 		},
@@ -511,27 +509,27 @@ test_grow_sizing_with_mixed_elements_reach_equal_size_ttb :: proc(t: ^testing.T)
 		Element_Spec {
 			name = "panel",
 			style = {
-				sizing_x = sizing_fixed(100),
-				sizing_y = sizing_fixed(100),
-				layout_direction = .Top_To_Bottom,
-				padding = Padding{left = 10, top = 11, right = 12, bottom = 13},
-				border = border_all(2),
-				child_gap = 10,
+				width = 100,
+				height = 100,
+				direction = .Column,
+				padding = Box{left = 10, top = 11, right = 12, bottom = 13},
+				border = 2,
+				gap = 10,
 			},
 			children = {
 				{
 					name = "text_1",
 					text = "First",
-					style = {sizing_x = sizing_grow(), sizing_y = sizing_grow(min = 10)},
+					style = {width = grow(), height = grow(min = 10)},
 				},
 				{
 					name = "grow_box",
-					style = {sizing_x = sizing_grow(), sizing_y = sizing_grow(min = 5)},
+					style = {width = grow(), height = grow(min = 5)},
 				},
 				{
 					name = "text_2",
 					text = "Last",
-					style = {sizing_x = sizing_grow(), sizing_y = sizing_grow(min = 10)},
+					style = {width = grow(), height = grow(min = 10)},
 				},
 			},
 		},
@@ -557,19 +555,19 @@ test_basic_percentage_of_parent_sizing_ltr :: proc(t: ^testing.T) {
 		Element_Spec {
 			name = "parent",
 			style = {
-				sizing_x = sizing_fixed(100),
-				sizing_y = sizing_fixed(100),
-				layout_direction = .Left_To_Right,
-				border = border_all(2),
+				width = 100,
+				height = 100,
+				direction = .Row,
+				border = 2,
 			},
 			children = {
 				{
 					name = "child_1",
-					style = {sizing_x = sizing_percent(0.5), sizing_y = sizing_percent(0.5)},
+					style = {width = pct(0.5), height = pct(0.5)},
 				},
 				{
 					name = "child_2",
-					style = {sizing_x = sizing_percent(0.5), sizing_y = sizing_percent(0.5)},
+					style = {width = pct(0.5), height = pct(0.5)},
 				},
 			},
 		},
@@ -594,19 +592,19 @@ test_basic_percentage_of_parent_sizing_ttb :: proc(t: ^testing.T) {
 		Element_Spec {
 			name = "parent",
 			style = {
-				sizing_x = sizing_fixed(100),
-				sizing_y = sizing_fixed(100),
-				layout_direction = .Top_To_Bottom,
-				border = border_all(3),
+				width = 100,
+				height = 100,
+				direction = .Column,
+				border = 3,
 			},
 			children = {
 				{
 					name = "child_1",
-					style = {sizing_x = sizing_percent(0.5), sizing_y = sizing_percent(0.5)},
+					style = {width = pct(0.5), height = pct(0.5)},
 				},
 				{
 					name = "child_2",
-					style = {sizing_x = sizing_percent(0.5), sizing_y = sizing_percent(0.5)},
+					style = {width = pct(0.5), height = pct(0.5)},
 				},
 			},
 		},
@@ -631,22 +629,22 @@ test_pct_of_parent_sizing_with_min_and_pref_width_grow_elments_inside :: proc(t:
 		Element_Spec {
 			name = "main_container",
 			style = {
-				sizing_x = sizing_fixed(100),
-				sizing_y = sizing_fixed(100),
-				border = border_all(1),
+				width = 100,
+				height = 100,
+				border = 1,
 			},
 			children = {
 				{
 					name = "grouping_container",
-					style = {sizing_x = sizing_percent(1.0), sizing_y = sizing_percent(1.0)},
+					style = {width = pct(1.0), height = pct(1.0)},
 					children = {
 						{
 							name = "first_child",
-							style = {sizing_x = sizing_grow(min = 50), sizing_y = sizing_grow()},
+							style = {width = grow(min = 50), height = grow()},
 						},
 						{
 							name = "second_child",
-							style = {sizing_x = sizing_grow(), sizing_y = sizing_grow()},
+							style = {width = grow(), height = grow()},
 						},
 					},
 				},
@@ -675,32 +673,32 @@ test_pct_of_parent_sizing_with_min_and_pref_width_grow_elments_inside :: proc(t:
 @(test)
 test_pct_of_parent_sizing_with_fit_sizing_element_inside :: proc(t: ^testing.T) {
 	// A Fit child inside a full-size percentage panel collapses to its padding.
-	directions := [?]Layout_Direction{.Left_To_Right, .Top_To_Bottom}
+	directions := [?]Layout_Direction{.Row, .Column}
 	for direction in directions {
 		check_layout(
 			t,
 			Element_Spec {
 				name = "main_container",
 				style = {
-					sizing_x = sizing_fixed(100),
-					sizing_y = sizing_fixed(100),
-					border = border_all(2),
+					width = 100,
+					height = 100,
+					border = 2,
 				},
 				children = {
 					{
 						name = "panel_container",
 						style = {
-							sizing_x = sizing_percent(1.0),
-							sizing_y = sizing_percent(1.0),
-							layout_direction = direction,
+							width = pct(1.0),
+							height = pct(1.0),
+							direction = direction,
 						},
 						children = {
 							{
 								name = "fit_element",
 								style = {
-									sizing_x = sizing_fit(),
-									sizing_y = sizing_fit(),
-									padding = padding_all(20),
+									width = fit(),
+									height = fit(),
+									padding = 20,
 								},
 							},
 						},
@@ -733,22 +731,22 @@ test_pct_of_parent_sizing_with_fixed_container_and_grow_container_siblings :: pr
 		Element_Spec {
 			name = "main_container",
 			style = {
-				sizing_x = sizing_grow(),
-				sizing_y = sizing_fixed(20),
-				border = border_all(1),
+				width = grow(),
+				height = 20,
+				border = 1,
 			},
 			children = {
 				{
 					name = "container_1",
-					style = {sizing_x = sizing_percent(0.1), sizing_y = sizing_grow()},
+					style = {width = pct(0.1), height = grow()},
 				},
 				{
 					name = "container_2",
-					style = {sizing_x = sizing_fixed(20), sizing_y = sizing_grow()},
+					style = {width = 20, height = grow()},
 				},
 				{
 					name = "container_3",
-					style = {sizing_x = sizing_grow(), sizing_y = sizing_grow()},
+					style = {width = grow(), height = grow()},
 				},
 			},
 		},
@@ -772,13 +770,13 @@ test_percentage_sizing_respects_min_max :: proc(t: ^testing.T) {
 		t,
 		Element_Spec {
 			name = "parent",
-			style = {sizing_x = sizing_fixed(100), sizing_y = sizing_fixed(100)},
+			style = {width = 100, height = 100},
 			children = {
 				{
 					name = "child",
 					style = {
-						sizing_x = sizing_percent(0.5, min = 80),
-						sizing_y = sizing_percent(0.5, max = 30),
+						width = pct(0.5, min = 80),
+						height = pct(0.5, max = 30),
 					},
 				},
 			},
@@ -802,14 +800,14 @@ test_fit_sizing_respects_max_size_constraint :: proc(t: ^testing.T) {
 			Element_Spec {
 				name = "fit_container",
 				style = {
-					sizing_x = sizing_fit(max = max_size),
-					sizing_y = sizing_fit(max = max_size),
-					layout_direction = .Left_To_Right,
+					width = fit(max = max_size),
+					height = fit(max = max_size),
+					direction = .Row,
 				},
 				children = {
 					{
 						name = "large_child",
-						style = {sizing_x = sizing_fixed(300), sizing_y = sizing_fixed(300)},
+						style = {width = 300, height = 300},
 					},
 				},
 			},
@@ -832,14 +830,14 @@ test_fit_sizing_respects_min_size_constraint :: proc(t: ^testing.T) {
 		Element_Spec {
 			name = "fit_container",
 			style = {
-				sizing_x = sizing_fit(200),
-				sizing_y = sizing_fit(200),
-				layout_direction = .Left_To_Right,
+				width = fit(200),
+				height = fit(200),
+				direction = .Row,
 			},
 			children = {
 				{
 					name = "small_child",
-					style = {sizing_x = sizing_fixed(50), sizing_y = sizing_fixed(50)},
+					style = {width = 50, height = 50},
 				},
 			},
 		},
@@ -860,16 +858,16 @@ test_text_element_size_includes_border :: proc(t: ^testing.T) {
 		t,
 		Element_Spec {
 			name = "wrapper",
-			style = {sizing_x = sizing_fit(), sizing_y = sizing_fit()},
+			style = {width = fit(), height = fit()},
 			children = {
 				{
 					name = "bordered_text",
 					text = "Button",
 					style = {
-						sizing_x = sizing_fit(),
-						sizing_y = sizing_fit(),
-						padding = Padding{left = 12, top = 8, right = 12, bottom = 8},
-						border = border_all(2),
+						width = fit(),
+						height = fit(),
+						padding = Box{left = 12, top = 8, right = 12, bottom = 8},
+						border = 2,
 					},
 				},
 			},
@@ -895,30 +893,30 @@ test_grow_equal_factors :: proc(t: ^testing.T) {
 			Element_Spec {
 				name = "panel",
 				style = {
-					sizing_x = sizing_fixed(300),
-					sizing_y = sizing_fixed(100),
-					layout_direction = .Left_To_Right,
+					width = 300,
+					height = 100,
+					direction = .Row,
 				},
 				children = {
 					{
 						name = "c1",
 						style = {
-							sizing_x = sizing_grow_weighted(factor),
-							sizing_y = sizing_grow(),
+							width = grow(factor),
+							height = grow(),
 						},
 					},
 					{
 						name = "c2",
 						style = {
-							sizing_x = sizing_grow_weighted(factor),
-							sizing_y = sizing_grow(),
+							width = grow(factor),
+							height = grow(),
 						},
 					},
 					{
 						name = "c3",
 						style = {
-							sizing_x = sizing_grow_weighted(factor),
-							sizing_y = sizing_grow(),
+							width = grow(factor),
+							height = grow(),
 						},
 					},
 				},
@@ -946,22 +944,22 @@ test_grow_weighted_factors :: proc(t: ^testing.T) {
 		Element_Spec {
 			name = "panel",
 			style = {
-				sizing_x = sizing_fixed(400),
-				sizing_y = sizing_fixed(100),
-				layout_direction = .Left_To_Right,
+				width = 400,
+				height = 100,
+				direction = .Row,
 			},
 			children = {
 				{
 					name = "c1",
-					style = {sizing_x = sizing_grow_weighted(1), sizing_y = sizing_grow()},
+					style = {width = grow(1), height = grow()},
 				},
 				{
 					name = "c2",
-					style = {sizing_x = sizing_grow_weighted(2), sizing_y = sizing_grow()},
+					style = {width = grow(2), height = grow()},
 				},
 				{
 					name = "c3",
-					style = {sizing_x = sizing_grow_weighted(1), sizing_y = sizing_grow()},
+					style = {width = grow(1), height = grow()},
 				},
 			},
 		},
@@ -987,13 +985,13 @@ test_shrink_proportional_to_factor :: proc(t: ^testing.T) {
 		Element_Spec {
 			name = "panel",
 			style = {
-				sizing_x = sizing_fixed(240),
-				sizing_y = sizing_fixed(100),
-				layout_direction = .Left_To_Right,
+				width = 240,
+				height = 100,
+				direction = .Row,
 			},
 			children = {
-				{name = "c1", style = {sizing_x = sizing_fixed(100), sizing_y = sizing_grow()}},
-				{name = "c2", style = {sizing_x = sizing_fixed(200), sizing_y = sizing_grow()}},
+				{name = "c1", style = {width = 100, height = grow()}},
+				{name = "c2", style = {width = 200, height = grow()}},
 			},
 		},
 		Expected_Element {
@@ -1017,13 +1015,13 @@ test_shrink_grow_elements :: proc(t: ^testing.T) {
 		Element_Spec {
 			name = "panel",
 			style = {
-				sizing_x = sizing_fixed(240),
-				sizing_y = sizing_fixed(100),
-				layout_direction = .Left_To_Right,
+				width = 240,
+				height = 100,
+				direction = .Row,
 			},
 			children = {
-				{name = "c1", style = {sizing_x = sizing_grow(), sizing_y = sizing_grow()}},
-				{name = "c2", style = {sizing_x = sizing_grow(), sizing_y = sizing_grow()}},
+				{name = "c1", style = {width = grow(), height = grow()}},
+				{name = "c2", style = {width = grow(), height = grow()}},
 			},
 		},
 		Expected_Element {
@@ -1047,22 +1045,22 @@ test_zero_grow_factor_excluded :: proc(t: ^testing.T) {
 		Element_Spec {
 			name = "panel",
 			style = {
-				sizing_x = sizing_fixed(400),
-				sizing_y = sizing_fixed(100),
-				layout_direction = .Left_To_Right,
+				width = 400,
+				height = 100,
+				direction = .Row,
 			},
 			children = {
 				{
 					name = "c1",
-					style = {sizing_x = sizing_grow_weighted(1), sizing_y = sizing_grow()},
+					style = {width = grow(1), height = grow()},
 				},
 				{
 					name = "c2",
-					style = {sizing_x = sizing_grow_weighted(0), sizing_y = sizing_grow()},
+					style = {width = grow(0), height = grow()},
 				},
 				{
 					name = "c3",
-					style = {sizing_x = sizing_grow_weighted(1), sizing_y = sizing_grow()},
+					style = {width = grow(1), height = grow()},
 				},
 			},
 		},
@@ -1087,25 +1085,25 @@ test_zero_grow_factor_reserves_minimum :: proc(t: ^testing.T) {
 		Element_Spec {
 			name = "panel",
 			style = {
-				sizing_x = sizing_fixed(400),
-				sizing_y = sizing_fixed(100),
-				layout_direction = .Left_To_Right,
+				width = 400,
+				height = 100,
+				direction = .Row,
 			},
 			children = {
 				{
 					name = "c1",
-					style = {sizing_x = sizing_grow_weighted(1), sizing_y = sizing_grow()},
+					style = {width = grow(1), height = grow()},
 				},
 				{
 					name = "c2",
 					style = {
-						sizing_x = sizing_grow_weighted(0, min = 100),
-						sizing_y = sizing_grow(),
+						width = grow(0, min = 100),
+						height = grow(),
 					},
 				},
 				{
 					name = "c3",
-					style = {sizing_x = sizing_grow_weighted(1), sizing_y = sizing_grow()},
+					style = {width = grow(1), height = grow()},
 				},
 			},
 		},
@@ -1131,18 +1129,18 @@ test_weighted_grow_with_max_constraint :: proc(t: ^testing.T) {
 		Element_Spec {
 			name = "panel",
 			style = {
-				sizing_x = sizing_fixed(400),
-				sizing_y = sizing_fixed(100),
-				layout_direction = .Left_To_Right,
+				width = 400,
+				height = 100,
+				direction = .Row,
 			},
 			children = {
 				{
 					name = "c1",
-					style = {sizing_x = sizing_grow_weighted(1, 0, 100), sizing_y = sizing_grow()},
+					style = {width = grow(1, 0, 100), height = grow()},
 				},
 				{
 					name = "c2",
-					style = {sizing_x = sizing_grow_weighted(1), sizing_y = sizing_grow()},
+					style = {width = grow(1), height = grow()},
 				},
 			},
 		},
@@ -1169,38 +1167,38 @@ test_grow_min_max_constraints_are_order_independent :: proc(t: ^testing.T) {
 
 	cases := []Constraint_Case {
 		{
-			first = sizing_grow(min = 90),
-			second = sizing_grow(max = 50),
+			first = grow(min = 90),
+			second = grow(max = 50),
 			expected_first_width = 150,
 			expected_second_width = 50,
 		},
 		{
-			first = sizing_grow(max = 50),
-			second = sizing_grow(min = 90),
+			first = grow(max = 50),
+			second = grow(min = 90),
 			expected_first_width = 50,
 			expected_second_width = 150,
 		},
 		{
-			first = sizing_grow(min = 120),
-			second = sizing_grow(max = 90),
+			first = grow(min = 120),
+			second = grow(max = 90),
 			expected_first_width = 120,
 			expected_second_width = 80,
 		},
 		{
-			first = sizing_grow(max = 90),
-			second = sizing_grow(min = 120),
+			first = grow(max = 90),
+			second = grow(min = 120),
 			expected_first_width = 80,
 			expected_second_width = 120,
 		},
 		{
-			first = sizing_grow(min = 120),
-			second = sizing_grow(max = 80),
+			first = grow(min = 120),
+			second = grow(max = 80),
 			expected_first_width = 120,
 			expected_second_width = 80,
 		},
 		{
-			first = sizing_grow(max = 80),
-			second = sizing_grow(min = 120),
+			first = grow(max = 80),
+			second = grow(min = 120),
 			expected_first_width = 80,
 			expected_second_width = 120,
 		},
@@ -1212,15 +1210,14 @@ test_grow_min_max_constraints_are_order_independent :: proc(t: ^testing.T) {
 			Element_Spec {
 				name = "parent",
 				style = {
-					sizing_x = sizing_fixed(200),
-					sizing_y = sizing_fixed(100),
-					layout_direction = .Left_To_Right,
-					alignment_x = .Left,
-					alignment_y = .Top,
+					width = 200,
+					height = 100,
+					direction = .Row,
+					align = {.Left, .Top},
 				},
 				children = {
-					{name = "first", style = {sizing_x = c.first, sizing_y = sizing_fixed(20)}},
-					{name = "second", style = {sizing_x = c.second, sizing_y = sizing_fixed(20)}},
+					{name = "first", style = {width = c.first, height = 20}},
+					{name = "second", style = {width = c.second, height = 20}},
 				},
 			},
 			Expected_Element {
@@ -1247,20 +1244,19 @@ test_grow_min_clamped_child_grows_when_round_is_too_small :: proc(t: ^testing.T)
 		Element_Spec {
 			name = "parent",
 			style = {
-				sizing_x = sizing_fixed(200),
-				sizing_y = sizing_fixed(100),
-				layout_direction = .Left_To_Right,
-				alignment_x = .Left,
-				alignment_y = .Top,
+				width = 200,
+				height = 100,
+				direction = .Row,
+				align = {.Left, .Top},
 			},
 			children = {
 				{
 					name = "first",
-					style = {sizing_x = sizing_grow(min = 110), sizing_y = sizing_fixed(20)},
+					style = {width = grow(min = 110), height = 20},
 				},
 				{
 					name = "second",
-					style = {sizing_x = sizing_grow(max = 50), sizing_y = sizing_fixed(20)},
+					style = {width = grow(max = 50), height = 20},
 				},
 			},
 		},
@@ -1283,24 +1279,23 @@ test_grow_exact_fit_survives_extra_rounds :: proc(t: ^testing.T) {
 		Element_Spec {
 			name = "parent",
 			style = {
-				sizing_x = sizing_fixed(300),
-				sizing_y = sizing_fixed(100),
-				layout_direction = .Left_To_Right,
-				alignment_x = .Left,
-				alignment_y = .Top,
+				width = 300,
+				height = 100,
+				direction = .Row,
+				align = {.Left, .Top},
 			},
 			children = {
 				{
 					name = "min_child",
-					style = {sizing_x = sizing_grow(min = 120), sizing_y = sizing_fixed(20)},
+					style = {width = grow(min = 120), height = 20},
 				},
 				{
 					name = "max_child",
-					style = {sizing_x = sizing_grow(max = 80), sizing_y = sizing_fixed(20)},
+					style = {width = grow(max = 80), height = 20},
 				},
 				{
 					name = "free_child",
-					style = {sizing_x = sizing_grow(), sizing_y = sizing_fixed(20)},
+					style = {width = grow(), height = 20},
 				},
 			},
 		},
@@ -1326,18 +1321,18 @@ test_all_zero_factors :: proc(t: ^testing.T) {
 		Element_Spec {
 			name = "panel",
 			style = {
-				sizing_x = sizing_fixed(400),
-				sizing_y = sizing_fixed(100),
-				layout_direction = .Left_To_Right,
+				width = 400,
+				height = 100,
+				direction = .Row,
 			},
 			children = {
 				{
 					name = "c1",
-					style = {sizing_x = sizing_grow_weighted(0), sizing_y = sizing_grow()},
+					style = {width = grow(0), height = grow()},
 				},
 				{
 					name = "c2",
-					style = {sizing_x = sizing_grow_weighted(0), sizing_y = sizing_grow()},
+					style = {width = grow(0), height = grow()},
 				},
 			},
 		},
@@ -1362,22 +1357,22 @@ test_weighted_grow_ttb :: proc(t: ^testing.T) {
 		Element_Spec {
 			name = "panel",
 			style = {
-				sizing_x = sizing_fixed(100),
-				sizing_y = sizing_fixed(400),
-				layout_direction = .Top_To_Bottom,
+				width = 100,
+				height = 400,
+				direction = .Column,
 			},
 			children = {
 				{
 					name = "c1",
-					style = {sizing_x = sizing_grow(), sizing_y = sizing_grow_weighted(1)},
+					style = {width = grow(), height = grow(1)},
 				},
 				{
 					name = "c2",
-					style = {sizing_x = sizing_grow(), sizing_y = sizing_grow_weighted(2)},
+					style = {width = grow(), height = grow(2)},
 				},
 				{
 					name = "c3",
-					style = {sizing_x = sizing_grow(), sizing_y = sizing_grow_weighted(1)},
+					style = {width = grow(), height = grow(1)},
 				},
 			},
 		},
@@ -1403,24 +1398,24 @@ test_anchored_fit_ltr :: proc(t: ^testing.T) {
 		Element_Spec {
 			name = "panel",
 			style = {
-				sizing_x = sizing_fit(),
-				sizing_y = sizing_fit(),
-				padding = padding_all(10),
-				child_gap = 10,
-				layout_direction = .Left_To_Right,
+				width = fit(),
+				height = fit(),
+				padding = 10,
+				gap = 10,
+				direction = .Row,
 			},
 			children = {
 				{
 					name = "normal",
-					style = {sizing_x = sizing_fixed(200), sizing_y = sizing_fixed(300)},
+					style = {width = 200, height = 300},
 				},
 				{
 					name = "anchored",
 					style = {
-						sizing_x = sizing_fixed(300),
-						sizing_y = sizing_fixed(200),
-						margin = margin_trbl(7, 8, 9, 10),
-						position_mode = .Anchored,
+						width = 300,
+						height = 200,
+						margin = trbl(7, 8, 9, 10),
+						position = .Anchored,
 					},
 				},
 			},
@@ -1446,24 +1441,24 @@ test_anchored_fit_ttb :: proc(t: ^testing.T) {
 		Element_Spec {
 			name = "panel",
 			style = {
-				sizing_x = sizing_fit(),
-				sizing_y = sizing_fit(),
-				padding = padding_all(10),
-				child_gap = 10,
-				layout_direction = .Top_To_Bottom,
+				width = fit(),
+				height = fit(),
+				padding = 10,
+				gap = 10,
+				direction = .Column,
 			},
 			children = {
 				{
 					name = "normal",
-					style = {sizing_x = sizing_fixed(300), sizing_y = sizing_fixed(200)},
+					style = {width = 300, height = 200},
 				},
 				{
 					name = "anchored",
 					style = {
-						sizing_x = sizing_fixed(200),
-						sizing_y = sizing_fixed(300),
-						margin = margin_trbl(7, 8, 9, 10),
-						position_mode = .Anchored,
+						width = 200,
+						height = 300,
+						margin = trbl(7, 8, 9, 10),
+						position = .Anchored,
 					},
 				},
 			},
@@ -1486,14 +1481,13 @@ test_anchored_grow_size_independent_of_flow_siblings :: proc(t: ^testing.T) {
 		{
 			name = "anchored",
 			style = {
-				sizing_x = sizing_fixed(20),
-				sizing_y = sizing_grow(min = 20),
-				position_mode = .Anchored,
-				alignment_x = .Left,
-				alignment_y = .Top,
+				width = 20,
+				height = grow(min = 20),
+				position = .Anchored,
+				align = {.Left, .Top},
 			},
 		},
-		{name = "flow", style = {sizing_x = sizing_fixed(10), sizing_y = sizing_fixed(10)}},
+		{name = "flow", style = {width = 10, height = 10}},
 	}
 
 	expected_children := []Expected_Element {
@@ -1501,18 +1495,17 @@ test_anchored_grow_size_independent_of_flow_siblings :: proc(t: ^testing.T) {
 		{name = "flow", pos = {0, 0}, size = {10, 10}},
 	}
 
-	for direction in Layout_Direction {
+	for dir in Layout_Direction {
 		for child_count in 1 ..= 2 {
 			check_layout(
 				t,
 				Element_Spec {
 					name = "parent",
 					style = {
-						sizing_x = sizing_fixed(200),
-						sizing_y = sizing_fixed(100),
-						layout_direction = direction,
-						alignment_x = .Left,
-						alignment_y = .Top,
+						width = 200,
+						height = 100,
+						direction = dir,
+						align = {.Left, .Top},
 					},
 					children = children[:child_count],
 				},
@@ -1534,14 +1527,14 @@ test_fit_parent_minimum_is_not_added_to_child_minimum :: proc(t: ^testing.T) {
 		Element_Spec {
 			name = "parent",
 			style = {
-				sizing_x = sizing_fit(min = 100),
-				sizing_y = sizing_fixed(50),
-				layout_direction = .Left_To_Right,
+				width = fit(min = 100),
+				height = 50,
+				direction = .Row,
 			},
 			children = {
 				{
 					name = "child",
-					style = {sizing_x = sizing_fit(min = 50), sizing_y = sizing_fixed(20)},
+					style = {width = fit(min = 50), height = 20},
 				},
 			},
 		},
@@ -1562,14 +1555,14 @@ test_fit_child_does_not_stretch_on_cross_axis :: proc(t: ^testing.T) {
 		Element_Spec {
 			name = "parent",
 			style = {
-				sizing_x = sizing_fixed(300),
-				sizing_y = sizing_fit(min = 100),
-				layout_direction = .Left_To_Right,
+				width = 300,
+				height = fit(min = 100),
+				direction = .Row,
 			},
 			children = {
 				{
 					name = "child",
-					style = {sizing_x = sizing_fixed(100), sizing_y = sizing_fit(min = 50)},
+					style = {width = 100, height = fit(min = 50)},
 				},
 			},
 		},
@@ -1590,14 +1583,14 @@ test_grow_child_fills_fit_parent_minimum_on_cross_axis :: proc(t: ^testing.T) {
 		Element_Spec {
 			name = "parent",
 			style = {
-				sizing_x = sizing_fixed(300),
-				sizing_y = sizing_fit(min = 100),
-				layout_direction = .Left_To_Right,
+				width = 300,
+				height = fit(min = 100),
+				direction = .Row,
 			},
 			children = {
 				{
 					name = "child",
-					style = {sizing_x = sizing_fixed(100), sizing_y = sizing_grow(min = 50)},
+					style = {width = 100, height = grow(min = 50)},
 				},
 			},
 		},
@@ -1619,28 +1612,28 @@ test_fit_parent_measures_content_inside_grow_rows :: proc(t: ^testing.T) {
 		Element_Spec {
 			name = "parent",
 			style = {
-				sizing_x = sizing_fit(),
-				sizing_y = sizing_fit(),
-				layout_direction = .Top_To_Bottom,
+				width = fit(),
+				height = fit(),
+				direction = .Column,
 			},
 			children = {
 				{
 					name = "row_1",
-					style = {sizing_x = sizing_grow(), sizing_y = sizing_fixed(20)},
+					style = {width = grow(), height = 20},
 					children = {
 						{
 							name = "content_1",
-							style = {sizing_x = sizing_fixed(100), sizing_y = sizing_fixed(20)},
+							style = {width = 100, height = 20},
 						},
 					},
 				},
 				{
 					name = "row_2",
-					style = {sizing_x = sizing_grow(), sizing_y = sizing_fixed(20)},
+					style = {width = grow(), height = 20},
 					children = {
 						{
 							name = "content_2",
-							style = {sizing_x = sizing_fixed(50), sizing_y = sizing_fixed(20)},
+							style = {width = 50, height = 20},
 						},
 					},
 				},
@@ -1671,13 +1664,13 @@ test_fit_parent_measures_content_inside_grow_rows :: proc(t: ^testing.T) {
 @(test)
 test_sizing_min_max_validation :: proc(t: ^testing.T) {
 	// Bounds may be equal, but a minimum cannot exceed a bounded maximum.
-	testing.expect(t, is_valid_sizing(sizing_fit(min = 50, max = 100)))
-	testing.expect(t, is_valid_sizing(sizing_fit(min = 100, max = 100)))
-	testing.expect(t, !is_valid_sizing(sizing_fit(min = 100, max = 50)))
+	testing.expect(t, is_valid_sizing(fit(min = 50, max = 100)))
+	testing.expect(t, is_valid_sizing(fit(min = 100, max = 100)))
+	testing.expect(t, !is_valid_sizing(fit(min = 100, max = 50)))
 
 	// An omitted maximum is unbounded, an explicit zero is a real bound.
-	testing.expect(t, is_valid_sizing(sizing_fit(min = 100)))
-	testing.expect(t, is_valid_sizing(sizing_fit(min = 0, max = 0)))
+	testing.expect(t, is_valid_sizing(fit(min = 100)))
+	testing.expect(t, is_valid_sizing(fit(min = 0, max = 0)))
 
 	testing.expect(t, !is_valid_sizing(Sizing{kind = .Fit, min_value = 100, max_value = 0}))
 }
@@ -1685,16 +1678,16 @@ test_sizing_min_max_validation :: proc(t: ^testing.T) {
 @(test)
 test_sizing_rejects_negative_sizes :: proc(t: ^testing.T) {
 	// A fixed size may be zero, but not negative.
-	testing.expect(t, is_valid_sizing(sizing_fixed(0)))
-	testing.expect(t, !is_valid_sizing(sizing_fixed(-1)))
+	testing.expect(t, is_valid_sizing(fixed(0)))
+	testing.expect(t, !is_valid_sizing(fixed(-1)))
 
 	// Physical size bounds must be nonnegative for every bounded sizing mode.
-	testing.expect(t, !is_valid_sizing(sizing_fit(min = -1)))
-	testing.expect(t, !is_valid_sizing(sizing_grow(min = -1)))
-	testing.expect(t, !is_valid_sizing(sizing_percent(0.5, min = -1)))
+	testing.expect(t, !is_valid_sizing(fit(min = -1)))
+	testing.expect(t, !is_valid_sizing(grow(min = -1)))
+	testing.expect(t, !is_valid_sizing(pct(0.5, min = -1)))
 
 	// Correctly ordered bounds are still invalid if they are negative.
-	testing.expect(t, !is_valid_sizing(sizing_fit(min = -20, max = -10)))
+	testing.expect(t, !is_valid_sizing(fit(min = -20, max = -10)))
 }
 
 @(test)
@@ -1703,45 +1696,45 @@ test_sizing_rejects_non_finite_sizes :: proc(t: ^testing.T) {
 	non_finite_values := []f32{math.nan_f32(), math.inf_f32(1), math.inf_f32(-1)}
 
 	for value in non_finite_values {
-		testing.expect(t, !is_valid_sizing(sizing_fixed(value)))
+		testing.expect(t, !is_valid_sizing(fixed(value)))
 
-		testing.expect(t, !is_valid_sizing(sizing_fit(min = value)))
-		testing.expect(t, !is_valid_sizing(sizing_fit(max = value)))
+		testing.expect(t, !is_valid_sizing(fit(min = value)))
+		testing.expect(t, !is_valid_sizing(fit(max = value)))
 
-		testing.expect(t, !is_valid_sizing(sizing_grow(min = value)))
-		testing.expect(t, !is_valid_sizing(sizing_grow(max = value)))
+		testing.expect(t, !is_valid_sizing(grow(min = value)))
+		testing.expect(t, !is_valid_sizing(grow(max = value)))
 
-		testing.expect(t, !is_valid_sizing(sizing_percent(0.5, min = value)))
-		testing.expect(t, !is_valid_sizing(sizing_percent(0.5, max = value)))
+		testing.expect(t, !is_valid_sizing(pct(0.5, min = value)))
+		testing.expect(t, !is_valid_sizing(pct(0.5, max = value)))
 	}
 
 	// F32_MAX is still valid, since it's our unbounded max
-	testing.expect(t, is_valid_sizing(sizing_fixed(math.F32_MAX)))
-	testing.expect(t, is_valid_sizing(sizing_fit(max = math.F32_MAX)))
+	testing.expect(t, is_valid_sizing(fixed(math.F32_MAX)))
+	testing.expect(t, is_valid_sizing(fit(max = math.F32_MAX)))
 }
 
 @(test)
 test_percentage_sizing_value_validation :: proc(t: ^testing.T) {
 	// Percentage values are fractions from zero through one, inclusive.
-	testing.expect(t, is_valid_sizing(sizing_percent(0)))
-	testing.expect(t, is_valid_sizing(sizing_percent(0.5)))
-	testing.expect(t, is_valid_sizing(sizing_percent(1)))
+	testing.expect(t, is_valid_sizing(pct(0)))
+	testing.expect(t, is_valid_sizing(pct(0.5)))
+	testing.expect(t, is_valid_sizing(pct(1)))
 
 	// Reject out-of-range and non-finite values instead of silently clamping
 	invalid_values := []f32{-0.1, 1.1, math.nan_f32(), math.inf_f32(1), math.inf_f32(-1)}
 
 	for value in invalid_values {
-		testing.expect(t, !is_valid_sizing(sizing_percent(value)))
+		testing.expect(t, !is_valid_sizing(pct(value)))
 	}
 }
 
 @(test)
 test_grow_factor_validation :: proc(t: ^testing.T) {
 	// Grow weights may be zero or fractional, up to the supported maximum.
-	testing.expect(t, is_valid_sizing(sizing_grow_weighted(0)))
-	testing.expect(t, is_valid_sizing(sizing_grow_weighted(0.5)))
-	testing.expect(t, is_valid_sizing(sizing_grow_weighted(2)))
-	testing.expect(t, is_valid_sizing(sizing_grow_weighted(MAX_GROW_FACTOR)))
+	testing.expect(t, is_valid_sizing(grow(0)))
+	testing.expect(t, is_valid_sizing(grow(0.5)))
+	testing.expect(t, is_valid_sizing(grow(2)))
+	testing.expect(t, is_valid_sizing(grow(MAX_GROW_FACTOR)))
 
 	// Reject out-of-range and non-finite weights.
 	invalid_factors := []f32 {
@@ -1754,6 +1747,6 @@ test_grow_factor_validation :: proc(t: ^testing.T) {
 	}
 
 	for factor in invalid_factors {
-		testing.expect(t, !is_valid_sizing(sizing_grow_weighted(factor)))
+		testing.expect(t, !is_valid_sizing(grow(factor)))
 	}
 }

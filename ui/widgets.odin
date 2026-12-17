@@ -68,21 +68,21 @@ slider :: proc(
 	is_vert := axis == .Y
 
 	thumb_defaults := ctx.theme.slider_thumb
-	if thumb_defaults.alignment_x == nil {
-		thumb_defaults.alignment_x = is_vert ? .Center : .Left
+	if thumb_defaults.align.x == nil {
+		thumb_defaults.align.x = is_vert ? .Center : .Left
 	}
-	if thumb_defaults.alignment_y == nil {
-		thumb_defaults.alignment_y = is_vert ? .Top : .Center
+	if thumb_defaults.align.y == nil {
+		thumb_defaults.align.y = is_vert ? .Top : .Center
 	}
 
-	thumb_sizing_x := pick(thumb_style.sizing_x, thumb_defaults.sizing_x, sizing_fixed(20))
-	thumb_sizing_y := pick(thumb_style.sizing_y, thumb_defaults.sizing_y, sizing_fixed(20))
+	thumb_sizing_x := resolve_size(thumb_style.width, thumb_defaults.width, fixed(20))
+	thumb_sizing_y := resolve_size(thumb_style.height, thumb_defaults.height, fixed(20))
 	thumb_size := base.Vec2{thumb_sizing_x.value, thumb_sizing_y.value}
 
 	// Setup Track style
 	track_defaults := ctx.theme.slider
-	track_defaults.sizing_x = is_vert ? sizing_fixed(thumb_size.x) : sizing_grow()
-	track_defaults.sizing_y = is_vert ? sizing_grow() : sizing_fixed(thumb_size.y)
+	track_defaults.width = fixed(thumb_size.x) if is_vert else grow()
+	track_defaults.height = grow() if is_vert else fixed(thumb_size.y)
 
 	track_key := ui_key(ctx, id, loc)
 	track_ref := open_element(ctx, track_key, style, track_defaults, name = track_name)
@@ -164,37 +164,37 @@ scrollbar :: proc(
 			thumb_radius := min(thumb_size.x, thumb_size.y) * 0.5
 
 			track_style := style
-			if track_style.background_fill == nil {
-				track_style.background_fill = ctx.theme.scrollbar.background_fill
+			if track_style.bg == nil {
+				track_style.bg = ctx.theme.scrollbar.bg
 			}
-			if track_style.position_mode == nil {
-				track_style.position_mode = ctx.theme.scrollbar.position_mode
+			if track_style.position == nil {
+				track_style.position = ctx.theme.scrollbar.position
 			}
 
-			if mode, ok := track_style.position_mode.?; ok && mode == .Anchored {
+			if mode, ok := track_style.position.?; ok && mode == .Anchored {
 				if axis == .Y {
-					if track_style.sizing_y == nil {
-						track_style.sizing_y = sizing_percent(1.0)
+					if track_style.height == nil {
+						track_style.height = pct(1.0)
 					}
-					if track_style.alignment_x == nil {
-						track_style.alignment_x = .Right
+					if track_style.align.x == nil {
+						track_style.align.x = .Right
 					}
 				} else {
-					if track_style.sizing_x == nil {
-						track_style.sizing_x = sizing_percent(1.0)
+					if track_style.width == nil {
+						track_style.width = pct(1.0)
 					}
-					if track_style.alignment_y == nil {
-						track_style.alignment_y = .Bottom
+					if track_style.align.y == nil {
+						track_style.align.y = .Bottom
 					}
 				}
 			}
 
 			thumb_style := Style {
-				sizing_x        = sizing_fixed(thumb_size.x),
-				sizing_y        = sizing_fixed(thumb_size.y),
-				background_fill = base.fill_color(80, 80, 80),
-				border_fill     = base.TRANSPARENT,
-				border_radius   = border_radius_all(thumb_radius),
+				width        = thumb_size.x,
+				height       = thumb_size.y,
+				bg           = base.fill_color(80, 80, 80),
+				border_color = base.TRANSPARENT,
+				radius       = thumb_radius,
 			}
 
 			thumb_name_buf: [128]u8

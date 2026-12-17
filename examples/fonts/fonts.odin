@@ -17,24 +17,20 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 
 	ui.begin_container(
 		ctx,
-		ui.Style {
-			sizing_x = ui.sizing_percent(1.0),
-			sizing_y = ui.sizing_percent(1.0),
-			background_fill = base.fill_color(55, 55, 55),
-		},
+		{width = ui.pct(1.0), height = ui.pct(1.0), bg = base.fill_color(55, 55, 55)},
 		name = "main_container",
 	)
 
-	ui.begin_container(ctx, ui.Style{layout_direction = .Top_To_Bottom}, name = "vertical_wrapper")
+	ui.begin_container(ctx, {direction = .Column}, name = "vertical_wrapper")
 
-	ui.text(ctx, "This is a font", ui.Style{font_id = 2})
+	ui.text(ctx, "This is a font", {font_id = 2})
 
-	ui.text(ctx, "Another font here", ui.Style{font_id = 1})
+	ui.text(ctx, "Another font here", {font_id = 1})
 
 	// Default (font_id = 0)
 	ui.text(ctx, "Third font")
 
-	ui.text(ctx, "Fourth font", ui.Style{font_id = 3})
+	ui.text(ctx, "Fourth font", {font_id = 3})
 
 	// fonts using the font stack
 	ui.push_font(ctx, 0)

@@ -42,37 +42,32 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 
 	ui.begin_container(
 		ctx,
-		ui.Style {
-			sizing_x = ui.sizing_percent(1.0),
-			sizing_y = ui.sizing_percent(1.0),
-			padding = ui.padding_all(10),
-			child_gap = 10,
-			layout_direction = .Left_To_Right,
-			background_fill = base.fill_color(128, 128, 128),
+		{
+			width = ui.pct(1.0),
+			height = ui.pct(1.0),
+			padding = 10,
+			gap = 10,
+			direction = .Row,
+			bg = base.fill_color(128, 128, 128),
 		},
 		name = "main_container",
 	)
 
 	ui.begin_container(
 		ctx,
-		ui.Style {
-			sizing_x = ui.sizing_grow(),
-			sizing_y = ui.sizing_grow(),
-			padding = ui.padding_all(10),
-			layout_direction = .Top_To_Bottom,
-		},
+		{width = ui.grow(), height = ui.grow(), padding = 10, direction = .Column},
 		name = "scroll_box_1",
 	)
 
 	horizontal_boxes_wrapper_comm := ui.begin_container(
 		ctx,
-		ui.Style {
-			sizing_x = ui.sizing_grow(),
-			sizing_y = ui.sizing_grow(),
-			background_fill = base.Color{50, 50, 50, 255},
-			padding = ui.padding_all(10),
-			child_gap = 5,
-			layout_direction = .Left_To_Right,
+		{
+			width = ui.grow(),
+			height = ui.grow(),
+			bg = base.Color{50, 50, 50, 255},
+			padding = 10,
+			gap = 5,
+			direction = .Row,
 			scroll = {.X},
 		},
 		name = "horizontal_boxes_wrapper",
@@ -80,31 +75,19 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 
 	ui.container(
 		ctx,
-		ui.Style {
-			sizing_x = ui.sizing_percent(0.5),
-			sizing_y = ui.sizing_percent(1.0),
-			background_fill = base.Color{255, 50, 50, 255},
-		},
+		{width = ui.pct(0.5), height = ui.pct(1.0), bg = base.Color{255, 50, 50, 255}},
 		name = "horizontal_box_1",
 	)
 
 	ui.container(
 		ctx,
-		ui.Style {
-			sizing_x = ui.sizing_percent(0.5),
-			sizing_y = ui.sizing_percent(1.0),
-			background_fill = base.Color{50, 255, 50, 255},
-		},
+		{width = ui.pct(0.5), height = ui.pct(1.0), bg = base.Color{50, 255, 50, 255}},
 		name = "horizontal_box_2",
 	)
 
 	ui.container(
 		ctx,
-		ui.Style {
-			sizing_x = ui.sizing_percent(0.5),
-			sizing_y = ui.sizing_percent(1.0),
-			background_fill = base.Color{50, 50, 255, 255},
-		},
+		{width = ui.pct(0.5), height = ui.pct(1.0), bg = base.Color{50, 50, 255, 255}},
 		name = "horizontal_box_3",
 	)
 
@@ -127,24 +110,19 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 
 	ui.begin_container(
 		ctx,
-		ui.Style {
-			sizing_x = ui.sizing_grow(),
-			sizing_y = ui.sizing_grow(),
-			padding = ui.padding_all(10),
-			layout_direction = .Top_To_Bottom,
-		},
+		{width = ui.grow(), height = ui.grow(), padding = 10, direction = .Column},
 		name = "scroll_box_2",
 	)
 
 	vertical_boxes_wrapper_comm := ui.begin_container(
 		ctx,
-		ui.Style {
-			sizing_x = ui.sizing_grow(),
-			sizing_y = ui.sizing_grow(),
-			padding = ui.padding_all(10),
-			child_gap = 5,
-			background_fill = base.Color{50, 50, 50, 255},
-			layout_direction = .Top_To_Bottom,
+		{
+			width = ui.grow(),
+			height = ui.grow(),
+			padding = 10,
+			gap = 5,
+			bg = base.Color{50, 50, 50, 255},
+			direction = .Column,
 			scroll = {.Y},
 		},
 		name = "vertical_boxes_wrapper",
@@ -152,31 +130,19 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 
 	ui.container(
 		ctx,
-		ui.Style {
-			sizing_x = ui.sizing_percent(1.0),
-			sizing_y = ui.sizing_percent(0.5),
-			background_fill = base.Color{255, 50, 50, 255},
-		},
+		{width = ui.pct(1.0), height = ui.pct(0.5), bg = base.Color{255, 50, 50, 255}},
 		name = "vertical_box_1",
 	)
 
 	ui.container(
 		ctx,
-		ui.Style {
-			sizing_x = ui.sizing_percent(1.0),
-			sizing_y = ui.sizing_percent(0.5),
-			background_fill = base.Color{50, 255, 50, 255},
-		},
+		{width = ui.pct(1.0), height = ui.pct(0.5), bg = base.Color{50, 255, 50, 255}},
 		name = "vertical_box_2",
 	)
 
 	ui.container(
 		ctx,
-		ui.Style {
-			sizing_x = ui.sizing_percent(1.0),
-			sizing_y = ui.sizing_percent(0.5),
-			background_fill = base.Color{50, 50, 255, 255},
-		},
+		{width = ui.pct(1.0), height = ui.pct(0.5), bg = base.Color{50, 50, 255, 255}},
 		name = "vertical_box_3",
 	)
 

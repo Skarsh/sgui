@@ -29,13 +29,13 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 
 	ui.begin_container(
 		ctx,
-		ui.Style {
-			sizing_x = ui.sizing_percent(1.0),
-			sizing_y = ui.sizing_percent(1.0),
-			layout_direction = .Top_To_Bottom,
-			padding = ui.padding_all(24),
-			child_gap = 16,
-			background_fill = WINDOW_BG,
+		{
+			width = ui.pct(1.0),
+			height = ui.pct(1.0),
+			direction = .Column,
+			padding = 24,
+			gap = 16,
+			bg = WINDOW_BG,
 		},
 		name = "main_container",
 	)
@@ -44,33 +44,29 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 	ui.text(
 		ctx,
 		"1. Border layering: coral/amber background borders should stay BEHIND the blue popup",
-		ui.Style{text_fill = TEXT_MUTED},
+		{text_color = TEXT_MUTED},
 		name = "section1_label",
 	)
 
 	ui.begin_container(
 		ctx,
-		ui.Style {
-			sizing_x = ui.sizing_grow(),
-			sizing_y = ui.sizing_fixed(250),
-			layout_direction = .Top_To_Bottom,
-		},
+		{width = ui.grow(), height = 250, direction = .Column},
 		name = "layered_area",
 	)
 
 	// Back layer: bordered container with full-bleed bordered children
 	ui.begin_container(
 		ctx,
-		ui.Style {
-			sizing_x = ui.sizing_grow(),
-			sizing_y = ui.sizing_grow(),
-			layout_direction = .Top_To_Bottom,
-			padding = ui.padding_all(4),
-			child_gap = 10,
-			background_fill = PANEL_BG,
-			border = ui.border_all(4),
-			border_fill = CORAL_BORDER,
-			border_radius = ui.border_radius_all(8),
+		{
+			width = ui.grow(),
+			height = ui.grow(),
+			direction = .Column,
+			padding = 4,
+			gap = 10,
+			bg = PANEL_BG,
+			border = 4,
+			border_color = CORAL_BORDER,
+			radius = 8,
 			scroll = {.Y},
 		},
 		name = "bg_panel",
@@ -81,13 +77,13 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 		_ = ui.button(
 			ctx,
 			"Bordered Background Button",
-			ui.Style {
-				sizing_x = ui.sizing_grow(),
-				sizing_y = ui.sizing_fixed(64),
-				background_fill = BTN_BG,
-				border = ui.border_all(2),
-				border_fill = AMBER_BORDER,
-				border_radius = ui.border_radius_all(6),
+			{
+				width = ui.grow(),
+				height = 64,
+				bg = BTN_BG,
+				border = 2,
+				border_color = AMBER_BORDER,
+				radius = 6,
 			},
 			name = "bg_btn",
 		)
@@ -99,28 +95,27 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 	// Front layer: anchored opaque popup overlapping the bordered background
 	ui.begin_container(
 		ctx,
-		ui.Style {
-			position_mode = .Anchored,
-			alignment_x = .Center,
-			alignment_y = .Center,
-			sizing_x = ui.sizing_fixed(380),
-			sizing_y = ui.sizing_fixed(160),
-			layout_direction = .Top_To_Bottom,
-			padding = ui.padding_all(20),
-			child_gap = 10,
-			background_fill = POPUP_BG,
-			border = ui.border_all(3),
-			border_fill = CYAN_BORDER,
-			border_radius = ui.border_radius_all(12),
+		{
+			position = .Anchored,
+			align = {.Center, .Center},
+			width = 380,
+			height = 160,
+			direction = .Column,
+			padding = 20,
+			gap = 10,
+			bg = POPUP_BG,
+			border = 3,
+			border_color = CYAN_BORDER,
+			radius = 12,
 		},
 		name = "popup_panel",
 	)
 
-	ui.text(ctx, "Front Popup Panel", ui.Style{text_fill = TEXT_PRIMARY}, name = "popup_title")
+	ui.text(ctx, "Front Popup Panel", {text_color = TEXT_PRIMARY}, name = "popup_title")
 	ui.text(
 		ctx,
 		"Background borders should not bleed over this box.",
-		ui.Style{sizing_x = ui.sizing_grow(), text_fill = TEXT_MUTED},
+		{width = ui.grow(), text_color = TEXT_MUTED},
 		name = "popup_desc",
 	)
 
@@ -131,41 +126,35 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 	ui.text(
 		ctx,
 		"2. Per-corner border_radius: rounded corners should match each label",
-		ui.Style{text_fill = TEXT_MUTED},
+		{text_color = TEXT_MUTED},
 		name = "section2_label",
 	)
 
 	ui.begin_container(
 		ctx,
-		ui.Style {
-			sizing_x = ui.sizing_grow(),
-			sizing_y = ui.sizing_grow(),
-			layout_direction = .Left_To_Right,
-			child_gap = 20,
-		},
+		{width = ui.grow(), height = ui.grow(), direction = .Row, gap = 20},
 		name = "radius_row",
 	)
 
 	// Card A: Top rounded only
 	ui.begin_container(
 		ctx,
-		ui.Style {
-			sizing_x = ui.sizing_grow(),
-			sizing_y = ui.sizing_grow(),
-			alignment_x = .Center,
-			alignment_y = .Center,
-			padding = ui.padding_all(16),
-			background_fill = CARD_BG,
-			border = ui.border_all(3),
-			border_fill = CYAN_BORDER,
-			border_radius = ui.border_radius_tb(28, 0),
+		{
+			width = ui.grow(),
+			height = ui.grow(),
+			align = {.Center, .Center},
+			padding = 16,
+			bg = CARD_BG,
+			border = 3,
+			border_color = CYAN_BORDER,
+			radius = ui.corners_tb(28, 0),
 		},
 		name = "top_rounded",
 	)
 	ui.text(
 		ctx,
 		"TOP rounded\n(28, 28, 0, 0)",
-		ui.Style{text_alignment_x = .Center, text_fill = TEXT_PRIMARY},
+		{text_align = {x = .Center}, text_color = TEXT_PRIMARY},
 		name = "top_rounded_text",
 	)
 	ui.end_container(ctx)
@@ -173,23 +162,22 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 	// Card B: Bottom rounded only
 	ui.begin_container(
 		ctx,
-		ui.Style {
-			sizing_x = ui.sizing_grow(),
-			sizing_y = ui.sizing_grow(),
-			alignment_x = .Center,
-			alignment_y = .Center,
-			padding = ui.padding_all(16),
-			background_fill = CARD_BG,
-			border = ui.border_all(3),
-			border_fill = CYAN_BORDER,
-			border_radius = ui.border_radius_tb(0, 28),
+		{
+			width = ui.grow(),
+			height = ui.grow(),
+			align = {.Center, .Center},
+			padding = 16,
+			bg = CARD_BG,
+			border = 3,
+			border_color = CYAN_BORDER,
+			radius = ui.corners_tb(0, 28),
 		},
 		name = "bottom_rounded",
 	)
 	ui.text(
 		ctx,
 		"BOTTOM rounded\n(0, 0, 28, 28)",
-		ui.Style{text_alignment_x = .Center, text_fill = TEXT_PRIMARY},
+		{text_align = {x = .Center}, text_color = TEXT_PRIMARY},
 		name = "bottom_rounded_text",
 	)
 	ui.end_container(ctx)
@@ -197,23 +185,22 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 	// Card C: Top-left only
 	ui.begin_container(
 		ctx,
-		ui.Style {
-			sizing_x = ui.sizing_grow(),
-			sizing_y = ui.sizing_grow(),
-			alignment_x = .Center,
-			alignment_y = .Center,
-			padding = ui.padding_all(16),
-			background_fill = CARD_BG,
-			border = ui.border_all(3),
-			border_fill = CYAN_BORDER,
-			border_radius = ui.border_radius(32, 0, 0, 0),
+		{
+			width = ui.grow(),
+			height = ui.grow(),
+			align = {.Center, .Center},
+			padding = 16,
+			bg = CARD_BG,
+			border = 3,
+			border_color = CYAN_BORDER,
+			radius = ui.corners(32, 0, 0, 0),
 		},
 		name = "tl_rounded",
 	)
 	ui.text(
 		ctx,
 		"TOP-LEFT only\n(32, 0, 0, 0)",
-		ui.Style{text_alignment_x = .Center, text_fill = TEXT_PRIMARY},
+		{text_align = {x = .Center}, text_color = TEXT_PRIMARY},
 		name = "tl_rounded_text",
 	)
 	ui.end_container(ctx)

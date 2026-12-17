@@ -50,14 +50,13 @@ task_row :: proc(ctx: ^ui.Context, task: ^Task, idx: int, scratch: mem.Allocator
 
 	ui.begin_container(
 		ctx,
-		ui.Style {
-			sizing_x = ui.sizing_grow(),
-			sizing_y = ui.sizing_fit(),
-			layout_direction = ui.Layout_Direction.Left_To_Right,
-			alignment_y = base.Alignment_Y.Center,
-			child_gap = 10,
-			padding = ui.padding_all(5),
-			background_fill = ROW_BG,
+		{
+			width = ui.grow(),
+			direction = .Row,
+			align = {y = .Center},
+			gap = 10,
+			padding = 5,
+			bg = ROW_BG,
 		},
 		name = fmt.aprintf("task_row_%d", idx, allocator = scratch),
 	)
@@ -70,11 +69,7 @@ task_row :: proc(ctx: ^ui.Context, task: ^Task, idx: int, scratch: mem.Allocator
 		ctx,
 		&task.completed,
 		ui.Shape_Data{ui.Shape_Kind.Checkmark, base.fill_color(255, 255, 255), 2.0},
-		ui.Style {
-			sizing_x = ui.sizing_fixed(36),
-			sizing_y = ui.sizing_fixed(36),
-			background_fill = current_checkbox_color,
-		},
+		{width = 36, height = 36, bg = current_checkbox_color},
 		name = fmt.aprintf("tasks_checkbox_%d", idx, allocator = scratch),
 	)
 
@@ -84,11 +79,11 @@ task_row :: proc(ctx: ^ui.Context, task: ^Task, idx: int, scratch: mem.Allocator
 	ui.text(
 		ctx,
 		task.text,
-		ui.Style {
-			sizing_x = ui.sizing_grow(),
-			alignment_y = base.Alignment_Y.Center,
-			text_alignment_y = base.Alignment_Y.Center,
-			text_fill = task_text_color,
+		{
+			width = ui.grow(),
+			align = {y = .Center},
+			text_align = {y = .Center},
+			text_color = task_text_color,
 		},
 		name = fmt.aprintf("task_text_%d", idx, allocator = scratch),
 	)
@@ -97,12 +92,7 @@ task_row :: proc(ctx: ^ui.Context, task: ^Task, idx: int, scratch: mem.Allocator
 	delete_comm := ui.button(
 		ctx,
 		"Delete",
-		ui.Style {
-			sizing_x = ui.sizing_fit(),
-			sizing_y = ui.sizing_fit(),
-			border_radius = ui.border_radius_all(3.0),
-			background_fill = DELETE_BUTTON_COLOR,
-		},
+		{radius = 3.0, bg = DELETE_BUTTON_COLOR},
 		name = fmt.aprintf("task_delete_button_%d", idx, allocator = scratch),
 	)
 
@@ -113,18 +103,17 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 	ui.begin(ctx)
 	free_all(data.scratch)
 	// --- Global Text Color Scope ---
-	ui.push_text_fill(ctx, TEXT_COLOR)
-	defer ui.pop_text_fill(ctx)
+	ui.push_text_color(ctx, TEXT_COLOR)
+	defer ui.pop_text_color(ctx)
 
 	// --- Main Panel (centered) ---
 	ui.begin_container(
 		ctx,
-		ui.Style {
-			sizing_x = ui.sizing_percent(1.0),
-			sizing_y = ui.sizing_percent(1.0),
-			alignment_x = base.Alignment_X.Center,
-			alignment_y = base.Alignment_Y.Center,
-			background_fill = WINDOW_BG,
+		{
+			width = ui.pct(1.0),
+			height = ui.pct(1.0),
+			align = {.Center, .Center},
+			bg = WINDOW_BG,
 		},
 		name = "main_panel",
 	)
@@ -132,14 +121,14 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 	// --- Inner content panel ---
 	ui.begin_container(
 		ctx,
-		ui.Style {
-			sizing_x = ui.sizing_percent(1.0),
-			sizing_y = ui.sizing_percent(1.0),
-			padding = ui.padding_all(25),
-			border_radius = ui.border_radius_all(10),
-			layout_direction = ui.Layout_Direction.Top_To_Bottom,
-			child_gap = 15,
-			background_fill = PANEL_BG,
+		{
+			width = ui.pct(1.0),
+			height = ui.pct(1.0),
+			padding = 25,
+			radius = 10,
+			direction = .Column,
+			gap = 15,
+			bg = PANEL_BG,
 		},
 		name = "panel",
 	)
@@ -147,26 +136,22 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 	ui.text(
 		ctx,
 		"Odin To-Do List",
-		ui.Style {
-			sizing_x = ui.sizing_grow(),
-			sizing_y = ui.sizing_grow(max = 50),
-			text_alignment_x = base.Alignment_X.Center,
-		},
+		{width = ui.grow(), height = ui.grow(max = 50), text_align = {x = .Center}},
 		name = "title",
 	)
 
 	// -- Task List Wrapper
 	ui.begin_container(
 		ctx,
-		ui.Style {
-			sizing_x = ui.sizing_grow(),
-			sizing_y = ui.sizing_fit(max = 350),
-			layout_direction = ui.Layout_Direction.Left_To_Right,
-			child_gap = 5,
-			border = ui.Border{top = 8, right = 7, bottom = 10, left = 5},
-			padding = ui.padding_all(5),
-			background_fill = base.fill_color(50, 50, 55),
-			border_fill = base.fill_color(100, 69, 69),
+		{
+			width = ui.grow(),
+			height = ui.fit(max = 350),
+			direction = .Row,
+			gap = 5,
+			border = ui.Box{top = 8, right = 7, bottom = 10, left = 5},
+			padding = 5,
+			bg = base.fill_color(50, 50, 55),
+			border_color = base.fill_color(100, 69, 69),
 		},
 		name = "task_list_wrapper",
 	)
@@ -175,12 +160,12 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 	task_list_name := "task_list"
 	task_list_comm := ui.begin_container(
 		ctx,
-		ui.Style {
-			sizing_x = ui.sizing_grow(),
-			sizing_y = ui.sizing_fit(max = 300),
-			layout_direction = ui.Layout_Direction.Top_To_Bottom,
-			child_gap = 8,
-			padding = ui.padding_all(10),
+		{
+			width = ui.grow(),
+			height = ui.fit(max = 300),
+			direction = .Column,
+			gap = 8,
+			padding = 10,
 			scroll = {.Y},
 		},
 		name = task_list_name,
@@ -203,12 +188,12 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 		ctx,
 		task_list_comm.element_ref,
 		.Y,
-		ui.Style {
-			sizing_x = ui.sizing_fixed(12),
-			sizing_y = ui.sizing_grow(),
-			border_radius = ui.border_radius_all(6.0),
-			background_fill = base.fill_color(0, 0, 0, 0),
-			position_mode = .Flow,
+		{
+			width = 12,
+			height = ui.grow(),
+			radius = 6.0,
+			bg = base.TRANSPARENT,
+			position = .Flow,
 		},
 		name = "task_list_scrollbar",
 	)
@@ -222,19 +207,14 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 	input_comm, add_button_comm: ui.Comm
 	ui.begin_container(
 		ctx,
-		ui.Style {
-			sizing_x = ui.sizing_grow(),
-			sizing_y = ui.sizing_fit(),
-			layout_direction = ui.Layout_Direction.Left_To_Right,
-			child_gap = 10,
-		},
+		{width = ui.grow(), direction = .Row, gap = 10},
 		name = "add_task_panel",
 	)
 	// --- Text Input field ---
 	input_comm = ui.text_input(
 		ctx,
 		&data.new_task_buf,
-		style = ui.Style{background_fill = ITEM_BG},
+		style = {bg = ITEM_BG},
 		name = "new_task_input",
 	)
 
@@ -242,7 +222,7 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 	add_button_comm = ui.button(
 		ctx,
 		"Add",
-		ui.Style{background_fill = ADD_BUTTON_COLOR},
+		{bg = ADD_BUTTON_COLOR},
 		name = "add_task_button",
 	)
 
