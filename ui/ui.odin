@@ -117,13 +117,7 @@ init :: proc(
 	ctx.elements = new(UI_Elements, persistent_allocator)
 	init_ui_elements(ctx.elements)
 
-	ts_err := textpkg.init_text_system(
-		&ctx.text_system,
-		text_measurement^,
-		font_configs,
-		persistent_allocator,
-	)
-	assert(ts_err == .None)
+	textpkg.init_text_system(&ctx.text_system, text_measurement^, font_configs)
 
 	// Split text_cache_mem 80/20 between shape and wrap arenas.
 	shape_bytes := len(text_cache_mem) * 4 / 5
@@ -139,9 +133,6 @@ window_resize :: proc(ctx: ^Context, window_size: base.Vector2i32) {
 }
 
 deinit :: proc(ctx: ^Context) {
-	// Deinit text system
-	textpkg.deinit_text_system(&ctx.text_system, ctx.persistent_allocator)
-
 	// TODO(Thomas): The elements should probably be statically allocated and provided by the user
 	// so this is just temporary while refactoring to LAOTs is being done.
 	iter := make_element_iterator(ctx.elements)

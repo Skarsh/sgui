@@ -160,8 +160,7 @@ check_layout :: proc(
 	loc := #caller_location,
 ) {
 	ts: Text_System
-	ts_alloc_err := init_text_system(&ts, measurement, {{"", 0, nil}}, context.temp_allocator)
-	assert(ts_alloc_err == .None)
+	init_text_system(&ts, measurement, {{"", 0, nil}})
 
 	params := Text_Layout_Params {
 		available_width = available_width,
@@ -208,8 +207,7 @@ check_shape_and_rewrap :: proc(
 	loc := #caller_location,
 ) {
 	ts: Text_System
-	ts_alloc_err := init_text_system(&ts, measurement, {{"", 0, nil}}, context.temp_allocator)
-	assert(ts_alloc_err == .None)
+	init_text_system(&ts, measurement, {{"", 0, nil}})
 
 	shaped, shape_err := shape_text(
 		&ts,
@@ -347,8 +345,39 @@ test_shape_once_and_rewrap :: proc(t: ^testing.T) {
 	)
 	check_shape_and_rewrap(
 		t,
+		"æøå",
+		{30, 10},
+		{{width = 100, wrap_mode = .Wrap, expected_rows = {"æøå"}}},
+	)
+	check_shape_and_rewrap(
+		t,
 		"",
 		{0, 0},
 		{{width = 100, wrap_mode = .Wrap, expected_rows = {}}},
 	)
+}
+
+@(test)
+test_text_system_retains_font_user_data :: proc(t: ^testing.T) {
+	measure_by_user_data :: proc(_: rune, user_data: rawptr) -> Codepoint_Metrics {
+		return {width = (cast(^f32)user_data)^}
+	}
+
+	make_ts :: proc(width: ^f32) -> Text_System {
+		// Stack-local font_configs slice goes out of scope when make_ts returns.
+		ts: Text_System
+		init_text_system(
+			&ts,
+			{
+				font_metrics_proc      = mock_font_metrics_proc,
+				measure_codepoint_proc = measure_by_user_data,
+			},
+			{{"", 0, width}},
+		)
+		return ts
+	}
+
+	width: f32 = 12
+	ts := make_ts(&width)
+	testing.expect_value(t, glyph_metrics(&ts, 0, 'æ'), Codepoint_Metrics{width = 12})
 }

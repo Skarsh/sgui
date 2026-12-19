@@ -1,100 +1,55 @@
 package text
 
+import "core:container/small_array"
+
 import "../base"
 
-import "core:mem"
+MAX_FONTS :: 32
 
-ASCII_TABLE_LEN :: 128
-
-Text_System :: struct {
-	measurement:  Text_Measurement,
-	fonts:        []Font_Cache,
-	font_configs: []base.Font_Config,
+Font_Entry :: struct {
+	metrics:   Font_Metrics,
+	user_data: rawptr,
 }
 
-@(require_results)
+Text_System :: struct {
+	measurement: Text_Measurement,
+	fonts:       small_array.Small_Array(MAX_FONTS, Font_Entry),
+}
+
 init_text_system :: proc(
 	ts: ^Text_System,
 	measurement: Text_Measurement,
 	font_configs: []base.Font_Config,
-	allocator: mem.Allocator,
-) -> mem.Allocator_Error {
+) {
 	assert(measurement.font_metrics_proc != nil)
 	assert(measurement.measure_codepoint_proc != nil)
+	assert(len(font_configs) <= MAX_FONTS)
 
-	ts.measurement = measurement
-	ts.fonts = make([]Font_Cache, len(font_configs), allocator) or_return
-	ts.font_configs = font_configs
-
-	for config, i in font_configs {
-		init_font_cache(&ts.fonts[i], measurement, config, allocator)
+	ts^ = {
+		measurement = measurement,
 	}
 
-	return nil
-}
-
-deinit_text_system :: proc(ts: ^Text_System, allocator: mem.Allocator) {
-	for &fc in ts.fonts {
-		delete(fc.extended)
-	}
-	delete(ts.fonts, allocator)
-}
-
-Font_Cache :: struct {
-	ascent:      f32,
-	descent:     f32,
-	line_height: f32,
-	ascii:       [ASCII_TABLE_LEN]Codepoint_Metrics,
-	extended:    map[rune]Codepoint_Metrics,
-}
-
-init_font_cache :: proc(
-	fc: ^Font_Cache,
-	measurement: Text_Measurement,
-	font_config: base.Font_Config,
-	allocator: mem.Allocator,
-) {
-	fc.extended = make(map[rune]Codepoint_Metrics, allocator)
-
-	vertical_metrics := measurement.font_metrics_proc(font_config.user_data)
-	fc.ascent = vertical_metrics.ascent
-	fc.descent = vertical_metrics.descent
-	fc.line_height = vertical_metrics.line_height
-
-	// TODO(Thomas): This works, but isn't this kind of a bit duplicate of the caching
-	// done in the backend? Wouldn't it make more sense if the measure proc just hit
-	// a cache there instead??
-	// fill ascii table
-	for i in 0 ..< ASCII_TABLE_LEN {
-		fc.ascii[i] = measurement.measure_codepoint_proc(rune(i), font_config.user_data)
+	for config in font_configs {
+		ok := small_array.push_back(
+			&ts.fonts,
+			Font_Entry {
+				metrics   = measurement.font_metrics_proc(config.user_data),
+				user_data = config.user_data,
+			},
+		)
+		assert(ok)
 	}
 }
 
 @(require_results)
 glyph_metrics :: proc(ts: ^Text_System, font_id: int, r: rune) -> Codepoint_Metrics {
-
-	assert(font_id >= 0 && font_id < len(ts.fonts), "font_id is out of range")
-	fc := &ts.fonts[font_id]
-	if r >= 0 && r < ASCII_TABLE_LEN {
-		return fc.ascii[r]
-	}
-
-	if m, found := fc.extended[r]; found {
-		return m
-	}
-
-	m := ts.measurement.measure_codepoint_proc(r, ts.font_configs[font_id].user_data)
-	fc.extended[r] = m
-
-	return m
+	assert(font_id >= 0 && font_id < small_array.len(ts.fonts), "font_id is out of range")
+	font := small_array.get(ts.fonts, font_id)
+	return ts.measurement.measure_codepoint_proc(r, font.user_data)
 }
 
 @(require_results)
-font_line_height :: proc(ts: ^Text_System, font_id: int) -> (line_height: f32, ok: bool) {
-	if font_id >= 0 && font_id < len(ts.fonts) {
-		fc := &ts.fonts[font_id]
-		line_height = fc.line_height
-		ok = true
-	}
-	return
+font_line_height :: proc(ts: ^Text_System, font_id: int) -> f32 {
+	assert(font_id >= 0 && font_id < small_array.len(ts.fonts), "font_id is out of range")
+	return small_array.get(ts.fonts, font_id).metrics.line_height
 }

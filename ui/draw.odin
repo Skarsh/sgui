@@ -203,12 +203,7 @@ draw_element :: proc(ctx: ^Context, ref: UI_Element_Ref) {
 			// This works, but maybe there is a cleaner solution, something
 			// like paragraphs always producing one row, even if it's empty??
 			if len(text_layout.rows) == 0 {
-				caret_height_ok: bool
-				caret_height, caret_height_ok = textpkg.font_line_height(
-					&ctx.text_system,
-					elem.config.layout.font_id,
-				)
-				assert(caret_height_ok)
+				caret_height = textpkg.font_line_height(&ctx.text_system, elem.config.layout.font_id)
 				caret_pos.y -= caret_height / 2
 			}
 

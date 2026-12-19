@@ -484,8 +484,7 @@ shape_text :: proc(
 	shaped: Shaped_Text,
 	alloc_err: mem.Allocator_Error,
 ) {
-	line_height, line_height_ok := font_line_height(ts, font_id)
-	assert(line_height_ok)
+	line_height := font_line_height(ts, font_id)
 
 	paragraph_count := count_paragraphs(text)
 	paragraphs: []Paragraph
