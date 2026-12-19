@@ -25,36 +25,17 @@ mock_text_measurement :: Text_Measurement {
 	measure_codepoint_proc = mock_measure_codepoint_proc,
 }
 
-// Lays out text and verifies the resulting row strings, glyph ranges, positions,
-// content/advance widths, and overall layout size.
 @(private = "file")
-check_layout :: proc(
+expect_text_layout :: proc(
 	t: ^testing.T,
 	text: string,
 	available_width: f32,
 	wrap_mode: Text_Wrap_Mode,
+	layout: Text_Layout,
 	expected_rows: []string,
-	measurement := mock_text_measurement,
+	measurement: Text_Measurement,
 	loc := #caller_location,
 ) {
-	ts: Text_System
-	ts_alloc_err := init_text_system(&ts, measurement, {{"", 0, nil}}, context.temp_allocator)
-	assert(ts_alloc_err == .None)
-
-	params := Text_Layout_Params {
-		available_width = available_width,
-		font_id         = MOCK_FONT_ID,
-		wrap_mode       = wrap_mode,
-	}
-	layout, alloc_err := layout_text(
-		&ts,
-		text,
-		params,
-		context.temp_allocator,
-		context.temp_allocator,
-	)
-	assert(alloc_err == .None)
-
 	if !testing.expectf(
 		t,
 		len(layout.rows) == len(expected_rows),
@@ -166,6 +147,103 @@ check_layout :: proc(
 	)
 }
 
+// Lays out text and verifies the resulting row strings, glyph ranges, positions,
+// content/advance widths, and overall layout size.
+@(private = "file")
+check_layout :: proc(
+	t: ^testing.T,
+	text: string,
+	available_width: f32,
+	wrap_mode: Text_Wrap_Mode,
+	expected_rows: []string,
+	measurement := mock_text_measurement,
+	loc := #caller_location,
+) {
+	ts: Text_System
+	ts_alloc_err := init_text_system(&ts, measurement, {{"", 0, nil}}, context.temp_allocator)
+	assert(ts_alloc_err == .None)
+
+	params := Text_Layout_Params {
+		available_width = available_width,
+		font_id         = MOCK_FONT_ID,
+		wrap_mode       = wrap_mode,
+	}
+	layout, alloc_err := layout_text(
+		&ts,
+		text,
+		params,
+		context.temp_allocator,
+		context.temp_allocator,
+	)
+	assert(alloc_err == .None)
+
+	expect_text_layout(
+		t,
+		text,
+		available_width,
+		wrap_mode,
+		layout,
+		expected_rows,
+		measurement,
+		loc = loc,
+	)
+}
+
+@(private = "file")
+Wrap_Expectation :: struct {
+	width:         f32,
+	wrap_mode:     Text_Wrap_Mode,
+	expected_rows: []string,
+}
+
+// Shapes text once, checks intrinsic_size, then wraps that same Shaped_Text across
+// multiple width/wrap configurations.
+@(private = "file")
+check_shape_and_rewrap :: proc(
+	t: ^testing.T,
+	text: string,
+	expected_intrinsic: base.Vec2,
+	wraps: []Wrap_Expectation,
+	measurement := mock_text_measurement,
+	loc := #caller_location,
+) {
+	ts: Text_System
+	ts_alloc_err := init_text_system(&ts, measurement, {{"", 0, nil}}, context.temp_allocator)
+	assert(ts_alloc_err == .None)
+
+	shaped, shape_err := shape_text(
+		&ts,
+		text,
+		MOCK_FONT_ID,
+		context.allocator,
+		context.temp_allocator,
+	)
+	assert(shape_err == .None)
+	defer deinit_shaped_text(&shaped, context.allocator)
+	testing.expect_value(t, shaped.intrinsic_size, expected_intrinsic, loc = loc)
+
+	for w in wraps {
+		layout, wrap_err := wrap_shaped_text(
+			shaped,
+			{available_width = w.width, wrap_mode = w.wrap_mode},
+			context.allocator,
+			context.temp_allocator,
+		)
+		assert(wrap_err == .None)
+		defer delete(layout.rows, context.allocator)
+		expect_text_layout(
+			t,
+			text,
+			w.width,
+			w.wrap_mode,
+			layout,
+			w.expected_rows,
+			measurement,
+			loc = loc,
+		)
+	}
+}
+
 @(test)
 test_layout_text_no_wrapping_needed :: proc(t: ^testing.T) {
 	check_layout(t, "", 100, .Wrap, {})
@@ -244,4 +322,33 @@ test_layout_text_all_whitespace_row :: proc(t: ^testing.T) {
 test_layout_text_wrap_no_trailing_empty_row :: proc(t: ^testing.T) {
 	check_layout(t, "ab", 0, .Wrap, {"a", "b"})
 	check_layout(t, "abc ", 30, .Wrap, {"abc "})
+}
+
+@(test)
+test_shape_once_and_rewrap :: proc(t: ^testing.T) {
+	check_shape_and_rewrap(
+		t,
+		"one two three",
+		{130, 10},
+		{
+			{width = 100, wrap_mode = .Wrap, expected_rows = {"one two ", "three"}},
+			{width = 50, wrap_mode = .Wrap, expected_rows = {"one ", "two ", "three"}},
+			{width = 60, wrap_mode = .Truncate, expected_rows = {"one tw"}},
+		},
+	)
+	check_shape_and_rewrap(
+		t,
+		"One\nTwo",
+		{30, 20},
+		{
+			{width = 100, wrap_mode = .Wrap, expected_rows = {"One\n", "Two"}},
+			{width = 20, wrap_mode = .Truncate, expected_rows = {"On", "Tw"}},
+		},
+	)
+	check_shape_and_rewrap(
+		t,
+		"",
+		{0, 0},
+		{{width = 100, wrap_mode = .Wrap, expected_rows = {}}},
+	)
 }

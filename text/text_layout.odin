@@ -70,22 +70,48 @@ Text_Layout :: struct {
 	glyphs: []Glyph,
 }
 
+Shape_Params :: struct {
+	text_hash: u64,
+	font_id:   int,
+}
+
+Shaped_Text :: struct {
+	intrinsic_size:       base.Vec2,
+	line_height:          f32,
+	paragraphs:           []Paragraph,
+	glyphs:               []Glyph,
+	linebreak_candidates: []Linebreak_Candidate,
+}
+
+Wrap_Params :: struct {
+	available_width: f32,
+	alignment_x:     base.Alignment_X,
+	wrap_mode:       Text_Wrap_Mode,
+}
+
 deinit_text_layout :: proc(layout: ^Text_Layout, allocator: mem.Allocator) {
 	delete(layout.rows, allocator)
 	delete(layout.glyphs, allocator)
 	layout^ = {}
 }
 
-paragraph_segmentation :: proc(
-	text: string,
-	paragraphs: ^[dynamic]Paragraph,
-) -> mem.Allocator_Error {
-	if len(text) == 0 {
-		return nil
+@(require_results)
+count_paragraphs :: proc(text: string) -> (count: int) {
+	if len(text) > 0 {
+		count = 1
+		for b, i in transmute([]u8)text {
+			if b == '\n' && i + 1 < len(text) {
+				count += 1
+			}
+		}
 	}
+	return
+}
 
+paragraph_segmentation :: proc(text: string, paragraphs: []Paragraph) {
 	byte_pos := 0
 	start := 0
+	idx := 0
 	for byte_pos < len(text) {
 		r, width := utf8.decode_rune_in_string(text[byte_pos:])
 		assert(width > 0)
@@ -93,37 +119,39 @@ paragraph_segmentation :: proc(
 		byte_pos += width
 
 		if r == '\n' {
-			append(paragraphs, Paragraph{text_range = {start = start, end = byte_pos}}) or_return
+			paragraphs[idx] = Paragraph {
+				text_range = {start = start, end = byte_pos},
+			}
 			start = byte_pos
+			idx += 1
 		}
+
 	}
 
 	if start < byte_pos {
-		append(paragraphs, Paragraph{text_range = {start = start, end = len(text)}}) or_return
+		paragraphs[idx] = Paragraph {
+			text_range = {start = start, end = len(text)},
+		}
+		idx += 1
 	}
-	return nil
+	assert(idx == len(paragraphs))
 }
 
 
 // TODO(Thomas): Better name?
-style_analysis :: proc(
-	paragraphs: []Paragraph,
-	text_runs: ^[dynamic]Text_Run,
-) -> mem.Allocator_Error {
+style_analysis :: proc(paragraphs: []Paragraph, text_runs: []Text_Run) {
 	// TODO(Thomas): This looks a little dumb right now, but sets us up for being able
 	// to deal with multiple Text_Runs in a single paragraph later.
-	text_run_start := 0
-	text_run_end := 0
-	for &paragraph in paragraphs {
-		text_run_end += 1
-		append(text_runs, Text_Run{range = paragraph.text_range}) or_return
-		paragraph.text_run_range = base.Range {
-			start = text_run_start,
-			end   = text_run_end,
+	assert(len(text_runs) == len(paragraphs))
+	for &paragraph, i in paragraphs {
+		text_runs[i] = Text_Run {
+			range = paragraph.text_range,
 		}
-		text_run_start = text_run_end
+		paragraph.text_run_range = {
+			start = i,
+			end   = i + 1,
+		}
 	}
-	return nil
 }
 
 // TODO(Thomas): We won't really do anything here to begin with I think.
@@ -136,42 +164,67 @@ shaping :: proc(
 	text: string,
 	paragraphs: []Paragraph,
 	text_runs: []Text_Run,
-	glyphs: ^[dynamic]Glyph,
+	glyphs: []Glyph,
 	ts: ^Text_System,
 	font_id: int,
-) -> mem.Allocator_Error {
+) -> (
+	max_paragraph_width: f32,
+) {
 	glyph_start := 0
-	glyph_end := 0
+	glyph_idx := 0
 	for &paragraph in paragraphs {
+		paragraph_width: f32 = 0
 		runs := text_runs[paragraph.text_run_range.start:paragraph.text_run_range.end]
 		for run in runs {
 			sub := text[run.range.start:run.range.end]
 			// TODO(Thomas): We emit one glyph per rune here. Real shaping needs grapheme
 			// clusters and ligatures, where runes and glyphs are not one to one.
 			for r, i in sub {
-				glyph_end += 1
 
 				byte_start := run.range.start + i
 				byte_end := byte_start + utf8.rune_size(r)
 
 				codepoint_metrics := glyph_metrics(ts, font_id, r)
-				append(
-					glyphs,
-					Glyph {
-						codepoint = r,
-						byte_range = {start = byte_start, end = byte_end},
-						metrics = codepoint_metrics,
-					},
-				) or_return
+				glyphs[glyph_idx] = Glyph {
+					codepoint = r,
+					byte_range = {start = byte_start, end = byte_end},
+					metrics = codepoint_metrics,
+				}
+
+				paragraph_width += codepoint_metrics.width
+				glyph_idx += 1
 			}
 		}
+		max_paragraph_width = max(paragraph_width, max_paragraph_width)
 		paragraph.glyph_range = base.Range {
 			start = glyph_start,
-			end   = glyph_end,
+			end   = glyph_idx,
 		}
-		glyph_start = glyph_end
+		glyph_start = glyph_idx
 	}
-	return nil
+
+	assert(glyph_idx == len(glyphs))
+	return
+}
+
+@(private = "file")
+@(require_results)
+is_linebreak_candidate :: proc(r: rune) -> (kind: Linebreak_Kind, ok: bool) {
+	if unicode.is_white_space(r) {
+		return .Word, true
+	}
+	return {}, false
+}
+
+@(private = "file")
+@(require_results)
+count_linebreak_candidates :: proc(glyphs: []Glyph) -> (count: int) {
+	for glyph in glyphs {
+		if _, ok := is_linebreak_candidate(glyph.codepoint); ok {
+			count += 1
+		}
+	}
+	return
 }
 
 // TODO(Thomas): Implement other linebreak kinds too.
@@ -183,22 +236,24 @@ shaping :: proc(
 find_linebreak_candidates :: proc(
 	paragraphs: []Paragraph,
 	glyphs: []Glyph,
-	linebreak_candidates: ^[dynamic]Linebreak_Candidate,
-) -> mem.Allocator_Error {
+	linebreak_candidates: []Linebreak_Candidate,
+) {
 	glyph_idx := 0
+	idx := 0
 	for paragraph in paragraphs {
 		paragraph_glyphs := glyphs[paragraph.glyph_range.start:paragraph.glyph_range.end]
 		for glyph in paragraph_glyphs {
-			if unicode.is_white_space(glyph.codepoint) {
-				append(
-					linebreak_candidates,
-					Linebreak_Candidate{kind = .Word, glyph_idx = glyph_idx},
-				) or_return
+			if kind, ok := is_linebreak_candidate(glyph.codepoint); ok {
+				linebreak_candidates[idx] = Linebreak_Candidate {
+					kind      = kind,
+					glyph_idx = glyph_idx,
+				}
+				idx += 1
 			}
 			glyph_idx += 1
 		}
 	}
-	return nil
+	assert(idx == len(linebreak_candidates))
 }
 
 // Produces the content_width (the width of the visual content without trailing whitespace),
@@ -252,17 +307,21 @@ calc_aligned_row_x_pos :: proc(
 @(private = "file")
 DEFAULT_EPSILON :: 0.001
 
+@(require_results)
 layout_rows_unwrapped :: proc(
 	paragraphs: []Paragraph,
 	glyphs: []Glyph,
-	rows: ^[dynamic]Positioned_Row,
+	rows: []Positioned_Row,
 	available_width: f32,
 	line_height: f32,
 	alignment_x: base.Alignment_X,
 	text_wrap_mode: Text_Wrap_Mode,
 	epsilon: f32,
-) -> mem.Allocator_Error {
+) -> (
+	row_count: int,
+) {
 	line_height_offset: f32 = 0
+	row_count = 0
 	for paragraph in paragraphs {
 		row_range := paragraph.glyph_range
 
@@ -281,34 +340,36 @@ layout_rows_unwrapped :: proc(
 			base.slice_from_range(glyphs, row_range),
 		)
 		row_x := calc_aligned_row_x_pos(alignment_x, available_width, content_width)
-		append(
-			rows,
-			Positioned_Row {
-				pos = {row_x, line_height_offset},
-				size = {content_width, line_height},
-				advance_width = advance_width,
-				glyph_range = row_range,
-			},
-		) or_return
+		rows[row_count] = Positioned_Row {
+			pos           = {row_x, line_height_offset},
+			size          = {content_width, line_height},
+			advance_width = advance_width,
+			glyph_range   = row_range,
+		}
+		row_count += 1
 
 		line_height_offset += line_height
 	}
-	return nil
+	return
 }
 
+@(require_results)
 layout_rows_wrapped :: proc(
 	paragraphs: []Paragraph,
 	glyphs: []Glyph,
 	linebreak_candidates: []Linebreak_Candidate,
-	rows: ^[dynamic]Positioned_Row,
+	rows: []Positioned_Row,
 	available_width: f32,
 	line_height: f32,
 	alignment_x: base.Alignment_X,
 	epsilon: f32,
-) -> mem.Allocator_Error {
+) -> (
+	row_count: int,
+) {
 
 	candidate_cursor := 0
 	line_height_offset: f32 = 0
+	row_count = 0
 
 	for paragraph in paragraphs {
 		row_start := paragraph.glyph_range.start
@@ -347,15 +408,13 @@ layout_rows_wrapped :: proc(
 				)
 
 				row_x := calc_aligned_row_x_pos(alignment_x, available_width, content_width)
-				append(
-					rows,
-					Positioned_Row {
-						pos = {row_x, line_height_offset},
-						size = {content_width, line_height},
-						advance_width = advance_width,
-						glyph_range = {start = row_start, end = break_at_idx + 1},
-					},
-				) or_return
+				rows[row_count] = Positioned_Row {
+					pos = {row_x, line_height_offset},
+					size = {content_width, line_height},
+					advance_width = advance_width,
+					glyph_range = {start = row_start, end = break_at_idx + 1},
+				}
+				row_count += 1
 
 				row_start = break_at_idx + 1
 				line_height_offset += line_height
@@ -369,43 +428,42 @@ layout_rows_wrapped :: proc(
 			}
 		}
 
-
 		if row_start < paragraph.glyph_range.end {
 			content_width, advance_width := measure_row_widths(
 				glyphs[row_start:paragraph.glyph_range.end],
 			)
 
 			row_x := calc_aligned_row_x_pos(alignment_x, available_width, content_width)
-			append(
-				rows,
-				Positioned_Row {
-					pos = {row_x, line_height_offset},
-					size = {content_width, line_height},
-					advance_width = advance_width,
-					glyph_range = {start = row_start, end = paragraph.glyph_range.end},
-				},
-			) or_return
+			rows[row_count] = Positioned_Row {
+				pos = {row_x, line_height_offset},
+				size = {content_width, line_height},
+				advance_width = advance_width,
+				glyph_range = {start = row_start, end = paragraph.glyph_range.end},
+			}
+			row_count += 1
 			line_height_offset += line_height
 		}
-
 	}
-	return nil
+	return
 }
 
+@(require_results)
 layout_rows :: proc(
 	paragraphs: []Paragraph,
 	glyphs: []Glyph,
 	linebreak_candidates: []Linebreak_Candidate,
-	rows: ^[dynamic]Positioned_Row,
+	rows: []Positioned_Row,
 	available_width: f32,
 	line_height: f32,
 	alignment_x: base.Alignment_X,
 	text_wrap_mode: Text_Wrap_Mode,
 	epsilon: f32 = DEFAULT_EPSILON,
-) -> mem.Allocator_Error {
+) -> (
+	row_count: int,
+) {
 	switch text_wrap_mode {
 	case .None, .Truncate:
-		layout_rows_unwrapped(
+		row_count = layout_rows_unwrapped(
 			paragraphs,
 			glyphs,
 			rows,
@@ -414,9 +472,9 @@ layout_rows :: proc(
 			alignment_x,
 			text_wrap_mode,
 			epsilon,
-		) or_return
+		)
 	case .Wrap:
-		layout_rows_wrapped(
+		row_count = layout_rows_wrapped(
 			paragraphs,
 			glyphs,
 			linebreak_candidates,
@@ -425,9 +483,9 @@ layout_rows :: proc(
 			line_height,
 			alignment_x,
 			epsilon,
-		) or_return
+		)
 	}
-	return nil
+	return
 }
 
 Text_Layout_Params :: struct {
@@ -443,14 +501,115 @@ Text_Layout_Cache_Entry :: struct {
 	layout:    Text_Layout,
 }
 
+deinit_shaped_text :: proc(shaped: ^Shaped_Text, allocator: mem.Allocator) {
+	delete(shaped.paragraphs, allocator)
+	delete(shaped.glyphs, allocator)
+	delete(shaped.linebreak_candidates, allocator)
+	shaped^ = {}
+}
 
-// TODO(Thomas): We need to think about good allocation strategies here,
-// can we get away with an arena, e.g. the frame arena?
-// TODO(Thomas): Too much allocation going on here would like to have pre-allocated, upper bounded
-// arrays come in instead maybe?
-// Don't return an instance of Text_Layout here? Take in ^Text_Layout instead?
-// It holds a slice into the rows, which is allocated by the passed in allocator,
-// so that lifetime needs to be made explicit and obvious at least.
+@(require_results)
+shape_text :: proc(
+	ts: ^Text_System,
+	text: string,
+	font_id: int,
+	allocator: mem.Allocator,
+	scratch_allocator: mem.Allocator,
+) -> (
+	shaped: Shaped_Text,
+	alloc_err: mem.Allocator_Error,
+) {
+	line_height, line_height_ok := font_line_height(ts, font_id)
+	assert(line_height_ok)
+
+	paragraph_count := count_paragraphs(text)
+	paragraphs: []Paragraph
+	if paragraph_count > 0 {
+		paragraphs = make([]Paragraph, paragraph_count, allocator) or_return
+	}
+	defer if alloc_err != .None {
+		delete(paragraphs, allocator)
+	}
+	paragraph_segmentation(text, paragraphs)
+
+	text_runs: []Text_Run
+	if paragraph_count > 0 {
+		text_runs = make([]Text_Run, paragraph_count, scratch_allocator) or_return
+	}
+	style_analysis(paragraphs, text_runs)
+
+	glyphs: []Glyph
+	rune_count := utf8.rune_count_in_string(text)
+	if rune_count > 0 {
+		glyphs = make([]Glyph, rune_count, allocator) or_return
+	}
+	defer if alloc_err != .None {
+		delete(glyphs, allocator)
+	}
+
+	bidi_analysis()
+
+	max_paragraph_width := shaping(text, paragraphs, text_runs, glyphs, ts, font_id)
+
+	candidate_count := count_linebreak_candidates(glyphs)
+	linebreak_candidates: []Linebreak_Candidate
+	if candidate_count > 0 {
+		linebreak_candidates = make([]Linebreak_Candidate, candidate_count, allocator) or_return
+	}
+	find_linebreak_candidates(paragraphs, glyphs, linebreak_candidates)
+
+	intrinsic_size := base.Vec2{max_paragraph_width, f32(len(paragraphs)) * line_height}
+	return Shaped_Text {
+			intrinsic_size = intrinsic_size,
+			line_height = line_height,
+			paragraphs = paragraphs,
+			glyphs = glyphs,
+			linebreak_candidates = linebreak_candidates,
+		},
+		nil
+}
+
+@(require_results)
+wrap_shaped_text :: proc(
+	shaped: Shaped_Text,
+	params: Wrap_Params,
+	allocator: mem.Allocator,
+	scratch_allocator: mem.Allocator,
+) -> (
+	layout: Text_Layout,
+	alloc_err: mem.Allocator_Error,
+) {
+	rows: []Positioned_Row
+	if len(shaped.glyphs) > 0 {
+		rows_scratch := make([]Positioned_Row, len(shaped.glyphs), scratch_allocator) or_return
+		row_count := layout_rows(
+			shaped.paragraphs,
+			shaped.glyphs,
+			shaped.linebreak_candidates,
+			rows_scratch,
+			params.available_width,
+			shaped.line_height,
+			params.alignment_x,
+			params.wrap_mode,
+		)
+		if row_count > 0 {
+			if allocator == scratch_allocator {
+				rows = rows_scratch[:row_count]
+			} else {
+				rows = make([]Positioned_Row, row_count, allocator) or_return
+				copy(rows, rows_scratch[:row_count])
+			}
+		}
+	}
+
+	layout_size := base.Vec2{}
+	for row in rows {
+		layout_size.x = max(layout_size.x, row.size.x)
+		layout_size.y += row.size.y
+	}
+	return Text_Layout{size = layout_size, rows = rows, glyphs = shaped.glyphs}, nil
+}
+
 layout_text :: proc(
 	ts: ^Text_System,
 	text: string,
@@ -461,55 +620,22 @@ layout_text :: proc(
 	layout: Text_Layout,
 	alloc_err: mem.Allocator_Error,
 ) {
-
-	// Minimal pipeline for now
-	paragraphs := make([dynamic]Paragraph, frame_allocator) or_return
-	paragraph_segmentation(text, &paragraphs) or_return
-
-	text_runs := make([dynamic]Text_Run, frame_allocator) or_return
-	style_analysis(paragraphs[:], &text_runs) or_return
-
-	glyphs := make([dynamic]Glyph, persistent_allocator) or_return
-	defer if alloc_err != .None {
-		delete(glyphs)
+	shaped := shape_text(ts, text, params.font_id, persistent_allocator, frame_allocator) or_return
+	defer {
+		delete(shaped.paragraphs, persistent_allocator)
+		delete(shaped.linebreak_candidates, persistent_allocator)
+		if alloc_err != .None {
+			delete(shaped.glyphs, persistent_allocator)
+		}
 	}
 
-	// TODO(Thomas): Missing passing / retrieving right data types to/from bidi_analysis
-	bidi_analysis()
-
-	shaping(text, paragraphs[:], text_runs[:], &glyphs, ts, params.font_id) or_return
-
-	// TODO(Thomas): This should probably be done before shaping and on grapheme clusters
-	// and not on glyphs
-	linebreak_candidates := make([dynamic]Linebreak_Candidate, frame_allocator) or_return
-	find_linebreak_candidates(paragraphs[:], glyphs[:], &linebreak_candidates) or_return
-
-	rows := make([dynamic]Positioned_Row, persistent_allocator) or_return
-	defer if alloc_err != .None {
-		delete(rows)
+	wrap_params := Wrap_Params {
+		available_width = params.available_width,
+		alignment_x     = params.alignment_x,
+		wrap_mode       = params.wrap_mode,
 	}
-	// TODO(Thomas): Do more error handling here if line height is not ok?
-	line_height, line_height_ok := font_line_height(ts, params.font_id)
-	assert(line_height_ok)
-	layout_rows(
-		paragraphs[:],
-		glyphs[:],
-		linebreak_candidates[:],
-		&rows,
-		params.available_width,
-		line_height,
-		params.alignment_x,
-		params.wrap_mode,
-	) or_return
-
-	// TODO(Thomas): This could be done in layout_rows instead so we don't have
-	// to iterate over the rows again here.
-	layout_size := base.Vec2{}
-	for row in rows {
-		layout_size.x = max(layout_size.x, row.size.x)
-		layout_size.y += row.size.y
-	}
-	return Text_Layout{size = layout_size, rows = rows[:], glyphs = glyphs[:]}, nil
+	layout, alloc_err = wrap_shaped_text(shaped, wrap_params, persistent_allocator, frame_allocator)
+	return
 }
 
 @(require_results)
