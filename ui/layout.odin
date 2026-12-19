@@ -231,38 +231,36 @@ open_element :: proc(
 	}
 
 	element_ref: UI_Element_Ref
-	if key == ui_key_null() {
-		cloned_name := ""
-		if name != "" {
-			alloc_err: mem.Allocator_Error
-			cloned_name, alloc_err = strings.clone(name, ctx.frame_allocator)
-			assert(alloc_err == .None)
+	if key != ui_key_null() {
+		if cached_ref, found := find_element_by_key(ctx.elements^, key); found {
+			cached := get_element_ptr(ctx.elements, cached_ref)
+			fmt.assertf(
+				ctx.frame_idx > cached.last_frame_idx,
+				"adding two elements with the same id / key on the same frame is not allowed: " +
+				"key %v, new element name %q, existing element name %q",
+				key.hash,
+				name,
+				cached.name,
+			)
+			element_ref = cached_ref
 		}
-		element_ref = add_element(ctx.elements, key, final_config, cloned_name)
-	} else if cached_ref, found := find_element_by_key(ctx.elements^, key); found {
-		cached := get_element_ptr(ctx.elements, cached_ref)
-		fmt.assertf(
-			ctx.frame_idx > cached.last_frame_idx,
-			"adding two elements with the same id / key on the same frame is not allowed: " +
-			"key %v, new element name %q, existing element name %q",
-			key.hash,
-			name,
-			cached.name,
-		)
-		element_ref = cached_ref
-	} else {
-		cloned_name := ""
-		if name != "" {
-			alloc_err: mem.Allocator_Error
-			cloned_name, alloc_err = strings.clone(name, ctx.persistent_allocator)
-			assert(alloc_err == .None)
-		}
-		element_ref = add_element(ctx.elements, key, final_config, cloned_name)
+	}
+
+	if element_ref == NIL_REF {
+		element_ref = add_element(ctx.elements, key, final_config, "")
 	}
 
 	assert(element_ref != NIL_REF)
 
 	elem := get_element_ptr(ctx.elements, element_ref)
+
+	if name != "" {
+		alloc_err: mem.Allocator_Error
+		elem.name, alloc_err = strings.clone(name, ctx.frame_allocator)
+		assert(alloc_err == .None)
+	} else {
+		elem.name = ""
+	}
 
 	// Reset animations if this element was absent on the previous frame
 	// (check before updating last_frame_idx; using + 1 avoids u64 underflow at frame 0)

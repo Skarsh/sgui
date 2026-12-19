@@ -135,26 +135,7 @@ window_resize :: proc(ctx: ^Context, window_size: base.Vector2i32) {
 deinit :: proc(ctx: ^Context) {
 	// TODO(Thomas): The elements should probably be statically allocated and provided by the user
 	// so this is just temporary while refactoring to LAOTs is being done.
-	iter := make_element_iterator(ctx.elements)
-	for ref in next_element(&iter) {
-		deinit_element_resources(ctx.elements, ref, ctx.persistent_allocator)
-	}
 	free(ctx.elements, ctx.persistent_allocator)
-}
-
-deinit_element_resources :: proc(
-	elements: ^UI_Elements,
-	ref: UI_Element_Ref,
-	persistent_allocator: mem.Allocator,
-) {
-	elem := get_element_ptr(elements, ref)
-	if elem.key == ui_key_null() {
-		return
-	}
-
-	if elem.name != "" {
-		delete(elem.name, persistent_allocator)
-	}
 }
 
 begin :: proc(ctx: ^Context) {
@@ -265,17 +246,13 @@ end :: proc(ctx: ^Context) {
 
 	base.clear_input(ctx.interaction.input)
 
-	prune_dead_elements(ctx.elements, ctx.frame_idx, ctx.persistent_allocator)
+	prune_dead_elements(ctx.elements, ctx.frame_idx)
 }
 
 // Prunes dead elements from the pool.
 // Temporary (null-key) elements are pruned after the frame they were created in.
 // Keyed elements get a 1-frame grace period before being pruned.
-prune_dead_elements :: proc(
-	elements: ^UI_Elements,
-	frame_idx: u64,
-	persistent_allocator: mem.Allocator,
-) {
+prune_dead_elements :: proc(elements: ^UI_Elements, frame_idx: u64) {
 	iter := make_element_iterator(elements)
 	for ref in next_element(&iter) {
 		elem := get_element_ptr(elements, ref)
@@ -288,7 +265,6 @@ prune_dead_elements :: proc(
 		}
 
 		if is_dead {
-			deinit_element_resources(elements, ref, persistent_allocator)
 			remove_element(elements, ref)
 		}
 	}

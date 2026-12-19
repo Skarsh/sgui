@@ -467,3 +467,31 @@ test_text_cache_epoch_reset_and_recovery :: proc(t: ^testing.T) {
 		text_cache_size = 2560,
 	)
 }
+
+@(test)
+test_zero_persistent_allocations_after_init :: proc(t: ^testing.T) {
+	test_env := setup_test_environment(DEFAULT_TESTING_WINDOW_SIZE)
+	defer cleanup_test_environment(test_env)
+	ctx := &test_env.ctx
+
+	track: mem.Tracking_Allocator
+	mem.tracking_allocator_init(&track, ctx.persistent_allocator)
+	defer mem.tracking_allocator_destroy(&track)
+	orig_persistent := ctx.persistent_allocator
+	ctx.persistent_allocator = mem.tracking_allocator(&track)
+	defer ctx.persistent_allocator = orig_persistent
+
+	for frame in 0 ..< 4 {
+		begin(ctx)
+		begin_container(ctx, {direction = .Column}, name = "panel")
+		push_id(ctx, frame)
+		text(ctx, "hello world", {width = 80, text_wrap = .Wrap}, name = "dynamic_text")
+		button(ctx, "click", name = "dynamic_btn")
+		pop_id(ctx)
+		spacer(ctx, name = "gap")
+		end_container(ctx)
+		end(ctx)
+	}
+
+	testing.expect_value(t, track.total_allocation_count, i64(0))
+}

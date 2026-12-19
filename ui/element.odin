@@ -175,6 +175,7 @@ attach_child :: proc(
 	}
 }
 
+// Clears per-frame hierarchy links and frame-allocated names before frame_allocator resets.
 clear_hierarchy :: proc(elements: ^UI_Elements) {
 	for i in 1 ..< MAX_ELEMENTS {
 		if elements.used[i] {
@@ -183,6 +184,7 @@ clear_hierarchy :: proc(elements: ^UI_Elements) {
 			elem.first_child_idx = 0
 			elem.next_sibling_idx = 0
 			elem.prev_sibling_idx = 0
+			elem.name = ""
 		}
 	}
 }
