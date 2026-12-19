@@ -349,6 +349,12 @@ opengl_render_end :: proc(render_data: ^OpenGL_Render_Data, command_queue: []ui.
 	resolution := base.Vec2{f32(render_data.window_size.x), f32(render_data.window_size.y)}
 	shader_set_vec2(render_data.shader, "u_resolution", &resolution)
 
+	// Bind the font atlas once per frame (Texture_0 is dedicated to the font atlas;
+	// image textures use Texture_1).
+	opengl_active_texture(.Texture_0)
+	opengl_bind_texture(render_data.font_texture.id)
+	shader_set_int(render_data.shader, "u_font_texture", 0)
+
 	// Reset the image texture state each frame
 	reset_image_texture_state(&render_data.image_texture_state)
 
@@ -404,9 +410,6 @@ opengl_render_end :: proc(render_data: ^OpenGL_Render_Data, command_queue: []ui.
 				val.font_id >= 0 && val.font_id < len(render_data.font_atlas.font_descs),
 				"font_id is out of range",
 			)
-			opengl_active_texture(.Texture_0)
-			opengl_bind_texture(render_data.font_texture.id)
-			shader_set_int(render_data.shader, "u_font_texture", 0)
 
 			x := val.x
 			y := val.y
