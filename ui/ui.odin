@@ -11,6 +11,41 @@ ELEMENT_STACK_SIZE :: 64
 STYLE_STACK_SIZE :: 64
 ID_STACK_SIZE :: 64
 
+Epoch_Arena :: struct {
+	arena: mem.Arena,
+	epoch: u64,
+}
+
+Shape_Params :: struct {
+	text_hash: u64,
+	font_id:   int,
+}
+
+Text_Layout_Cache_Entry :: struct {
+	shape_epoch:  u64,
+	shape_params: Shape_Params,
+	shaped:       textpkg.Shaped_Text,
+
+	wrap_epoch:   u64,
+	wrap_params:  textpkg.Wrap_Params,
+	// layout.glyphs is a non-owning view into shaped.glyphs.
+	layout:       textpkg.Text_Layout,
+}
+
+@(private = "file")
+init_epoch_arena :: proc(ea: ^Epoch_Arena, backing_mem: []u8) {
+	assert(len(backing_mem) > 0)
+	mem.arena_init(&ea.arena, backing_mem)
+	ea.epoch = 1
+}
+
+@(private = "file")
+reset_epoch_arena_if_needed :: proc(ea: ^Epoch_Arena) {
+	if ea.arena.offset >= len(ea.arena.data) / 2 {
+		mem.arena_free_all(&ea.arena)
+		ea.epoch += 1
+	}
+}
 
 Context :: struct {
 	persistent_allocator: mem.Allocator,
@@ -27,6 +62,8 @@ Context :: struct {
 	dt_ns:                u64,
 	dt:                   f32,
 	text_system:          textpkg.Text_System,
+	text_shape_cache:     Epoch_Arena,
+	text_wrap_cache:      Epoch_Arena,
 	window_size:          [2]i32,
 	elements:             ^UI_Elements,
 	current_parent_ref:   UI_Element_Ref,
@@ -60,6 +97,7 @@ init :: proc(
 	persistent_allocator: mem.Allocator,
 	frame_allocator: mem.Allocator,
 	draw_command_buffer: []Draw_Command,
+	text_cache_mem: []u8,
 	screen_size: [2]i32,
 	font_configs: []base.Font_Config,
 ) {
@@ -86,6 +124,12 @@ init :: proc(
 		persistent_allocator,
 	)
 	assert(ts_err == .None)
+
+	// Split text_cache_mem 80/20 between shape and wrap arenas.
+	shape_bytes := len(text_cache_mem) * 4 / 5
+	assert(shape_bytes > 0 && shape_bytes < len(text_cache_mem))
+	init_epoch_arena(&ctx.text_shape_cache, text_cache_mem[:shape_bytes])
+	init_epoch_arena(&ctx.text_wrap_cache, text_cache_mem[shape_bytes:])
 
 	init_draw_state(&ctx.draw_state, draw_command_buffer)
 }
@@ -120,8 +164,6 @@ deinit_element_resources :: proc(
 	if elem.name != "" {
 		delete(elem.name, persistent_allocator)
 	}
-
-	textpkg.deinit_text_layout(&elem.text_layout_cache_entry.layout, persistent_allocator)
 }
 
 begin :: proc(ctx: ^Context) {
@@ -154,6 +196,9 @@ begin :: proc(ctx: ^Context) {
 
 	free_frame_alloc_err := free_all(ctx.frame_allocator)
 	assert(free_frame_alloc_err == .None)
+
+	reset_epoch_arena_if_needed(&ctx.text_shape_cache)
+	reset_epoch_arena_if_needed(&ctx.text_wrap_cache)
 
 	reset_draw_state(&ctx.draw_state, ctx.window_size)
 
@@ -204,7 +249,8 @@ end :: proc(ctx: ^Context) {
 	assert(ctx.current_parent_ref == NIL_REF)
 
 	// Measure text sizes, intrinsic sizes of the text elements
-	measure_text_sizes(ctx, ctx.root_element_ref)
+	measure_text_alloc_err := measure_text_sizes(ctx, ctx.root_element_ref)
+	assert(measure_text_alloc_err == .None)
 
 	// Measure intrinsic widths
 	measure_intrinsic_size_for_axis(ctx.elements, ctx.root_element_ref, .X)

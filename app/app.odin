@@ -29,6 +29,7 @@ App_Memory :: struct {
 	app_arena_mem:       []u8,
 	frame_arena_mem:     []u8,
 	draw_command_buffer: []ui.Draw_Command,
+	text_cache_mem:      []u8,
 }
 
 App_Config :: struct {
@@ -45,6 +46,11 @@ init :: proc(app_config: App_Config) -> (^App, bool) {
 
 	if len(app_config.memory.draw_command_buffer) == 0 {
 		log.error("Draw command buffer cannot be empty")
+		return nil, false
+	}
+
+	if len(app_config.memory.text_cache_mem) == 0 {
+		log.error("Text cache memory cannot be empty")
 		return nil, false
 	}
 
@@ -117,6 +123,7 @@ init :: proc(app_config: App_Config) -> (^App, bool) {
 		app.persistent_allocator,
 		frame_allocator,
 		app_config.memory.draw_command_buffer,
+		app_config.memory.text_cache_mem,
 		app_config.window_size,
 		app_config.font_configs,
 	)

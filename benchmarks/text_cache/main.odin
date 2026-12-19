@@ -115,6 +115,7 @@ main :: proc() {
 		app_arena_mem       = make([]u8, 10 * mem.Megabyte, arena_allocator),
 		frame_arena_mem     = make([]u8, 1000 * mem.Kilobyte, arena_allocator),
 		draw_command_buffer = make([]ui.Draw_Command, 100 * 1024, arena_allocator),
+		text_cache_mem      = make([]u8, 20 * mem.Megabyte, arena_allocator),
 	}
 
 	config := app.App_Config {

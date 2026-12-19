@@ -70,11 +70,6 @@ Text_Layout :: struct {
 	glyphs: []Glyph,
 }
 
-Shape_Params :: struct {
-	text_hash: u64,
-	font_id:   int,
-}
-
 Shaped_Text :: struct {
 	intrinsic_size:       base.Vec2,
 	line_height:          f32,
@@ -87,12 +82,6 @@ Wrap_Params :: struct {
 	available_width: f32,
 	alignment_x:     base.Alignment_X,
 	wrap_mode:       Text_Wrap_Mode,
-}
-
-deinit_text_layout :: proc(layout: ^Text_Layout, allocator: mem.Allocator) {
-	delete(layout.rows, allocator)
-	delete(layout.glyphs, allocator)
-	layout^ = {}
 }
 
 @(require_results)
@@ -234,23 +223,17 @@ count_linebreak_candidates :: proc(glyphs: []Glyph) -> (count: int) {
 // Using glyph here now just makes it easy to have a pipeline setup
 // that can replace the old text setup
 find_linebreak_candidates :: proc(
-	paragraphs: []Paragraph,
 	glyphs: []Glyph,
 	linebreak_candidates: []Linebreak_Candidate,
 ) {
-	glyph_idx := 0
 	idx := 0
-	for paragraph in paragraphs {
-		paragraph_glyphs := glyphs[paragraph.glyph_range.start:paragraph.glyph_range.end]
-		for glyph in paragraph_glyphs {
-			if kind, ok := is_linebreak_candidate(glyph.codepoint); ok {
-				linebreak_candidates[idx] = Linebreak_Candidate {
-					kind      = kind,
-					glyph_idx = glyph_idx,
-				}
-				idx += 1
+	for glyph, glyph_idx in glyphs {
+		if kind, ok := is_linebreak_candidate(glyph.codepoint); ok {
+			linebreak_candidates[idx] = Linebreak_Candidate {
+				kind      = kind,
+				glyph_idx = glyph_idx,
 			}
-			glyph_idx += 1
+			idx += 1
 		}
 	}
 	assert(idx == len(linebreak_candidates))
@@ -270,11 +253,6 @@ measure_row_widths :: proc(glyphs: []Glyph) -> (content_width: f32, advance_widt
 	return
 }
 
-// Sentinel width that means "no width constraint", used when measuring intrinsic size.
-// TODO(Thomas): We could use a Maybe(f32) instead, so the no-constraint case is
-// enforced by the type instead of a sentinel value.
-UNBOUNDED_WIDTH :: max(f32)
-
 @(private)
 @(require_results)
 calc_aligned_row_x_pos :: proc(
@@ -282,13 +260,6 @@ calc_aligned_row_x_pos :: proc(
 	available_width: f32,
 	row_width: f32,
 ) -> f32 {
-
-	// Alignment needs a bounded width to align within. With no width constraint there
-	// is no box edge, so we treat it as left aligned.
-	if available_width == UNBOUNDED_WIDTH {
-		return 0
-	}
-
 	row_x: f32
 	switch alignment_x {
 	case .Left:
@@ -495,12 +466,6 @@ Text_Layout_Params :: struct {
 	wrap_mode:       Text_Wrap_Mode,
 }
 
-Text_Layout_Cache_Entry :: struct {
-	text_hash: u64,
-	params:    Text_Layout_Params,
-	layout:    Text_Layout,
-}
-
 deinit_shaped_text :: proc(shaped: ^Shaped_Text, allocator: mem.Allocator) {
 	delete(shaped.paragraphs, allocator)
 	delete(shaped.glyphs, allocator)
@@ -556,7 +521,7 @@ shape_text :: proc(
 	if candidate_count > 0 {
 		linebreak_candidates = make([]Linebreak_Candidate, candidate_count, allocator) or_return
 	}
-	find_linebreak_candidates(paragraphs, glyphs, linebreak_candidates)
+	find_linebreak_candidates(glyphs, linebreak_candidates)
 
 	intrinsic_size := base.Vec2{max_paragraph_width, f32(len(paragraphs)) * line_height}
 	return Shaped_Text {
@@ -799,38 +764,4 @@ text_layout_row_selection_rect :: proc(
 	}
 
 	return {}
-}
-
-@(require_results)
-measure_text_intrinsic :: proc(text: string, ts: ^Text_System, font_id: int) -> base.Vec2 {
-
-	size := base.Vec2{}
-	if len(text) > 0 {
-
-		// TODO(Thomas): Do more error handling here when the line hegiht is not ok?
-		line_height, line_height_ok := font_line_height(ts, font_id)
-		assert(line_height_ok)
-
-		row_width: f32
-
-		for r in text {
-			cm := glyph_metrics(ts, font_id, r)
-
-			row_width += cm.width
-
-			if r == '\n' {
-				size.x = max(size.x, row_width)
-				size.y += line_height
-				row_width = 0
-			}
-		}
-
-		// Final line if the text didn't end with a newline
-		if row_width > 0 {
-			size.x = max(size.x, row_width)
-			size.y += line_height
-		}
-	}
-
-	return size
 }

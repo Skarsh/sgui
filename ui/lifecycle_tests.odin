@@ -1,6 +1,7 @@
 package ui
 
 import "core:fmt"
+import "core:mem"
 import "core:testing"
 
 import base "../base"
@@ -295,4 +296,174 @@ test_style_unions_and_partial_align_override :: proc(t: ^testing.T) {
 	testing.expect_value(t, cfg1.layout.border_radius, base.Vec4{0, 0, 0, 0})
 	testing.expect_value(t, cfg1.layout.text_alignment_x, base.Alignment_X.Left)
 	testing.expect_value(t, cfg1.layout.text_alignment_y, base.Alignment_Y.Center)
+}
+
+@(private = "file")
+Cache_Expect :: enum {
+	Hit,
+	Miss,
+	Reset,
+}
+
+@(private = "file")
+Text_Cache_Frame :: struct {
+	content:       string,
+	style:         Style,
+	expected_size: base.Vec2,
+	shape:         Cache_Expect,
+	wrap:          Cache_Expect,
+}
+
+@(private = "file")
+expect_cache_state :: proc(
+	t: ^testing.T,
+	label: string,
+	frame_idx: int,
+	prev_epoch: u64,
+	prev_offset: int,
+	cache: Epoch_Arena,
+	expected: Cache_Expect,
+	loc := #caller_location,
+) {
+	switch expected {
+	case .Hit:
+		testing.expectf(
+			t,
+			cache.epoch == prev_epoch && cache.arena.offset == prev_offset,
+			"frame %d %s: expected Hit (epoch=%d, offset=%d), got (epoch=%d, offset=%d)",
+			frame_idx,
+			label,
+			prev_epoch,
+			prev_offset,
+			cache.epoch,
+			cache.arena.offset,
+			loc = loc,
+		)
+	case .Miss:
+		testing.expectf(
+			t,
+			cache.epoch == prev_epoch && cache.arena.offset > prev_offset,
+			"frame %d %s: expected Miss (epoch=%d, offset>%d), got (epoch=%d, offset=%d)",
+			frame_idx,
+			label,
+			prev_epoch,
+			prev_offset,
+			cache.epoch,
+			cache.arena.offset,
+			loc = loc,
+		)
+	case .Reset:
+		testing.expectf(
+			t,
+			cache.epoch == prev_epoch + 1 && cache.arena.offset > 0,
+			"frame %d %s: expected Reset (epoch=%d, offset>0), got (epoch=%d, offset=%d)",
+			frame_idx,
+			label,
+			prev_epoch + 1,
+			cache.epoch,
+			cache.arena.offset,
+			loc = loc,
+		)
+	}
+}
+
+// Runs a sequence of frames rendering a single persistent text element and checks its
+// laid-out size alongside Stage 1 (shape) and Stage 2 (wrap) cache hits, misses, and resets.
+@(private = "file")
+check_text_cache :: proc(
+	t: ^testing.T,
+	frames: []Text_Cache_Frame,
+	text_cache_size := 80 * mem.Kilobyte,
+	loc := #caller_location,
+) {
+	test_env := setup_test_environment(DEFAULT_TESTING_WINDOW_SIZE, text_cache_size)
+	defer cleanup_test_environment(test_env)
+	ctx := &test_env.ctx
+
+	for frame, i in frames {
+		prev_shape_epoch := ctx.text_shape_cache.epoch
+		prev_shape_offset := ctx.text_shape_cache.arena.offset
+		prev_wrap_epoch := ctx.text_wrap_cache.epoch
+		prev_wrap_offset := ctx.text_wrap_cache.arena.offset
+
+		begin(ctx)
+		text(ctx, frame.content, frame.style, name = "item")
+		end(ctx)
+
+		child := get_first_child(ctx.elements^, ctx.root_element_ref)
+		actual_size := get_size(ctx.elements^, child)
+		testing.expectf(
+			t,
+			actual_size == frame.expected_size,
+			"frame %d (%q): expected size %v, got %v",
+			i,
+			frame.content,
+			frame.expected_size,
+			actual_size,
+			loc = loc,
+		)
+
+		expect_cache_state(
+			t,
+			"shape",
+			i,
+			prev_shape_epoch,
+			prev_shape_offset,
+			ctx.text_shape_cache,
+			frame.shape,
+			loc = loc,
+		)
+		expect_cache_state(
+			t,
+			"wrap",
+			i,
+			prev_wrap_epoch,
+			prev_wrap_offset,
+			ctx.text_wrap_cache,
+			frame.wrap,
+			loc = loc,
+		)
+	}
+}
+
+@(test)
+test_text_cache_hits_and_invalidations :: proc(t: ^testing.T) {
+	// Steady-state hit, narrower resize re-wrapping without re-shaping, and text edit.
+	check_text_cache(
+		t,
+		{
+			{"one two three", {width = 100, text_wrap = .Wrap}, {100, 20}, .Miss, .Miss},
+			{"one two three", {width = 100, text_wrap = .Wrap}, {100, 20}, .Hit, .Hit},
+			{"one two three", {width = 50, text_wrap = .Wrap}, {50, 30}, .Hit, .Miss},
+			{"hi", {width = 50, text_wrap = .Wrap}, {50, 10}, .Miss, .Miss},
+		},
+	)
+
+	// Padding change updates element size while reusing both shape and wrap caches.
+	check_text_cache(
+		t,
+		{
+			{"hello", {padding = 0}, {50, 10}, .Miss, .Miss},
+			{"hello", {padding = 10}, {70, 30}, .Hit, .Hit},
+		},
+	)
+}
+
+@(test)
+test_text_cache_epoch_reset_and_recovery :: proc(t: ^testing.T) {
+	// 2560 B splits 80/20 into 2048 B shape (reset >= 1024 B) and 512 B wrap (reset >= 256 B).
+	check_text_cache(
+		t,
+		{
+			// Wrap churn crosses 256 B and triggers wrap-only reset while shape stays cached.
+			{"one two three", {width = 100, text_wrap = .Wrap}, {100, 20}, .Miss, .Miss},
+			{"one two three", {width = 50, text_wrap = .Wrap}, {50, 30}, .Hit, .Miss},
+			{"one two three", {width = 100, text_wrap = .Wrap}, {100, 20}, .Hit, .Miss},
+			{"one two three", {width = 50, text_wrap = .Wrap}, {50, 30}, .Hit, .Reset},
+			// Text changes cross 1024 B and trigger shape reset + clean recovery.
+			{"alpha beta gamma", {width = 100, text_wrap = .Wrap}, {100, 20}, .Miss, .Miss},
+			{"short", {width = 100, text_wrap = .Wrap}, {100, 10}, .Reset, .Miss},
+		},
+		text_cache_size = 2560,
+	)
 }

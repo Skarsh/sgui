@@ -536,41 +536,70 @@ resolve_dependent_sizes_for_axis :: proc(
 	}
 }
 
-// TODO(Thomas): @Speed This could probably check if the element has fit sizing on
-// any of the axes, because I'm pretty sure that's the only case where this really matters.
-// The element's sizing mode (Fit, Fixed, Grow) determines how the text affects layout:
-// - Fit: Element sizes to fit text content
-// - Fixed: Element uses specified size, text renders within
-// - Grow: Element can grow/shrink, text wraps as needed
-measure_text_sizes :: proc(ctx: ^Context, root_ref: UI_Element_Ref) {
+@(private = "file")
+@(require_results)
+text_cache_target :: proc(
+	ctx: ^Context,
+	elem: ^UI_Element,
+	cache: ^Epoch_Arena,
+) -> (
+	allocator: mem.Allocator,
+	epoch: u64,
+) {
+	if elem.key == ui_key_null() {
+		return ctx.frame_allocator, 0
+	}
+	return mem.arena_allocator(&cache.arena), cache.epoch
+}
+
+// Stage 1: shapes all text elements (with epoch-cached results) and sets intrinsic X width
+// for elements whose width depends on text content (Fit/Grow). Y height is computed after
+// wrapping in wrap_text.
+@(require_results)
+measure_text_sizes :: proc(ctx: ^Context, root_ref: UI_Element_Ref) -> mem.Allocator_Error {
 	iter := make_tree_iterator(ctx.elements, root_ref, .Pre_Order)
 	for ref in next_tree_element(&iter) {
 		elem := get_element_ptr(ctx.elements, ref)
 
 		if .Text in elem.config.content_flags {
-			intrinsic := textpkg.measure_text_intrinsic(
-				elem.config.content.text_data.text,
-				&ctx.text_system,
-				elem.config.layout.font_id,
-			)
+			text := elem.config.content.text_data.text
+			shape_params := Shape_Params {
+				text_hash = hash_string(text),
+				font_id   = elem.config.layout.font_id,
+			}
+			entry := &elem.text_layout_cache_entry
 
-			elem.text_content_size = intrinsic + get_box_sum(content_inset(elem.config.layout))
+			if entry.shape_epoch != ctx.text_shape_cache.epoch ||
+			   entry.shape_params != shape_params {
+				allocator, epoch := text_cache_target(ctx, elem, &ctx.text_shape_cache)
+				entry.shaped = textpkg.shape_text(
+					&ctx.text_system,
+					text,
+					shape_params.font_id,
+					allocator,
+					ctx.frame_allocator,
+				) or_return
+				entry.shape_params = shape_params
+				entry.shape_epoch = epoch
 
-			if elem.config.layout.sizing.x.kind != .Fixed {
+				// Stage 1 changed: invalidate Stage 2 so layout.glyphs cannot dangle.
+				entry.wrap_epoch = 0
+				entry.layout = {}
+			}
+
+			sizing_x_kind := elem.config.layout.sizing.x.kind
+			if sizing_x_kind == .Fit || sizing_x_kind == .Grow {
+				inset_x := get_box_sum_for_axis(content_inset(elem.config.layout), .X)
+				elem.text_content_size.x = entry.shaped.intrinsic_size.x + inset_x
 				elem.size.x = clamp_to_sizing(
 					elem.text_content_size.x,
 					elem.config.layout.sizing.x,
 				)
 			}
-
-			if elem.config.layout.sizing.y.kind != .Fixed {
-				elem.size.y = clamp_to_sizing(
-					elem.text_content_size.y,
-					elem.config.layout.sizing.y,
-				)
-			}
 		}
 	}
+
+	return nil
 }
 
 @(require_results)
@@ -581,7 +610,6 @@ wrap_text :: proc(ctx: ^Context, root_ref: UI_Element_Ref) -> mem.Allocator_Erro
 
 		if .Text in elem.config.content_flags {
 			inset := content_inset(elem.config.layout)
-			text := elem.config.content.text_data.text
 			text_wrap_mode := elem.config.layout.text_wrap_mode
 
 			sizing_x_kind := elem.config.layout.sizing.x.kind
@@ -600,48 +628,28 @@ wrap_text :: proc(ctx: ^Context, root_ref: UI_Element_Ref) -> mem.Allocator_Erro
 
 			wrap_width := content_box(ctx.elements, ref).size.x
 
-			// Text layout
-			layout_allocator := ctx.persistent_allocator
-			if elem.key == ui_key_null() {
-				layout_allocator = ctx.frame_allocator
+			// Stage 2: wrap shaped text (Stage 1 already ran in measure_text_sizes).
+			wrap_params := textpkg.Wrap_Params {
+				available_width = wrap_width,
+				alignment_x     = elem.config.layout.text_alignment_x,
+				wrap_mode       = text_wrap_mode,
 			}
 
-			layout_params := textpkg.Text_Layout_Params {
-				wrap_width,
-				elem.config.layout.font_id,
-				elem.config.layout.text_alignment_x,
-				text_wrap_mode,
-			}
-
-			text_hash := hash_string(text)
 			entry := &elem.text_layout_cache_entry
-			text_layout: textpkg.Text_Layout
-
-			if entry.text_hash == text_hash && entry.params == layout_params {
-				// Cache is valid
-				text_layout = entry.layout
-			} else {
-				// Cache is invalid
-				text_layout = textpkg.layout_text(
-					&ctx.text_system,
-					text,
-					layout_params,
-					layout_allocator,
+			if entry.wrap_epoch != ctx.text_wrap_cache.epoch || entry.wrap_params != wrap_params {
+				allocator, epoch := text_cache_target(ctx, elem, &ctx.text_wrap_cache)
+				entry.layout = textpkg.wrap_shaped_text(
+					entry.shaped,
+					wrap_params,
+					allocator,
 					ctx.frame_allocator,
 				) or_return
-
-				// Deinit old layout only after the new layout succeeds
-				textpkg.deinit_text_layout(&entry.layout, layout_allocator)
-
-				entry^ = {
-					text_hash = text_hash,
-					params    = layout_params,
-					layout    = text_layout,
-				}
+				entry.wrap_params = wrap_params
+				entry.wrap_epoch = epoch
 			}
 
 			// Update text_content_size.y based on wrapped height
-			final_height := text_layout.size.y + get_box_sum_for_axis(inset, .Y)
+			final_height := entry.layout.size.y + get_box_sum_for_axis(inset, .Y)
 			elem.text_content_size.y = final_height
 
 			// Update element size for Fit and Grow sizing (not Fixed)

@@ -17,9 +17,13 @@ Test_Environment :: struct {
 	frame_arena:           virtual.Arena,
 	frame_arena_allocator: mem.Allocator,
 	draw_command_buffer:   []Draw_Command,
+	text_cache_mem:        []u8,
 }
 
-setup_test_environment :: proc(window_size: [2]i32) -> ^Test_Environment {
+setup_test_environment :: proc(
+	window_size: [2]i32,
+	text_cache_size := 80 * mem.Kilobyte,
+) -> ^Test_Environment {
 	env := new(Test_Environment)
 
 	// Text measurement
@@ -34,6 +38,7 @@ setup_test_environment :: proc(window_size: [2]i32) -> ^Test_Environment {
 	env.frame_arena_allocator = virtual.arena_allocator(&env.frame_arena)
 
 	env.draw_command_buffer = make([]Draw_Command, 1024, context.allocator)
+	env.text_cache_mem = make([]u8, text_cache_size, context.allocator)
 
 	init(
 		&env.ctx,
@@ -42,6 +47,7 @@ setup_test_environment :: proc(window_size: [2]i32) -> ^Test_Environment {
 		env.persistent_allocator,
 		env.frame_arena_allocator,
 		env.draw_command_buffer,
+		env.text_cache_mem,
 		window_size,
 		{{"", 0, nil}},
 	)
@@ -53,6 +59,7 @@ cleanup_test_environment :: proc(env: ^Test_Environment) {
 	deinit(&env.ctx)
 	virtual.arena_destroy(&env.frame_arena)
 	delete(env.draw_command_buffer)
+	delete(env.text_cache_mem)
 	free(env)
 }
 

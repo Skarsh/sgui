@@ -22,7 +22,7 @@ UI_Element :: struct {
 	last_comm:               Comm,
 	last_frame_idx:          u64,
 	text_state:              textpkg.Text_State,
-	text_layout_cache_entry: textpkg.Text_Layout_Cache_Entry,
+	text_layout_cache_entry: Text_Layout_Cache_Entry,
 
 	// Child stuff
 	parent_idx:              int,
