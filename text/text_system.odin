@@ -19,7 +19,7 @@ init_text_system :: proc(
 	font_configs: []base.Font_Config,
 	allocator: mem.Allocator,
 ) -> mem.Allocator_Error {
-	assert(measurement.measure_text_proc != nil)
+	assert(measurement.font_metrics_proc != nil)
 	assert(measurement.measure_codepoint_proc != nil)
 
 	ts.measurement = measurement
@@ -56,7 +56,7 @@ init_font_cache :: proc(
 ) {
 	fc.extended = make(map[rune]Codepoint_Metrics, allocator)
 
-	vertical_metrics := measurement.measure_text_proc("", font_config.user_data)
+	vertical_metrics := measurement.font_metrics_proc(font_config.user_data)
 	fc.ascent = vertical_metrics.ascent
 	fc.descent = vertical_metrics.descent
 	fc.line_height = vertical_metrics.line_height

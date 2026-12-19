@@ -1,8 +1,7 @@
 package text
 
-// Font-agnostic text measurement result
-Text_Metrics :: struct {
-	width:       f32,
+// Font-agnostic vertical font metrics
+Font_Metrics :: struct {
 	ascent:      f32,
 	descent:     f32,
 	line_height: f32,
@@ -15,13 +14,13 @@ Codepoint_Metrics :: struct {
 	left_bearing: f32,
 }
 
-// Function pointer types for text measurement
-Measure_Text_Proc :: proc(text: string, user_data: rawptr) -> Text_Metrics
+// Function pointer for vertical font metrics
+Font_Metrics_Proc :: proc(user_data: rawptr) -> Font_Metrics
 
 // Function pointer for glyph measurement
 Measure_Codepoint_Proc :: proc(codepoint: rune, user_data: rawptr) -> Codepoint_Metrics
 
 Text_Measurement :: struct {
-	measure_text_proc:      Measure_Text_Proc,
+	font_metrics_proc:      Font_Metrics_Proc,
 	measure_codepoint_proc: Measure_Codepoint_Proc,
 }

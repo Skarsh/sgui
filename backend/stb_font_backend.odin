@@ -42,24 +42,13 @@ STB_Font_Context :: struct {
 	font_metrics: Font_Metrics,
 }
 
-stb_measure_text :: proc(text: string, user_data: rawptr) -> textpkg.Text_Metrics {
+stb_font_metrics :: proc(user_data: rawptr) -> textpkg.Font_Metrics {
 	desc := cast(^Font_Desc)user_data
 	font_metrics := desc.font_ctx.font_metrics
-	ascent := font_metrics.ascent
-	descent := font_metrics.descent
-	line_gap := font_metrics.line_gap
-	line_height := f32(ascent - descent + line_gap)
-
-	width: f32
-	for r in text {
-		width += stb_measure_codepoint(r, user_data).width
-	}
-
-	return textpkg.Text_Metrics {
-		width = width,
-		ascent = ascent,
-		descent = descent,
-		line_height = line_height,
+	return textpkg.Font_Metrics {
+		ascent      = font_metrics.ascent,
+		descent     = font_metrics.descent,
+		line_height = font_metrics.ascent - font_metrics.descent + font_metrics.line_gap,
 	}
 }
 

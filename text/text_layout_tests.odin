@@ -16,15 +16,12 @@ mock_measure_codepoint_proc :: proc(codepoint: rune, user_data: rawptr) -> Codep
 	return {width = MOCK_CHAR_WIDTH, left_bearing = MOCK_CHAR_WIDTH}
 }
 
-mock_measure_text_proc :: proc(text: string, user_data: rawptr) -> Text_Metrics {
-	return {
-		width = f32(strings.rune_count(text) * MOCK_CHAR_WIDTH),
-		line_height = MOCK_LINE_HEIGHT,
-	}
+mock_font_metrics_proc :: proc(user_data: rawptr) -> Font_Metrics {
+	return {line_height = MOCK_LINE_HEIGHT}
 }
 
 mock_text_measurement :: Text_Measurement {
-	measure_text_proc      = mock_measure_text_proc,
+	font_metrics_proc      = mock_font_metrics_proc,
 	measure_codepoint_proc = mock_measure_codepoint_proc,
 }
 
@@ -226,7 +223,7 @@ test_layout_text_truncate_stops_at_first_overflow_variable_width :: proc(t: ^tes
 	}
 
 	variable_measurement := Text_Measurement {
-		measure_text_proc      = mock_measure_text_proc,
+		font_metrics_proc      = mock_font_metrics_proc,
 		measure_codepoint_proc = variable_measure_codepoint,
 	}
 

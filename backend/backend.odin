@@ -108,7 +108,7 @@ init_ctx :: proc(
 	ctx.window = window
 	ctx.window_api = window_api
 
-	text_measurement.measure_text_proc = stb_measure_text
+	text_measurement.font_metrics_proc = stb_font_metrics
 	text_measurement.measure_codepoint_proc = stb_measure_codepoint
 
 	base.set_clipboard_text_procs(
