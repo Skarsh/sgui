@@ -833,9 +833,28 @@ update_scroll_region :: proc(elements: ^UI_Elements, ref: UI_Element_Ref) {
 		content_size := measure_flow_content_size(elements, ref)
 
 		if .Text in elem.config.content_flags {
-			text_size := elem.text_layout_cache_entry.layout.size
-			content_size.x = max(content_size.x, text_size.x)
-			content_size.y = max(content_size.y, text_size.y)
+			text_layout := elem.text_layout_cache_entry.layout
+			content_size.x = max(content_size.x, text_layout.size.x)
+			content_size.y = max(content_size.y, text_layout.size.y)
+
+			// Keep the caret inside the visible horizontal viewport for editable text.
+			_, is_editable := elem.text_state.variant.(textpkg.Text_Edit_State)
+			if .X in scroll_axes && is_editable {
+				caret_pos, _ := textpkg.text_layout_caret_pos(
+					text_layout,
+					elem.text_state.selection.active,
+				)
+				content_size.x = max(content_size.x, caret_pos.x)
+				clamped := clamp(
+					elem.scroll_region.offset.x,
+					caret_pos.x - available_size.x,
+					caret_pos.x,
+				)
+				if clamped != elem.scroll_region.offset.x {
+					elem.scroll_region.offset.x = clamped
+					elem.scroll_region.target_offset.x = clamped
+				}
+			}
 		}
 
 		max_offset := base.Vec2 {

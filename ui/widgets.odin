@@ -251,29 +251,6 @@ text_input :: proc(
 	// TODO(Thomas): Styling should be flexible
 	element_equip_text(ctx.elements, ref, text_view)
 
-	cursor_pos := state.selection.active
-	text_before_cursor := text_view[:cursor_pos]
-
-	intrinsic_size := textpkg.measure_text_intrinsic(
-		text_before_cursor,
-		&ctx.text_system,
-		elem.config.layout.font_id,
-	)
-	caret_x_offset := intrinsic_size.x
-
-	start := elem.scroll_region.offset.x
-	end := start + content_box(ctx.elements, ref).size.x
-
-	if caret_x_offset > end {
-		diff := caret_x_offset - end
-		elem.scroll_region.offset.x += diff
-		elem.scroll_region.target_offset.x += diff
-	} else if caret_x_offset < start {
-		diff := start - caret_x_offset
-		elem.scroll_region.offset.x -= diff
-		elem.scroll_region.target_offset.x -= diff
-	}
-
 	elem.last_comm.text = text_view
 	close_element(ctx)
 
