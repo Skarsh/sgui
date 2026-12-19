@@ -436,7 +436,8 @@ resolve_grow_sizes_for_children :: proc(
 	available := content.size[axis]
 	flow_children := 0
 
-	sharing: small_array.Small_Array(MAX_ELEMENTS, UI_Element_Ref)
+	sharing_buf: [MAX_ELEMENTS]UI_Element_Ref = ---
+	sharing_count := 0
 
 	iter := make_child_element_iterator(elements, ref)
 	for child_ref in next_child_element(&iter) {
@@ -448,8 +449,9 @@ resolve_grow_sizes_for_children :: proc(
 			flow_children += 1
 			available -= margins
 			if sizing.kind == .Grow && sizing.grow_factor > 0 {
-				ok := small_array.append_elem(&sharing, child_ref)
-				assert(ok)
+				assert(sharing_count < len(sharing_buf))
+				sharing_buf[sharing_count] = child_ref
+				sharing_count += 1
 			} else {
 				available -= child.size[axis]
 			}
@@ -461,7 +463,7 @@ resolve_grow_sizes_for_children :: proc(
 
 	available -= calc_child_gap(flow_children, elem.config.layout.child_gap)
 
-	unresolved := small_array.slice(&sharing)
+	unresolved := sharing_buf[:sharing_count]
 	progress := true
 
 	for len(unresolved) > 0 && progress {
@@ -527,8 +529,10 @@ resolve_dependent_sizes_for_axis :: proc(
 ) {
 	iter := make_tree_iterator(elements, root_ref, .Pre_Order)
 	for ref in next_tree_element(&iter) {
-		resolve_percentage_sizes_for_children(elements, ref, axis)
-		resolve_grow_sizes_for_children(elements, ref, axis)
+		if get_first_child(elements^, ref) != NIL_REF {
+			resolve_percentage_sizes_for_children(elements, ref, axis)
+			resolve_grow_sizes_for_children(elements, ref, axis)
+		}
 	}
 }
 
