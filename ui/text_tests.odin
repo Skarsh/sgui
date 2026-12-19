@@ -2,6 +2,8 @@ package ui
 
 import "core:testing"
 
+import base "../base"
+
 
 @(test)
 test_fit_element_with_multiple_rows_of_text_and_pure_grow_sizing_elements :: proc(t: ^testing.T) {
@@ -204,5 +206,151 @@ test_text_overflows_parent_when_wrap_mode_none :: proc(t: ^testing.T) {
 			size = {40, 10},
 			children = {{name = "text", pos = {0, 0}, size = {50, 10}}},
 		},
+	)
+}
+
+@(private = "file")
+check_text_rows_x :: proc(
+	t: ^testing.T,
+	spec: Element_Spec,
+	expected_xs: []f32,
+	loc := #caller_location,
+) {
+	env := setup_test_environment(DEFAULT_TESTING_WINDOW_SIZE)
+	defer cleanup_test_environment(env)
+
+	begin(&env.ctx)
+	build_spec(&env.ctx, spec)
+	end(&env.ctx)
+
+	actual_xs: [16]f32
+	count := 0
+	for cmd in draw_commands(&env.ctx) {
+		if text_cmd, ok := cmd.command.(Command_Text); ok {
+			assert(count < len(actual_xs))
+			actual_xs[count] = text_cmd.x
+			count += 1
+		}
+	}
+
+	if testing.expectf(
+		t,
+		count == len(expected_xs),
+		"expected %d text draw commands, got %d",
+		len(expected_xs),
+		count,
+		loc = loc,
+	) {
+		for expected_x, i in expected_xs {
+			testing.expectf(
+				t,
+				base.approx_equal(actual_xs[i], expected_x, EPSILON),
+				"row %d: expected draw x %v, got %v",
+				i,
+				expected_x,
+				actual_xs[i],
+				loc = loc,
+			)
+		}
+	}
+}
+
+@(test)
+test_fixed_text_wraps_to_own_width_inside_narrower_parent :: proc(t: ^testing.T) {
+	// A Fixed text element wraps to its own width rather than a narrower parent
+	check_layout(
+		t,
+		Element_Spec {
+			name = "parent",
+			style = {width = 40, height = fit()},
+			children = {
+				{
+					name = "text",
+					text = "aa bb cc",
+					style = {width = 100, padding = 10, text_wrap = .Wrap},
+				},
+			},
+		},
+		Expected_Element {
+			name = "parent",
+			pos = {0, 0},
+			size = {40, 30},
+			children = {{name = "text", pos = {0, 0}, size = {100, 30}}},
+		},
+	)
+}
+
+@(test)
+test_fit_text_with_min_wraps_to_min_width_inside_narrower_parent :: proc(t: ^testing.T) {
+	// A Fit text element clamped to its min width wraps to that min width, not the parent's.
+	check_layout(
+		t,
+		Element_Spec {
+			name = "parent",
+			style = {width = 40, height = fit()},
+			children = {
+				{
+					name = "text",
+					text = "aa bb cc",
+					style = {width = fit(min = 100), padding = 10, text_wrap = .Wrap},
+				},
+			},
+		},
+		Expected_Element {
+			name = "parent",
+			pos = {0, 0},
+			size = {40, 30},
+			children = {{name = "text", pos = {0, 0}, size = {100, 30}}},
+		},
+	)
+}
+
+@(test)
+test_fit_text_accounts_for_horizontal_margin_when_wrapping :: proc(t: ^testing.T) {
+	// A Fit text element shrinks to parent available width minus its horizontal margin.
+	check_layout(
+		t,
+		Element_Spec {
+			name = "parent",
+			style = {width = 80, height = fit()},
+			children = {
+				{
+					name = "text",
+					text = "aaaa bbbb",
+					style = {margin = xy(15, 0), text_wrap = .Wrap},
+				},
+			},
+		},
+		Expected_Element {
+			name = "parent",
+			pos = {0, 0},
+			size = {80, 20},
+			children = {{name = "text", pos = {15, 0}, size = {50, 20}}},
+		},
+	)
+}
+@(test)
+test_fit_text_wrap_width_clamps_to_zero_when_inset_exceeds_parent :: proc(t: ^testing.T) {
+	// When horizontal inset (60) exceeds parent width (40), content_box clamps wrap_width to 0
+	// rather than negative, so right-aligned 10px glyphs draw at inset.left - 10 = 20.
+	check_text_rows_x(
+		t,
+		Element_Spec {
+			name = "parent",
+			style = {width = 40, height = fit()},
+			children = {
+				{
+					name = "text",
+					text = "ab",
+					style = {
+						width = fit(),
+						padding = xy(30, 0),
+						text_align = {x = .Right},
+						text_wrap = .Wrap,
+					},
+				},
+			},
+		},
+		{20, 20},
 	)
 }

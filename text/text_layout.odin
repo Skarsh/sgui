@@ -277,7 +277,9 @@ layout_rows_unwrapped :: proc(
 			}
 		}
 
-		content_width, advance_width := measure_row_widths(base.slice_from_range(glyphs, row_range))
+		content_width, advance_width := measure_row_widths(
+			base.slice_from_range(glyphs, row_range),
+		)
 		row_x := calc_aligned_row_x_pos(alignment_x, available_width, content_width)
 		append(
 			rows,
@@ -367,22 +369,25 @@ layout_rows_wrapped :: proc(
 			}
 		}
 
-		content_width, advance_width := measure_row_widths(
-			glyphs[row_start:paragraph.glyph_range.end],
-		)
 
-		row_x := calc_aligned_row_x_pos(alignment_x, available_width, content_width)
-		append(
-			rows,
-			Positioned_Row {
-				pos = {row_x, line_height_offset},
-				size = {content_width, line_height},
-				advance_width = advance_width,
-				glyph_range = {start = row_start, end = paragraph.glyph_range.end},
-			},
-		) or_return
+		if row_start < paragraph.glyph_range.end {
+			content_width, advance_width := measure_row_widths(
+				glyphs[row_start:paragraph.glyph_range.end],
+			)
 
-		line_height_offset += line_height
+			row_x := calc_aligned_row_x_pos(alignment_x, available_width, content_width)
+			append(
+				rows,
+				Positioned_Row {
+					pos = {row_x, line_height_offset},
+					size = {content_width, line_height},
+					advance_width = advance_width,
+					glyph_range = {start = row_start, end = paragraph.glyph_range.end},
+				},
+			) or_return
+			line_height_offset += line_height
+		}
+
 	}
 	return nil
 }

@@ -402,10 +402,7 @@ measure_intrinsic_size_for_axis :: proc(
 
 @(require_results)
 is_main_axis :: proc(layout_direction: Layout_Direction, axis: base.Axis2) -> bool {
-	return(
-		(axis == .X && layout_direction == .Row) ||
-		(axis == .Y && layout_direction == .Column) \
-	)
+	return (axis == .X && layout_direction == .Row) || (axis == .Y && layout_direction == .Column)
 }
 
 @(require_results)
@@ -583,33 +580,21 @@ wrap_text :: proc(ctx: ^Context, root_ref: UI_Element_Ref) -> mem.Allocator_Erro
 			text := elem.config.content.text_data.text
 			text_wrap_mode := elem.config.layout.text_wrap_mode
 
-			// Determine available width for text wrapping.
-			// Use parent's available space if it's more constrained than element's size.
-			wrap_width := content_box(ctx.elements, ref).size.x
-
 			sizing_x_kind := elem.config.layout.sizing.x.kind
 			parent_ref := get_parent(ctx.elements^, ref)
 
-			if parent_ref != NIL_REF {
+			if parent_ref != NIL_REF && sizing_x_kind == .Fit && text_wrap_mode != .None {
 				parent_available := content_box(ctx.elements, parent_ref).size
-
-				// If parent has less space, use that and account for text's own padding/border,
-				// unless text_wrap_mode is .None, then allow overflow.
-				if parent_available.x < elem.size.x && text_wrap_mode != .None {
-					wrap_width = parent_available.x - get_box_sum_for_axis(inset, .X)
-				}
-
-				// Constrain element width to parent's available space for Fit sizing
-				// unless text_wrap_mode is .None.
-				if sizing_x_kind == .Fit && text_wrap_mode != .None {
-					if parent_available.x < elem.size.x {
-						elem.size.x = clamp_to_sizing(
-							parent_available.x,
-							elem.config.layout.sizing.x,
-						)
-					}
+				margin_sum_x := get_margin_sum_for_axis(elem.config.layout.margin, .X)
+				if parent_available.x < elem.size.x + margin_sum_x {
+					elem.size.x = clamp_to_sizing(
+						parent_available.x - margin_sum_x,
+						elem.config.layout.sizing.x,
+					)
 				}
 			}
+
+			wrap_width := content_box(ctx.elements, ref).size.x
 
 			// Text layout
 			layout_allocator := ctx.persistent_allocator

@@ -41,12 +41,7 @@ check_layout :: proc(
 	loc := #caller_location,
 ) {
 	ts: Text_System
-	ts_alloc_err := init_text_system(
-		&ts,
-		measurement,
-		{{"", 0, nil}},
-		context.temp_allocator,
-	)
+	ts_alloc_err := init_text_system(&ts, measurement, {{"", 0, nil}}, context.temp_allocator)
 	assert(ts_alloc_err == .None)
 
 	params := Text_Layout_Params {
@@ -246,4 +241,10 @@ test_layout_text_wraps_mid_word_when_no_candidate :: proc(t: ^testing.T) {
 @(test)
 test_layout_text_all_whitespace_row :: proc(t: ^testing.T) {
 	check_layout(t, "     ", 100, .Wrap, {"     "})
+}
+
+@(test)
+test_layout_text_wrap_no_trailing_empty_row :: proc(t: ^testing.T) {
+	check_layout(t, "ab", 0, .Wrap, {"a", "b"})
+	check_layout(t, "abc ", 30, .Wrap, {"abc "})
 }
