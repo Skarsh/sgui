@@ -20,7 +20,6 @@ Task :: struct {
 
 Data :: struct {
 	allocator:    mem.Allocator,
-	scratch:      mem.Allocator,
 	tasks:        [dynamic]Task,
 	new_task_buf: textpkg.Text_Buffer,
 }
@@ -44,7 +43,7 @@ add_new_task :: proc(data: ^Data, text: string) {
 	append(&data.tasks, Task{text = new_task_text, completed = false})
 }
 
-task_row :: proc(ctx: ^ui.Context, task: ^Task, idx: int, scratch: mem.Allocator) -> bool {
+task_row :: proc(ctx: ^ui.Context, task: ^Task, idx: int) -> bool {
 	ui.push_id(ctx, idx)
 	defer ui.pop_id(ctx)
 
@@ -58,7 +57,7 @@ task_row :: proc(ctx: ^ui.Context, task: ^Task, idx: int, scratch: mem.Allocator
 			padding = 5,
 			bg = ROW_BG,
 		},
-		name = fmt.aprintf("task_row_%d", idx, allocator = scratch),
+		name = fmt.aprintf("task_row_%d", idx, allocator = ctx.frame_allocator),
 	)
 	defer ui.end_container(ctx)
 
@@ -70,7 +69,7 @@ task_row :: proc(ctx: ^ui.Context, task: ^Task, idx: int, scratch: mem.Allocator
 		&task.completed,
 		ui.Shape_Data{ui.Shape_Kind.Checkmark, base.fill_color(255, 255, 255), 2.0},
 		{width = 36, height = 36, bg = current_checkbox_color},
-		name = fmt.aprintf("tasks_checkbox_%d", idx, allocator = scratch),
+		name = fmt.aprintf("tasks_checkbox_%d", idx, allocator = ctx.frame_allocator),
 	)
 
 	// --- Task Text ---
@@ -85,7 +84,7 @@ task_row :: proc(ctx: ^ui.Context, task: ^Task, idx: int, scratch: mem.Allocator
 			text_align = {y = .Center},
 			text_color = task_text_color,
 		},
-		name = fmt.aprintf("task_text_%d", idx, allocator = scratch),
+		name = fmt.aprintf("task_text_%d", idx, allocator = ctx.frame_allocator),
 	)
 
 	// --- Delete Button ---
@@ -93,7 +92,7 @@ task_row :: proc(ctx: ^ui.Context, task: ^Task, idx: int, scratch: mem.Allocator
 		ctx,
 		"Delete",
 		{radius = 3.0, bg = DELETE_BUTTON_COLOR},
-		name = fmt.aprintf("task_delete_button_%d", idx, allocator = scratch),
+		name = fmt.aprintf("task_delete_button_%d", idx, allocator = ctx.frame_allocator),
 	)
 
 	return delete_comm.clicked
@@ -101,7 +100,6 @@ task_row :: proc(ctx: ^ui.Context, task: ^Task, idx: int, scratch: mem.Allocator
 
 build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 	ui.begin(ctx)
-	free_all(data.scratch)
 	// --- Global Text Color Scope ---
 	ui.push_text_color(ctx, TEXT_COLOR)
 	defer ui.pop_text_color(ctx)
@@ -173,7 +171,7 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 
 	delete_idx: Maybe(int)
 	for &task, i in data.tasks {
-		if task_row(ctx, &task, i, data.scratch) {
+		if task_row(ctx, &task, i) {
 			delete_idx = i
 		}
 	}
@@ -302,16 +300,8 @@ main :: proc() {
 		Task{text = "One more task to test how this affects the scrollbar", completed = false},
 	)
 
-	scratch_arena := virtual.Arena{}
-	scratch_err := virtual.arena_init_buffer(
-		&scratch_arena,
-		make([]u8, 16 * mem.Kilobyte, arena_allocator),
-	)
-	assert(scratch_err == .None)
-
 	my_data := Data {
 		allocator    = arena_allocator,
-		scratch      = virtual.arena_allocator(&scratch_arena),
 		tasks        = tasks,
 		new_task_buf = textpkg.make_fixed_text_buffer(new_task_buf),
 	}

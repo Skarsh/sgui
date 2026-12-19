@@ -15,12 +15,11 @@ import textpkg "../../text"
 import "../../ui"
 
 Data :: struct {
-	r:       f32,
-	g:       f32,
-	b:       f32,
-	a:       f32,
-	buf:     textpkg.Text_Buffer,
-	scratch: mem.Allocator,
+	r:   f32,
+	g:   f32,
+	b:   f32,
+	a:   f32,
+	buf: textpkg.Text_Buffer,
 }
 
 // --- Style Palette ---
@@ -42,7 +41,6 @@ make_slider_row :: proc(
 	id_suffix, label: string,
 	value: ^f32,
 	color: base.Color,
-	scratch: mem.Allocator,
 ) -> ui.Comm {
 	comm: ui.Comm
 
@@ -52,13 +50,13 @@ make_slider_row :: proc(
 	ui.begin_container(
 		ctx,
 		{width = ui.grow(), direction = .Row, align = {y = .Center}, gap = 10},
-		name = fmt.aprintf("%s_slider_row", id_suffix, allocator = scratch),
+		name = fmt.aprintf("%s_slider_row", id_suffix, allocator = ctx.frame_allocator),
 	)
 	ui.text(
 		ctx,
 		label,
 		{text_color = color},
-		name = fmt.aprintf("%s_label", id_suffix, allocator = scratch),
+		name = fmt.aprintf("%s_label", id_suffix, allocator = ctx.frame_allocator),
 	)
 
 	comm = ui.slider(
@@ -69,15 +67,15 @@ make_slider_row :: proc(
 		.X,
 		{},
 		{width = 20, height = 20, bg = color, border = 2},
-		track_name = fmt.aprintf("%s_slider", id_suffix, allocator = scratch),
-		thumb_name = fmt.aprintf("%s_thumb", id_suffix, allocator = scratch),
+		track_name = fmt.aprintf("%s_slider", id_suffix, allocator = ctx.frame_allocator),
+		thumb_name = fmt.aprintf("%s_thumb", id_suffix, allocator = ctx.frame_allocator),
 	)
-	value_str := fmt.aprintf("%02x", u8(value^ * 255), allocator = scratch)
+	value_str := fmt.aprintf("%02x", u8(value^ * 255), allocator = ctx.frame_allocator)
 	ui.text(
 		ctx,
 		value_str,
 		{text_align = {x = .Right}},
-		name = fmt.aprintf("%s_value", id_suffix, allocator = scratch),
+		name = fmt.aprintf("%s_value", id_suffix, allocator = ctx.frame_allocator),
 	)
 
 	ui.end_container(ctx)
@@ -88,7 +86,6 @@ make_slider_row :: proc(
 
 build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 	ui.begin(ctx)
-	free_all(data.scratch)
 
 	// --- Global Text Color Scope ---
 	ui.push_text_color(ctx, TEXT_COLOR)
@@ -145,10 +142,10 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 	)
 
 	// --- Sliders ---
-	red_comm := make_slider_row(ctx, "red", "R", &data.r, RED_COLOR, data.scratch)
-	green_comm := make_slider_row(ctx, "green", "G", &data.g, GREEN_COLOR, data.scratch)
-	blue_comm := make_slider_row(ctx, "blue", "B", &data.b, BLUE_COLOR, data.scratch)
-	alpha_comm := make_slider_row(ctx, "alpha", "A", &data.a, ALPHA_COLOR, data.scratch)
+	red_comm := make_slider_row(ctx, "red", "R", &data.r, RED_COLOR)
+	green_comm := make_slider_row(ctx, "green", "G", &data.g, GREEN_COLOR)
+	blue_comm := make_slider_row(ctx, "blue", "B", &data.b, BLUE_COLOR)
+	alpha_comm := make_slider_row(ctx, "alpha", "A", &data.a, ALPHA_COLOR)
 
 	// --- Hex Input ---
 	hex_comm: ui.Comm
@@ -186,7 +183,7 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 		u8(data.g * 255),
 		u8(data.b * 255),
 		u8(data.a * 255),
-		allocator = data.scratch,
+		allocator = ctx.frame_allocator,
 	)
 	hex_from_input := hex_comm.text
 	is_dragging_slider := red_comm.held || green_comm.held || blue_comm.held || alpha_comm.held
@@ -263,23 +260,15 @@ main :: proc() {
 	}
 	defer app.deinit(my_app)
 
-	scratch_arena := virtual.Arena{}
-	scratch_err := virtual.arena_init_buffer(
-		&scratch_arena,
-		make([]u8, 16 * mem.Kilobyte, arena_allocator),
-	)
-	assert(scratch_err == .None)
-
 	buf := make([]u8, 8)
 	defer delete(buf)
 
 	my_data := Data {
-		r       = 0.5,
-		g       = 0.5,
-		b       = 0.5,
-		a       = 1.0,
-		buf     = textpkg.make_fixed_text_buffer(buf, "7f7f7fff"),
-		scratch = virtual.arena_allocator(&scratch_arena),
+		r   = 0.5,
+		g   = 0.5,
+		b   = 0.5,
+		a   = 1.0,
+		buf = textpkg.make_fixed_text_buffer(buf, "7f7f7fff"),
 	}
 
 	app.run(my_app, &my_data, update_and_draw)

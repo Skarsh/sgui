@@ -15,7 +15,6 @@ Data :: struct {
 	bg_clicks:    int,
 	popup_clicks: int,
 	show_popup:   bool,
-	scratch:      mem.Allocator,
 }
 
 WINDOW_BG :: base.Color{28, 28, 34, 255}
@@ -29,7 +28,6 @@ TEXT_MUTED :: base.Color{170, 182, 200, 255}
 
 build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 	ui.begin(ctx)
-	free_all(data.scratch)
 
 	ui.begin_container(
 		ctx,
@@ -55,7 +53,7 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 		"Background clicks: %d   |   Popup clicks: %d",
 		data.bg_clicks,
 		data.popup_clicks,
-		allocator = data.scratch,
+		allocator = ctx.frame_allocator,
 	)
 	ui.text(ctx, status, {text_color = TEXT_PRIMARY}, name = "status_text")
 
@@ -93,7 +91,7 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 
 	for i in 1 ..= 10 {
 		ui.push_id(ctx, i)
-		label := fmt.aprintf("Background Button %d", i, allocator = data.scratch)
+		label := fmt.aprintf("Background Button %d", i, allocator = ctx.frame_allocator)
 		if ui.button(
 			ctx,
 			label,
@@ -223,16 +221,8 @@ main :: proc() {
 	}
 	defer app.deinit(my_app)
 
-	scratch_arena := virtual.Arena{}
-	scratch_err := virtual.arena_init_buffer(
-		&scratch_arena,
-		make([]u8, 16 * mem.Kilobyte, arena_allocator),
-	)
-	assert(scratch_err == .None)
-
 	my_data := Data {
 		show_popup = true,
-		scratch    = virtual.arena_allocator(&scratch_arena),
 	}
 	app.run(my_app, &my_data, update_and_draw)
 }
