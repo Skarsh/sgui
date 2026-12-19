@@ -489,7 +489,7 @@ shape_text :: proc(
 	paragraph_count := count_paragraphs(text)
 	paragraphs: []Paragraph
 	if paragraph_count > 0 {
-		paragraphs = make([]Paragraph, paragraph_count, allocator) or_return
+		paragraphs = non_zero_make([]Paragraph, paragraph_count, allocator) or_return
 	}
 	defer if alloc_err != .None {
 		delete(paragraphs, allocator)
@@ -498,14 +498,14 @@ shape_text :: proc(
 
 	text_runs: []Text_Run
 	if paragraph_count > 0 {
-		text_runs = make([]Text_Run, paragraph_count, scratch_allocator) or_return
+		text_runs = non_zero_make([]Text_Run, paragraph_count, scratch_allocator) or_return
 	}
 	style_analysis(paragraphs, text_runs)
 
 	glyphs: []Glyph
 	rune_count := utf8.rune_count_in_string(text)
 	if rune_count > 0 {
-		glyphs = make([]Glyph, rune_count, allocator) or_return
+		glyphs = non_zero_make([]Glyph, rune_count, allocator) or_return
 	}
 	defer if alloc_err != .None {
 		delete(glyphs, allocator)
@@ -518,7 +518,7 @@ shape_text :: proc(
 	candidate_count := count_linebreak_candidates(glyphs)
 	linebreak_candidates: []Linebreak_Candidate
 	if candidate_count > 0 {
-		linebreak_candidates = make([]Linebreak_Candidate, candidate_count, allocator) or_return
+		linebreak_candidates = non_zero_make([]Linebreak_Candidate, candidate_count, allocator) or_return
 	}
 	find_linebreak_candidates(glyphs, linebreak_candidates)
 
@@ -543,9 +543,17 @@ wrap_shaped_text :: proc(
 	layout: Text_Layout,
 	alloc_err: mem.Allocator_Error,
 ) {
+	STACK_ROWS :: 512
+	stack_rows: [STACK_ROWS]Positioned_Row = ---
+
 	rows: []Positioned_Row
 	if len(shaped.glyphs) > 0 {
-		rows_scratch := make([]Positioned_Row, len(shaped.glyphs), scratch_allocator) or_return
+		rows_scratch: []Positioned_Row
+		if len(shaped.glyphs) <= STACK_ROWS {
+			rows_scratch = stack_rows[:len(shaped.glyphs)]
+		} else {
+			rows_scratch = non_zero_make([]Positioned_Row, len(shaped.glyphs), scratch_allocator) or_return
+		}
 		row_count := layout_rows(
 			shaped.paragraphs,
 			shaped.glyphs,
@@ -557,12 +565,8 @@ wrap_shaped_text :: proc(
 			params.wrap_mode,
 		)
 		if row_count > 0 {
-			if allocator == scratch_allocator {
-				rows = rows_scratch[:row_count]
-			} else {
-				rows = make([]Positioned_Row, row_count, allocator) or_return
-				copy(rows, rows_scratch[:row_count])
-			}
+			rows = non_zero_make([]Positioned_Row, row_count, allocator) or_return
+			copy(rows, rows_scratch[:row_count])
 		}
 	}
 
