@@ -27,7 +27,9 @@ Interaction :: struct {
 	hot_id:           UI_Key,
 	clicked_id:       UI_Key,
 	pressed_id:       UI_Key,
+	key_pressed_id:   UI_Key,
 	focused_id:       UI_Key,
+	focus_visible:    bool,
 	hovered_ids:      small_array.Small_Array(ELEMENT_STACK_SIZE, UI_Key),
 	drag_grab_offset: f32,
 }
@@ -188,6 +190,83 @@ dispatch_keyboard_to_focused :: proc(ctx: ^Context, focused_ref: UI_Element_Ref)
 	}
 }
 
+@(private = "file")
+cycle_focus :: proc(ctx: ^Context, reverse: bool) {
+	elements := ctx.elements
+	interaction := &ctx.interaction
+
+	first, last, prev, next: UI_Key
+	found_current := false
+
+	iter := make_tree_iterator(elements, ctx.root_element_ref, .Pre_Order)
+	for ref in next_tree_element(&iter) {
+		elem := get_element_ptr(elements, ref)
+		if elem.key == ui_key_null() || .Focusable not_in elem.config.capability_flags {
+			continue
+		}
+
+		if first == ui_key_null() {
+			first = elem.key
+		}
+		if found_current && next == ui_key_null() {
+			next = elem.key
+		}
+		if elem.key == interaction.focused_id {
+			found_current = true
+			prev = last
+		}
+		last = elem.key
+	}
+
+	if first == ui_key_null() {
+		interaction.focused_id = ui_key_null()
+		interaction.focus_visible = false
+		return
+	}
+
+	if reverse {
+		interaction.focused_id = prev if prev != ui_key_null() else last
+	} else {
+		interaction.focused_id = next if next != ui_key_null() else first
+	}
+	interaction.focus_visible = true
+}
+
+// Return clicks on press and stays held while down. Space holds on down and clicks on release.
+@(private)
+apply_keyboard_activation :: proc(ctx: ^Context, elem: ^UI_Element) {
+	if !elem.last_comm.active {
+		return
+	}
+
+	input := ctx.interaction.input^
+	key_pressed_id := &ctx.interaction.key_pressed_id
+
+	if key_pressed_id^ != elem.key {
+		if base.is_key_pressed(input, .Return) {
+			key_pressed_id^ = elem.key
+			elem.last_comm.clicked = true
+			elem.last_comm.held = true
+		} else if base.is_key_pressed(input, .Space) {
+			key_pressed_id^ = elem.key
+		}
+	}
+
+	if key_pressed_id^ != elem.key {
+		return
+	}
+
+	if base.is_key_released(input, .Space) {
+		elem.last_comm.clicked = true
+		key_pressed_id^ = {}
+	} else if base.is_key_released(input, .Return) ||
+	   !(base.is_key_down(input, .Space) || base.is_key_down(input, .Return)) {
+		key_pressed_id^ = {}
+	} else {
+		elem.last_comm.held = true
+	}
+}
+
 process_interaction :: proc(ctx: ^Context) {
 	INTERACTIVE_FLAGS :: Capability_Flags{.Clickable, .Focusable, .Hot_Animation}
 
@@ -287,6 +366,7 @@ process_interaction :: proc(ctx: ^Context) {
 
 	// TODO(Thomas): Needs to be expanded for right and middle mouse button too
 	if base.is_mouse_pressed(interaction.input^, .Left) {
+		interaction.focus_visible = false
 		if clickable_ref != NIL_REF {
 			interaction.pressed_id = get_key(elements^, clickable_ref)
 		} else {
@@ -308,6 +388,15 @@ process_interaction :: proc(ctx: ^Context) {
 		interaction.pressed_id = {}
 	}
 
+	tab_pressed := base.is_key_pressed(interaction.input^, .Tab)
+	if tab_pressed {
+		cycle_focus(ctx, base.is_shift_down(interaction.input.keymod_down_bits))
+	}
+
+	if interaction.key_pressed_id != interaction.focused_id {
+		interaction.key_pressed_id = {}
+	}
+
 	// Step 4: Dispatch mouse and keyboard input to focused selectable text.
 	if interaction.focused_id != ui_key_null() {
 		if focused_ref, found := find_element_by_key(elements^, interaction.focused_id); found {
@@ -317,7 +406,9 @@ process_interaction :: proc(ctx: ^Context) {
 			   focused.text_state.variant != nil {
 				textpkg.text_state_clamp_selection(&focused.text_state)
 				dispatch_mouse_to_focused(ctx, focused_ref)
-				dispatch_keyboard_to_focused(ctx, focused_ref)
+				if !tab_pressed {
+					dispatch_keyboard_to_focused(ctx, focused_ref)
+				}
 			}
 		}
 	}

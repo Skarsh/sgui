@@ -245,6 +245,7 @@ Input :: struct {
 	// Keys
 	key_down_bits:        Key_Set,
 	key_pressed_bits:     Key_Set,
+	key_released_bits:    Key_Set,
 	keymod_down_bits:     Keymod_Set,
 	// Text input
 	text_input:           Text_Input_Buffer,
@@ -284,6 +285,7 @@ handle_key_down :: proc(input: ^Input, key: Key) {
 
 handle_key_up :: proc(input: ^Input, key: Key) {
 	input.key_down_bits -= {key}
+	input.key_released_bits += {key}
 }
 
 @(require_results)
@@ -326,6 +328,11 @@ is_key_pressed :: proc(input: Input, key: Key) -> bool {
 }
 
 @(require_results)
+is_key_released :: proc(input: Input, key: Key) -> bool {
+	return key in input.key_released_bits
+}
+
+@(require_results)
 is_keymod_down :: proc(keymod_set: Keymod_Set, keymod: Keymod_Flag) -> bool {
 	return keymod in keymod_set
 }
@@ -352,6 +359,7 @@ is_gui_down :: proc(keymod_set: Keymod_Set) -> bool {
 
 clear_input :: proc(input: ^Input) {
 	input.key_pressed_bits = {}
+	input.key_released_bits = {}
 	input.mouse_pressed_bits = {}
 	input.mouse_released_bits = {}
 	input.scroll_delta = {}

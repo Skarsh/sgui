@@ -48,9 +48,12 @@ button :: proc(
 	key := ui_key(ctx, id, loc)
 	ref := open_element(ctx, key, style, ctx.theme.button, name = name)
 	element_equip_text(ctx.elements, ref, text)
-	close_element(ctx)
 
-	return get_last_comm(ctx.elements^, ref)
+	elem := get_element_ptr(ctx.elements, ref)
+	apply_keyboard_activation(ctx, elem)
+
+	close_element(ctx)
+	return elem.last_comm
 }
 
 slider :: proc(
@@ -77,12 +80,39 @@ slider_value_to_ratio :: proc(val, min_val, max_val: f32) -> f32 {
 
 @(private = "file")
 @(require_results)
-slider_ratio_to_value :: proc(ratio, min_val, max_val, step: f32) -> f32 {
-	delta := math.clamp(ratio, 0, 1) * (max_val - min_val)
+slider_snap_value :: proc(val, min_val, max_val, step: f32) -> f32 {
+	res := val
 	if step > 0 {
-		delta = math.round(delta / step) * step
+		res = min_val + math.round((res - min_val) / step) * step
 	}
-	return math.clamp(min_val + delta, min(min_val, max_val), max(min_val, max_val))
+	return math.clamp(res, min(min_val, max_val), max(min_val, max_val))
+}
+
+@(private = "file")
+@(require_results)
+slider_keyboard_value :: proc(input: base.Input, cur, min_val, max_val, step: f32) -> f32 {
+	base_delta := step if step > 0 else (max_val - min_val) * 0.01
+	arrow_delta := base_delta * (10 if base.is_shift_down(input.keymod_down_bits) else 1)
+
+	if base.is_key_pressed(input, .Right) || base.is_key_pressed(input, .Up) {
+		return cur + arrow_delta
+	}
+	if base.is_key_pressed(input, .Left) || base.is_key_pressed(input, .Down) {
+		return cur - arrow_delta
+	}
+	if base.is_key_pressed(input, .Page_Up) {
+		return cur + base_delta * 10
+	}
+	if base.is_key_pressed(input, .Page_Down) {
+		return cur - base_delta * 10
+	}
+	if base.is_key_pressed(input, .Home) {
+		return min_val
+	}
+	if base.is_key_pressed(input, .End) {
+		return max_val
+	}
+	return cur
 }
 
 // Shared implementation for slider and scrollbar.
@@ -130,7 +160,7 @@ slider_impl :: proc(
 	track := get_element_ptr(ctx.elements, track_ref)
 	slider_comm := root.last_comm
 
-	// 2. Compute track travel bounds and update value from mouse press/drag.
+	// 2. Compute track travel bounds and update value from mouse or keyboard input.
 	inset := content_inset(track.config.layout)
 	start_space := inset.top if is_vert else inset.left
 	end_space := inset.bottom if is_vert else inset.right
@@ -142,10 +172,11 @@ slider_impl :: proc(
 	ratio := slider_value_to_ratio(value^, min_val, max_val)
 	thumb_offset := (1 - ratio if invert else ratio) * travel_len
 
+	new_val := value^
 	if (slider_comm.held || slider_comm.clicked) && travel_len > 0 {
 		mouse_rel := f32(ctx.interaction.input.mouse_pos[axis]) - root.position[axis] - start_space
 		if base.is_mouse_pressed(ctx.interaction.input^, .Left) {
-			// Preserve grab point when pressing inside the thumb; jump to center on track clicks.
+			// Keep grab point inside thumb, or jump to center on track click.
 			grab := mouse_rel - thumb_offset
 			inside_thumb := grab >= 0 && grab <= thumb_len
 			ctx.interaction.drag_grab_offset = grab if inside_thumb else thumb_len * 0.5
@@ -155,14 +186,20 @@ slider_impl :: proc(
 		if invert {
 			drag_ratio = 1 - drag_ratio
 		}
+		new_val = min_val + drag_ratio * (max_val - min_val)
+	} else if slider_comm.active {
+		new_val = slider_keyboard_value(ctx.interaction.input^, value^, min_val, max_val, step)
+	}
 
-		new_val := slider_ratio_to_value(drag_ratio, min_val, max_val, step)
-		slider_comm.changed = new_val != value^
-		root.last_comm.changed = slider_comm.changed
-		value^ = new_val
-
-		ratio = slider_value_to_ratio(value^, min_val, max_val)
-		thumb_offset = (1 - ratio if invert else ratio) * travel_len
+	if new_val != value^ {
+		new_val = slider_snap_value(new_val, min_val, max_val, step)
+		if new_val != value^ {
+			value^ = new_val
+			slider_comm.changed = true
+			root.last_comm.changed = true
+			ratio = slider_value_to_ratio(value^, min_val, max_val)
+			thumb_offset = (1 - ratio if invert else ratio) * travel_len
+		}
 	}
 
 	// 3. Open fill (inside track, behind thumb) and thumb (inside root, above both).
@@ -238,6 +275,8 @@ scrollbar :: proc(
 			root_style.padding = nil
 			root_style.border = nil
 			root_style.border_color = nil
+			// Skip Tab focus and arrow keys on scrollbars.
+			root_style.capabilities = Capability_Flags{.Clickable, .Hot_Animation}
 			if root_style.position == nil {
 				root_style.position = ctx.theme.scrollbar.position
 			}
@@ -355,6 +394,7 @@ checkbox :: proc(
 	ref := open_element(ctx, key, style, ctx.theme.checkbox, name = name)
 	elem := get_element_ptr(ctx.elements, ref)
 
+	apply_keyboard_activation(ctx, elem)
 	if elem.last_comm.clicked {
 		checked^ = !checked^
 		elem.last_comm.changed = true

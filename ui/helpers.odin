@@ -249,6 +249,7 @@ Theme :: struct {
 	hot_color:          base.Color,
 	active_color:       base.Color,
 	click_color:        base.Color,
+	focus_color:        base.Color,
 	selection_bg_color: base.Color,
 
 	// Widget default styles
@@ -267,6 +268,7 @@ default_theme :: proc() -> Theme {
 		hot_color = {95, 95, 95, 255},
 		active_color = {115, 115, 115, 255},
 		click_color = {200, 200, 200, 255},
+		focus_color = {120, 175, 255, 255},
 		selection_bg_color = {255, 255, 255, 128},
 		button = Style {
 			width = fit(),
@@ -277,7 +279,12 @@ default_theme :: proc() -> Theme {
 			bg = base.fill_color(60, 60, 65),
 			text_color = base.fill_color(230, 230, 230),
 			radius = 4,
-			capabilities = Capability_Flags{.Clickable, .Click_Animation, .Hot_Animation},
+			capabilities = Capability_Flags{
+				.Clickable,
+				.Click_Animation,
+				.Focusable,
+				.Hot_Animation,
+			},
 			clip = {.X, .Y},
 		},
 		checkbox = Style {
@@ -287,7 +294,12 @@ default_theme :: proc() -> Theme {
 			border = 2,
 			border_color = base.fill_color(80, 80, 85),
 			radius = 4,
-			capabilities = Capability_Flags{.Clickable, .Click_Animation, .Hot_Animation},
+			capabilities = Capability_Flags{
+				.Clickable,
+				.Click_Animation,
+				.Focusable,
+				.Hot_Animation,
+			},
 		},
 		image = Style{padding = 16, bg = base.fill_color(35, 35, 40), radius = 8},
 		scrollbar = Style{bg = base.TRANSPARENT, position = .Anchored},

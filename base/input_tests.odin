@@ -11,6 +11,7 @@ Expected_Input :: struct {
 	mouse_released: Mouse_Set,
 	key_down:       Key_Set,
 	key_pressed:    Key_Set,
+	key_released:   Key_Set,
 	keymod_down:    Keymod_Set,
 	text:           string,
 }
@@ -35,6 +36,7 @@ check_input :: proc(
 		mouse_released = input.mouse_released_bits,
 		key_down       = input.key_down_bits,
 		key_pressed    = input.key_pressed_bits,
+		key_released   = input.key_released_bits,
 		keymod_down    = input.keymod_down_bits,
 		text           = string(input.text_input.data[:input.text_input.len]),
 	}
@@ -70,10 +72,10 @@ test_apply_input_event_keyboard :: proc(t: ^testing.T) {
 		{key_down = {.A}, key_pressed = {.A}, keymod_down = KMOD_LCTRL},
 	)
 
-	// Press + release clears down & updates modifiers, keeps pressed
+	// Press + release clears down & updates modifiers, keeps pressed & released
 	check_input(
 		t,
 		{Keyboard_Event{.A, KMOD_LCTRL, true}, Keyboard_Event{.A, KMOD_NONE, false}},
-		{key_pressed = {.A}},
+		{key_pressed = {.A}, key_released = {.A}},
 	)
 }

@@ -275,6 +275,25 @@ draw_all_elements :: proc(ctx: ^Context, root_ref: UI_Element_Ref) {
 					z_index = 0,
 				)
 			}
+
+			if ctx.interaction.focus_visible &&
+			   elem.last_comm.active &&
+			   base.fill_is_visible(ctx.theme.focus_color) {
+				ctx.draw_state.current_clip_rect = elem.clip_rect
+				focus_radius := elem.config.layout.border_radius
+				if focus_radius == {} {
+					focus_radius = {4, 4, 4, 4}
+				}
+				draw_rect(
+					&ctx.draw_state,
+					element_rect(ctx.elements, frame.ref),
+					base.TRANSPARENT,
+					focus_radius,
+					Border{2, 2, 2, 2},
+					ctx.theme.focus_color,
+					z_index = 0,
+				)
+			}
 		}
 		steps += 1
 	}
