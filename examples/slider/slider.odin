@@ -29,7 +29,7 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 		name = "main_container",
 	)
 
-	ui.slider(ctx, &data.slider_val, 0, 100, .X, track_name = "slider", thumb_name = "thumb")
+	ui.slider(ctx, &data.slider_val, 0, 100, .X, name = "slider")
 
 	ui.end_container(ctx)
 

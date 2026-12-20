@@ -1,6 +1,5 @@
 package ui
 
-import "core:fmt"
 import "core:log"
 import "core:math"
 
@@ -58,75 +57,84 @@ slider :: proc(
 	value: ^f32,
 	min_val, max_val: f32,
 	axis: base.Axis2 = .X,
-	style: Style = {},
-	thumb_style: Style = {},
-	track_name: string = "",
-	thumb_name: string = "",
+	style: Slider_Style = {},
+	name: string = "",
 	id: string = "",
 	loc := #caller_location,
 ) -> Comm {
 	is_vert := axis == .Y
+	cross_axis: base.Axis2 = .X if is_vert else .Y
+	align_start := Align{.Center, .Top} if is_vert else Align{.Left, .Center}
 
-	thumb_defaults := ctx.theme.slider_thumb
-	if thumb_defaults.align.x == nil {
-		thumb_defaults.align.x = is_vert ? .Center : .Left
+	thumb_defaults := ctx.theme.slider.thumb
+	thumb_defaults.position = .Anchored
+	thumb_defaults.align = align_start
+	thumb_size := base.Vec2 {
+		resolve_size(style.thumb.width, thumb_defaults.width, fixed(20)).value,
+		resolve_size(style.thumb.height, thumb_defaults.height, fixed(20)).value,
 	}
-	if thumb_defaults.align.y == nil {
-		thumb_defaults.align.y = is_vert ? .Top : .Center
-	}
 
-	thumb_sizing_x := resolve_size(thumb_style.width, thumb_defaults.width, fixed(20))
-	thumb_sizing_y := resolve_size(thumb_style.height, thumb_defaults.height, fixed(20))
-	thumb_size := base.Vec2{thumb_sizing_x.value, thumb_sizing_y.value}
+	track_defaults := ctx.theme.slider.track
+	track_cross := resolve_size(
+		style.track.width if is_vert else style.track.height,
+		track_defaults.width if is_vert else track_defaults.height,
+		fixed(8),
+	)
+	track_defaults.position = .Anchored
+	track_defaults.align = {.Center, .Center}
+	track_defaults.width, track_defaults.height = axis_sizes(axis, pct(1.0), track_cross)
 
-	// Setup Track style
-	track_defaults := ctx.theme.slider
-	track_defaults.width = fixed(thumb_size.x) if is_vert else grow()
-	track_defaults.height = grow() if is_vert else fixed(thumb_size.y)
+	root_cross := max(track_cross.value if track_cross.kind == .Fixed else 0, thumb_size[cross_axis])
+	root_defaults := ctx.theme.slider.root
+	root_defaults.width, root_defaults.height = axis_sizes(axis, grow(), root_cross)
 
-	track_key := ui_key(ctx, id, loc)
-	track_ref := open_element(ctx, track_key, style, track_defaults, name = track_name)
+	root_ref := open_element(ctx, ui_key(ctx, id, loc), style.root, root_defaults, name = name)
+	track_ref := open_element(ctx, ui_key_null(), style.track, track_defaults)
 
-	// Make thumb
-	thumb_key := ui_key_current_loc(track_key.hash)
-	thumb_ref := open_element(ctx, thumb_key, thumb_style, thumb_defaults, name = thumb_name)
-
-
+	root := get_element_ptr(ctx.elements, root_ref)
 	track := get_element_ptr(ctx.elements, track_ref)
-	thumb := get_element_ptr(ctx.elements, thumb_ref)
-
-	slider_comm := track.last_comm
-	slider_comm.held |= thumb.last_comm.held
-	slider_comm.clicked |= thumb.last_comm.clicked
-	slider_comm.active |= thumb.last_comm.active
-	slider_comm.hovering |= thumb.last_comm.hovering
-	slider_comm.hot |= thumb.last_comm.hot
+	slider_comm := root.last_comm
 
 	inset := content_inset(track.config.layout)
+	start_space := inset.top if is_vert else inset.left
+	end_space := inset.bottom if is_vert else inset.right
 
-	start_space := is_vert ? inset.top : inset.left
-	end_space := is_vert ? inset.bottom : inset.right
-
-	travel_len := track.size[axis] - start_space - end_space - thumb_size[axis]
+	content_len := max(root.size[axis] - start_space - end_space, 0)
+	travel_len := max(content_len - thumb_size[axis], 0)
 
 	range := max_val - min_val
 	if (slider_comm.held || slider_comm.clicked) && travel_len > 0 {
-		mouse_val := f32(ctx.interaction.input.mouse_pos[axis])
-		mouse_rel := mouse_val - track.position[axis] - start_space
-
-		// Calculate ratio (centering thumb on mouse)
+		mouse_rel := f32(ctx.interaction.input.mouse_pos[axis]) - root.position[axis] - start_space
 		ratio := (mouse_rel - thumb_size[axis] * 0.5) / travel_len
-		value^ = min_val + (math.clamp(ratio, 0, 1) * range)
+		value^ = min_val + math.clamp(ratio, 0, 1) * range
 	}
 
-	// Visual Positioning
 	ratio := range != 0 ? math.clamp((value^ - min_val) / range, 0, 1) : 0.0
 	offset := ratio * travel_len
+	fill_len := min(offset + thumb_size[axis] * 0.5, content_len) if ratio > 0 else 0
 
-	thumb.config.layout.relative_position = is_vert ? {0, offset} : {offset, 0}
+	if fill_len > 0 && base.fill_is_visible(pick(style.fill.bg, ctx.theme.slider.fill.bg)) {
+		fill_defaults := ctx.theme.slider.fill
+		fill_defaults.position = .Anchored
+		fill_defaults.align = align_start
+		fill_defaults.width, fill_defaults.height = axis_sizes(axis, fill_len, pct(1.0))
+		if fill_defaults.radius == nil {
+			fill_defaults.radius = track.config.layout.border_radius
+		}
+
+		_ = open_element(ctx, ui_key_null(), style.fill, fill_defaults)
+		close_element(ctx) // fill
+	}
+
+	close_element(ctx) // track
+
+	thumb_ref := open_element(ctx, ui_key_null(), style.thumb, thumb_defaults)
+	thumb := get_element_ptr(ctx.elements, thumb_ref)
+	thumb.last_comm.held = slider_comm.held
+	thumb.config.layout.relative_position[axis] = start_space + offset
 
 	close_element(ctx) // thumb
-	close_element(ctx) // track
+	close_element(ctx) // root
 
 	return slider_comm
 }
@@ -163,31 +171,41 @@ scrollbar :: proc(
 
 			thumb_radius := min(thumb_size.x, thumb_size.y) * 0.5
 
-			track_style := style
-			if track_style.bg == nil {
-				track_style.bg = ctx.theme.scrollbar.bg
-			}
-			if track_style.position == nil {
-				track_style.position = ctx.theme.scrollbar.position
+			root_style := style
+			root_style.bg = nil
+			root_style.padding = nil
+			root_style.border = nil
+			root_style.border_color = nil
+			if root_style.position == nil {
+				root_style.position = ctx.theme.scrollbar.position
 			}
 
-			if mode, ok := track_style.position.?; ok && mode == .Anchored {
+			if mode, ok := root_style.position.?; ok && mode == .Anchored {
 				if axis == .Y {
-					if track_style.height == nil {
-						track_style.height = pct(1.0)
+					if root_style.height == nil {
+						root_style.height = pct(1.0)
 					}
-					if track_style.align.x == nil {
-						track_style.align.x = .Right
+					if root_style.align.x == nil {
+						root_style.align.x = .Right
 					}
 				} else {
-					if track_style.width == nil {
-						track_style.width = pct(1.0)
+					if root_style.width == nil {
+						root_style.width = pct(1.0)
 					}
-					if track_style.align.y == nil {
-						track_style.align.y = .Bottom
+					if root_style.align.y == nil {
+						root_style.align.y = .Bottom
 					}
 				}
 			}
+
+			track_style := Style {
+				padding      = style.padding,
+				bg           = pick(style.bg, ctx.theme.scrollbar.bg),
+				border       = style.border,
+				border_color = style.border_color,
+				radius       = style.radius,
+			}
+			track_style.width, track_style.height = axis_sizes(axis, pct(1.0), thickness)
 
 			thumb_style := Style {
 				width        = thumb_size.x,
@@ -197,19 +215,19 @@ scrollbar :: proc(
 				radius       = thumb_radius,
 			}
 
-			thumb_name_buf: [128]u8
-			thumb_name := fmt.bprintf(thumb_name_buf[:], "%s_thumb", name)
-
 			comm = slider(
 				ctx,
 				offset,
 				0,
 				max_offset,
 				axis,
-				track_style,
-				thumb_style,
-				track_name = name,
-				thumb_name = thumb_name,
+				Slider_Style {
+					root  = root_style,
+					track = track_style,
+					fill  = {bg = base.TRANSPARENT},
+					thumb = thumb_style,
+				},
+				name = name,
 				id = id,
 				loc = loc,
 			)

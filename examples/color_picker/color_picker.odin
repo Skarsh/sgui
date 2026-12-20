@@ -65,10 +65,11 @@ make_slider_row :: proc(
 		0,
 		1,
 		.X,
-		{},
-		{width = 20, height = 20, bg = color, border = 2},
-		track_name = fmt.aprintf("%s_slider", id_suffix, allocator = ctx.frame_allocator),
-		thumb_name = fmt.aprintf("%s_thumb", id_suffix, allocator = ctx.frame_allocator),
+		style = {
+			fill  = {bg = color},
+			thumb = {width = 20, height = 20, bg = color, border = 2},
+		},
+		name = fmt.aprintf("%s_slider", id_suffix, allocator = ctx.frame_allocator),
 	)
 	value_str := fmt.aprintf("%02x", u8(value^ * 255), allocator = ctx.frame_allocator)
 	ui.text(

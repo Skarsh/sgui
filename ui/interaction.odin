@@ -208,10 +208,11 @@ process_interaction :: proc(ctx: ^Context) {
 			flags := elem.config.capability_flags
 			content := elem.config.content_flags
 
+			has_key := elem.key != ui_key_null()
 			has_visible_bg := base.fill_is_visible(elem.config.background_fill)
 
 			blocks :=
-				(flags & INTERACTIVE_FLAGS) != {} ||
+				(has_key && (flags & INTERACTIVE_FLAGS) != {}) ||
 				elem.config.scroll != {} ||
 				.Image in content ||
 				.Shape in content ||
@@ -246,24 +247,24 @@ process_interaction :: proc(ctx: ^Context) {
 			if elem.key != ui_key_null() {
 				push_ok := small_array.push_back(&interaction.hovered_ids, elem.key)
 				assert(push_ok, "hovered_ids exceeded ELEMENT_STACK_SIZE")
-			}
 
-			flags := elem.config.capability_flags
+				flags := elem.config.capability_flags
 
-			if clickable_ref == NIL_REF && .Clickable in flags {
-				clickable_ref = curr
+				if clickable_ref == NIL_REF && .Clickable in flags {
+					clickable_ref = curr
+				}
+
+				if focusable_ref == NIL_REF && .Focusable in flags {
+					focusable_ref = curr
+				}
+
+				if hot_animation_ref == NIL_REF && .Hot_Animation in flags {
+					hot_animation_ref = curr
+				}
 			}
 
 			if scrollable_ref == NIL_REF && elem.config.scroll != {} {
 				scrollable_ref = curr
-			}
-
-			if focusable_ref == NIL_REF && .Focusable in flags {
-				focusable_ref = curr
-			}
-
-			if hot_animation_ref == NIL_REF && .Hot_Animation in flags {
-				hot_animation_ref = curr
 			}
 		}
 

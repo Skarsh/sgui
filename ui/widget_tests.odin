@@ -57,3 +57,174 @@ test_text_input_scrolls_horizontally_to_keep_caret_in_view :: proc(t: ^testing.T
 	testing.expect(t, ok2, "expected a text draw command")
 	testing.expect_value(t, x2, f32(0))
 }
+
+@(private = "file")
+collect_rect_commands :: proc(ctx: ^Context, buf: []Command_Rect) -> []Command_Rect {
+	count := 0
+	for cmd in draw_commands(ctx) {
+		if rect_cmd, ok := cmd.command.(Command_Rect); ok {
+			if count < len(buf) {
+				buf[count] = rect_cmd
+			}
+			count += 1
+		}
+	}
+	return buf[:min(count, len(buf))]
+}
+
+@(private = "file")
+send_mouse_button :: proc(input: ^base.Input, x, y: i32, down: bool) {
+	_ = base.apply_input_event(input, base.Mouse_Button_Event{x = x, y = y, button = .Left, down = down})
+}
+
+@(private = "file")
+run_slider_frame :: proc(
+	ctx: ^Context,
+	val: ^f32,
+	style: Slider_Style,
+	axis: base.Axis2 = .X,
+	id: string = "slider",
+) {
+	begin(ctx)
+	_ = slider(ctx, val, 0, 100, axis, style = style, id = id)
+	end(ctx)
+}
+
+@(test)
+test_slider_fill_tracks_thumb_center_and_hides_at_zero :: proc(t: ^testing.T) {
+	env := setup_test_environment(DEFAULT_TESTING_WINDOW_SIZE)
+	defer cleanup_test_environment(env)
+	ctx := &env.ctx
+
+	track_bg := base.fill_color(40, 40, 45)
+	fill_bg := base.fill_color(60, 140, 230)
+	thumb_bg := base.fill_color(240, 240, 240)
+	style := Slider_Style {
+		root  = {width = 200},
+		track = {height = 8, bg = track_bg, radius = 4},
+		fill  = {bg = fill_bg},
+		thumb = {width = 20, height = 20, bg = thumb_bg, radius = 10},
+	}
+
+	buf: [8]Command_Rect
+	val: f32 = 50
+
+	// 50%: track -> fill -> thumb; fill ends at thumb center (x = 100) and inherits track radius.
+	run_slider_frame(ctx, &val, style)
+	if rects := collect_rect_commands(ctx, buf[:]); testing.expect_value(t, len(rects), 3) {
+		testing.expect_value(t, rects[0].fill, track_bg)
+		testing.expect_value(t, rects[0].rect, base.Rect{0, 6, 200, 8})
+		testing.expect_value(t, rects[1].fill, fill_bg)
+		testing.expect_value(t, rects[1].rect, base.Rect{0, 6, 100, 8})
+		testing.expect_value(t, rects[1].border_radius, base.Vec4{4, 4, 4, 4})
+		testing.expect_value(t, rects[2].fill, thumb_bg)
+		testing.expect_value(t, rects[2].rect, base.Rect{90, 0, 20, 20})
+	}
+
+	// 0%: no fill command emitted.
+	val = 0
+	run_slider_frame(ctx, &val, style)
+	if rects := collect_rect_commands(ctx, buf[:]); testing.expect_value(t, len(rects), 2) {
+		testing.expect_value(t, rects[0].fill, track_bg)
+		testing.expect_value(t, rects[1].fill, thumb_bg)
+		testing.expect_value(t, rects[1].rect, base.Rect{0, 0, 20, 20})
+	}
+
+	// 100%: fill reaches thumb center at x = 190.
+	val = 100
+	run_slider_frame(ctx, &val, style)
+	if rects := collect_rect_commands(ctx, buf[:]); testing.expect_value(t, len(rects), 3) {
+		testing.expect_value(t, rects[1].rect, base.Rect{0, 6, 190, 8})
+		testing.expect_value(t, rects[2].rect, base.Rect{180, 0, 20, 20})
+	}
+}
+
+@(test)
+test_slider_hitbox_accepts_clicks_above_thin_track_and_on_fill :: proc(t: ^testing.T) {
+	env := setup_test_environment(DEFAULT_TESTING_WINDOW_SIZE)
+	defer cleanup_test_environment(env)
+	ctx := &env.ctx
+
+	style := Slider_Style {
+		root  = {width = 200},
+		track = {height = 8},
+		thumb = {width = 20, height = 20},
+	}
+
+	val: f32 = 50
+	run_slider_frame(ctx, &val, style)
+
+	// Click at (145, 1): above the 8px visual track (y = 6..14), inside the 20px root hit-box -> 75%.
+	send_mouse_button(&env.input, 145, 1, true)
+	run_slider_frame(ctx, &val, style)
+	testing.expect_value(t, val, f32(75))
+
+	// Release, then click on the filled track at (55, 10) -> 25%.
+	send_mouse_button(&env.input, 145, 1, false)
+	run_slider_frame(ctx, &val, style)
+	send_mouse_button(&env.input, 55, 10, true)
+	run_slider_frame(ctx, &val, style)
+	testing.expect_value(t, val, f32(25))
+}
+
+@(test)
+test_slider_vertical_fill_and_transparent_fill_opt_out :: proc(t: ^testing.T) {
+	env := setup_test_environment(DEFAULT_TESTING_WINDOW_SIZE)
+	defer cleanup_test_environment(env)
+	ctx := &env.ctx
+
+	buf: [8]Command_Rect
+	val: f32 = 50
+
+	// Vertical slider: track centered horizontally (x = 6..14), fill runs top-down to thumb center.
+	run_slider_frame(
+		ctx,
+		&val,
+		{root = {height = 200}, track = {width = 8}, thumb = {width = 20, height = 20}},
+		axis = .Y,
+		id = "vert",
+	)
+	if rects := collect_rect_commands(ctx, buf[:]); testing.expect_value(t, len(rects), 3) {
+		testing.expect_value(t, rects[0].rect, base.Rect{6, 0, 8, 200})
+		testing.expect_value(t, rects[1].rect, base.Rect{6, 0, 8, 100})
+		testing.expect_value(t, rects[2].rect, base.Rect{0, 90, 20, 20})
+	}
+
+	// Transparent fill (used by scrollbar) omits the fill command entirely.
+	run_slider_frame(
+		ctx,
+		&val,
+		{root = {width = 200}, track = {height = 20}, fill = {bg = base.TRANSPARENT}, thumb = {width = 20, height = 20}},
+		id = "no_fill",
+	)
+	testing.expect_value(t, len(collect_rect_commands(ctx, buf[:])), 2)
+}
+
+@(test)
+test_null_key_child_does_not_steal_click_from_keyed_parent :: proc(t: ^testing.T) {
+	env := setup_test_environment(DEFAULT_TESTING_WINDOW_SIZE)
+	defer cleanup_test_environment(env)
+	ctx := &env.ctx
+
+	run_frame :: proc(ctx: ^Context) -> Comm {
+		begin(ctx)
+		comm := begin_container(
+			ctx,
+			{width = 100, height = 40, capabilities = Capability_Flags{.Clickable}},
+			id = "parent",
+		)
+		_ = open_element(
+			ctx,
+			ui_key_null(),
+			{width = 100, height = 40, bg = base.fill_color(80, 80, 80), capabilities = Capability_Flags{.Clickable, .Hot_Animation}},
+		)
+		close_element(ctx)
+		end_container(ctx)
+		end(ctx)
+		return comm
+	}
+
+	_ = run_frame(ctx)
+	send_mouse_button(&env.input, 50, 20, true)
+	testing.expect(t, run_frame(ctx).held, "expected keyed parent to receive press through null-key child")
+}

@@ -490,9 +490,12 @@ slider_field :: proc(
 		value,
 		0.0,
 		1.0,
-		style = {width = ui.grow(3), height = 8, bg = theme.bg_input, radius = 4},
-		track_name = fmt.aprintf("%s_slider", name, allocator = ctx.frame_allocator),
-		thumb_name = fmt.aprintf("%s_thumb", name, allocator = ctx.frame_allocator),
+		style = {
+			root  = {width = ui.grow(3)},
+			track = {height = 8, bg = theme.bg_input, radius = 4},
+			fill  = {bg = theme.accent_primary},
+		},
+		name = fmt.aprintf("%s_slider", name, allocator = ctx.frame_allocator),
 	)
 	// Value display - grow with weight 0.5
 	ui.text(

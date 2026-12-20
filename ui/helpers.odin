@@ -139,6 +139,15 @@ pick :: proc {
 
 @(private)
 @(require_results)
+axis_sizes :: proc(axis: base.Axis2, main, cross: Size_Value) -> (width, height: Size_Value) {
+	if axis == .Y {
+		return cross, main
+	}
+	return main, cross
+}
+
+@(private)
+@(require_results)
 resolve_size :: proc(
 	primary, fallback: Size_Value,
 	default_val := Sizing{kind = .Fit, max_value = math.F32_MAX},
@@ -226,6 +235,14 @@ resolve_style :: proc(ctx: ^Context, style: Style, default_style: Style = {}) ->
 	return config
 }
 
+// Sub-part styles for a slider widget (outer hit-box, visual rail, active fill, and thumb).
+Slider_Style :: struct {
+	root:  Style,
+	track: Style,
+	fill:  Style,
+	thumb: Style,
+}
+
 // Theme holds interactive colors and default Styles for each widget type.
 Theme :: struct {
 	// Interactive state colors
@@ -239,8 +256,7 @@ Theme :: struct {
 	checkbox:           Style,
 	image:              Style,
 	scrollbar:          Style,
-	slider:             Style,
-	slider_thumb:       Style,
+	slider:             Slider_Style,
 	spacer:             Style,
 	text:               Style,
 	text_input:         Style,
@@ -275,26 +291,25 @@ default_theme :: proc() -> Theme {
 		},
 		image = Style{padding = 16, bg = base.fill_color(35, 35, 40), radius = 8},
 		scrollbar = Style{bg = base.TRANSPARENT, position = .Anchored},
-		slider = Style {
-			width = grow(),
-			height = 20,
-			bg = base.fill_color(40, 40, 45),
-			radius = 2,
-			capabilities = Capability_Flags {
-				.Clickable,
-				.Click_Animation,
-				.Focusable,
-				.Hot_Animation,
+		slider = Slider_Style {
+			root = Style {
+				capabilities = Capability_Flags{.Clickable, .Focusable, .Hot_Animation},
 			},
-		},
-		slider_thumb = Style {
-			width = 20,
-			height = 20,
-			bg = base.fill_color(255, 200, 200),
-			border_color = base.fill_color(240, 240, 240),
-			radius = 10,
-			capabilities = Capability_Flags{.Clickable, .Click_Animation, .Focusable},
-			position = .Anchored,
+			track = Style {
+				bg = base.fill_color(50, 50, 58),
+				radius = 4,
+			},
+			fill = Style {
+				bg = base.fill_color(100, 145, 220),
+			},
+			thumb = Style {
+				width = 20,
+				height = 20,
+				bg = base.fill_color(235, 235, 240),
+				border_color = base.fill_color(240, 240, 240),
+				radius = 10,
+				capabilities = Capability_Flags{.Click_Animation},
+			},
 		},
 		spacer = Style{width = grow(), height = grow()},
 		text = Style {
