@@ -64,13 +64,11 @@ float sdfAlpha(float d) {
 // radii: Corner radii (x=top-left, y=top-right, z=bottom-right, w=bottom-left)
 // Returns a negative value inside the rectangle, positive outside, and 0 on the edge.
 float sdfRectVariableRadius(vec2 pos, vec2 halfSize, vec4 radii) {
-    // Determine which corner's radius to use based on the quadrant
-    // quadrant: (+x, -y) = top-right,    (-x, -y) = top-left,
-    //           (+x, +y) = bottom-right, (-x, +y) = bottom-left
-    float r = (pos.x > 0.0)
-        ? (pos.y < 0.0 ? radii.y : radii.z)  // right side: top-right or bottom-right
-        : (pos.y < 0.0 ? radii.x : radii.w); // left side: top-left or bottom-left
-    vec2 d = abs(pos) - (halfSize - r);
+    // Select the corner radius for this quadrant (+x right, +y down)
+    vec2 side = pos.x > 0.0 ? radii.yz : radii.xw; // (top, bottom)
+    float maxR = max(min(halfSize.x, halfSize.y), 0.0);
+    float r = clamp(pos.y < 0.0 ? side.x : side.y, 0.0, maxR);
+    vec2 d = abs(pos) - halfSize + r;
     return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - r;
 }
 
