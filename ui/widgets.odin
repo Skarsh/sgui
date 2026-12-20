@@ -59,12 +59,30 @@ slider :: proc(
 	min_val, max_val: f32,
 	axis: base.Axis2 = .X,
 	style: Slider_Style = {},
+	step: f32 = 0,
 	name: string = "",
 	id: string = "",
 	loc := #caller_location,
 ) -> Comm {
 	// Vertical sliders run bottom-to-top (min at bottom, max at top).
-	return slider_impl(ctx, value, min_val, max_val, axis, invert = axis == .Y, style = style, name = name, id = id, loc = loc)
+	return slider_impl(ctx, value, min_val, max_val, axis, invert = axis == .Y, step = step, style = style, name = name, id = id, loc = loc)
+}
+
+@(private = "file")
+@(require_results)
+slider_value_to_ratio :: proc(val, min_val, max_val: f32) -> f32 {
+	range := max_val - min_val
+	return math.clamp((val - min_val) / range, 0, 1) if range != 0 else 0
+}
+
+@(private = "file")
+@(require_results)
+slider_ratio_to_value :: proc(ratio, min_val, max_val, step: f32) -> f32 {
+	delta := math.clamp(ratio, 0, 1) * (max_val - min_val)
+	if step > 0 {
+		delta = math.round(delta / step) * step
+	}
+	return math.clamp(min_val + delta, min(min_val, max_val), max(min_val, max_val))
 }
 
 // Shared implementation for slider and scrollbar.
@@ -76,6 +94,7 @@ slider_impl :: proc(
 	min_val, max_val: f32,
 	axis: base.Axis2,
 	invert: bool,
+	step: f32,
 	style: Slider_Style,
 	name: string,
 	id: string,
@@ -84,14 +103,12 @@ slider_impl :: proc(
 	is_vert := axis == .Y
 	cross_axis: base.Axis2 = .X if is_vert else .Y
 
-	thumb_defaults := ctx.theme.slider.thumb
-	thumb_defaults.position = .Anchored
-	thumb_defaults.align = {.Center, .Top} if is_vert else {.Left, .Center}
 	thumb_size := base.Vec2 {
-		resolve_size(style.thumb.width, thumb_defaults.width, fixed(20)).value,
-		resolve_size(style.thumb.height, thumb_defaults.height, fixed(20)).value,
+		resolve_size(style.thumb.width, ctx.theme.slider.thumb.width, fixed(20)).value,
+		resolve_size(style.thumb.height, ctx.theme.slider.thumb.height, fixed(20)).value,
 	}
 
+	// 1. Open root (interactive hit-box) and track (centered visual rail).
 	track_defaults := ctx.theme.slider.track
 	track_cross := resolve_size(
 		style.track.width if is_vert else style.track.height,
@@ -113,30 +130,43 @@ slider_impl :: proc(
 	track := get_element_ptr(ctx.elements, track_ref)
 	slider_comm := root.last_comm
 
+	// 2. Compute track travel bounds and update value from mouse press/drag.
 	inset := content_inset(track.config.layout)
 	start_space := inset.top if is_vert else inset.left
 	end_space := inset.bottom if is_vert else inset.right
 
+	thumb_len := thumb_size[axis]
 	content_len := max(root.size[axis] - start_space - end_space, 0)
-	travel_len := max(content_len - thumb_size[axis], 0)
+	travel_len := max(content_len - thumb_len, 0)
 
-	range := max_val - min_val
+	ratio := slider_value_to_ratio(value^, min_val, max_val)
+	thumb_offset := (1 - ratio if invert else ratio) * travel_len
+
 	if (slider_comm.held || slider_comm.clicked) && travel_len > 0 {
-		old_val := value^
 		mouse_rel := f32(ctx.interaction.input.mouse_pos[axis]) - root.position[axis] - start_space
-		t := math.clamp((mouse_rel - thumb_size[axis] * 0.5) / travel_len, 0, 1)
-		if invert {
-			t = 1 - t
+		if base.is_mouse_pressed(ctx.interaction.input^, .Left) {
+			// Preserve grab point when pressing inside the thumb; jump to center on track clicks.
+			grab := mouse_rel - thumb_offset
+			inside_thumb := grab >= 0 && grab <= thumb_len
+			ctx.interaction.drag_grab_offset = grab if inside_thumb else thumb_len * 0.5
 		}
-		value^ = min_val + t * range
-		slider_comm.changed = value^ != old_val
+
+		drag_ratio := math.clamp((mouse_rel - ctx.interaction.drag_grab_offset) / travel_len, 0, 1)
+		if invert {
+			drag_ratio = 1 - drag_ratio
+		}
+
+		new_val := slider_ratio_to_value(drag_ratio, min_val, max_val, step)
+		slider_comm.changed = new_val != value^
 		root.last_comm.changed = slider_comm.changed
+		value^ = new_val
+
+		ratio = slider_value_to_ratio(value^, min_val, max_val)
+		thumb_offset = (1 - ratio if invert else ratio) * travel_len
 	}
 
-	ratio := math.clamp((value^ - min_val) / range, 0, 1) if range != 0 else 0
-	thumb_offset := (1 - ratio if invert else ratio) * travel_len
-	fill_len := min(ratio * travel_len + thumb_size[axis] * 0.5, content_len) if ratio > 0 else 0
-
+	// 3. Open fill (inside track, behind thumb) and thumb (inside root, above both).
+	fill_len := min(ratio * travel_len + thumb_len * 0.5, content_len) if ratio > 0 else 0
 	if fill_len > 0 && base.fill_is_visible(pick(style.fill.bg, ctx.theme.slider.fill.bg)) {
 		fill_defaults := ctx.theme.slider.fill
 		fill_defaults.position = .Anchored
@@ -155,6 +185,10 @@ slider_impl :: proc(
 	}
 
 	close_element(ctx) // track
+
+	thumb_defaults := ctx.theme.slider.thumb
+	thumb_defaults.position = .Anchored
+	thumb_defaults.align = {.Center, .Top} if is_vert else {.Left, .Center}
 
 	thumb_ref := open_element(ctx, ui_key_null(), style.thumb, thumb_defaults)
 	thumb := get_element_ptr(ctx.elements, thumb_ref)
@@ -250,6 +284,7 @@ scrollbar :: proc(
 				max_offset,
 				axis,
 				invert = false,
+				step = 0,
 				style = Slider_Style {
 					root  = root_style,
 					track = track_style,

@@ -23,12 +23,13 @@ Comm :: struct {
 
 Interaction :: struct {
 	// input is owned by app
-	input:       ^base.Input,
-	hot_id:      UI_Key,
-	clicked_id:  UI_Key,
-	pressed_id:  UI_Key,
-	focused_id:  UI_Key,
-	hovered_ids: small_array.Small_Array(ELEMENT_STACK_SIZE, UI_Key),
+	input:            ^base.Input,
+	hot_id:           UI_Key,
+	clicked_id:       UI_Key,
+	pressed_id:       UI_Key,
+	focused_id:       UI_Key,
+	hovered_ids:      small_array.Small_Array(ELEMENT_STACK_SIZE, UI_Key),
+	drag_grab_offset: f32,
 }
 
 dispatch_mouse_to_focused :: proc(ctx: ^Context, focused_ref: UI_Element_Ref) {

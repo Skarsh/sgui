@@ -78,15 +78,21 @@ send_mouse_button :: proc(input: ^base.Input, x, y: i32, down: bool) {
 }
 
 @(private = "file")
+send_mouse_move :: proc(input: ^base.Input, x, y: i32) {
+	_ = base.apply_input_event(input, base.Mouse_Motion_Event{x = x, y = y})
+}
+
+@(private = "file")
 run_slider_frame :: proc(
 	ctx: ^Context,
 	val: ^f32,
 	style: Slider_Style,
 	axis: base.Axis2 = .X,
+	step: f32 = 0,
 	id: string = "slider",
 ) -> Comm {
 	begin(ctx)
-	comm := slider(ctx, val, 0, 100, axis, style = style, id = id)
+	comm := slider(ctx, val, 0, 100, axis, style = style, step = step, id = id)
 	end(ctx)
 	return comm
 }
@@ -261,4 +267,70 @@ test_checkbox_reports_changed_on_toggle :: proc(t: ^testing.T) {
 	testing.expect(t, checked)
 
 	testing.expect(t, !run_frame(ctx, &checked).changed)
+}
+
+@(test)
+test_slider_step_quantization :: proc(t: ^testing.T) {
+	env := setup_test_environment(DEFAULT_TESTING_WINDOW_SIZE)
+	defer cleanup_test_environment(env)
+	ctx := &env.ctx
+
+	style := Slider_Style {
+		root  = {width = 200},
+		track = {height = 8},
+		thumb = {width = 20, height = 20},
+	}
+
+	val: f32 = 50
+	_ = run_slider_frame(ctx, &val, style, step = 10)
+
+	// x = 140 -> raw 72.2 -> snaps to 70.
+	send_mouse_button(&env.input, 140, 10, true)
+	testing.expect(t, run_slider_frame(ctx, &val, style, step = 10).changed)
+	testing.expect_value(t, val, f32(70))
+
+	// Drag to x = 143 -> raw 73.9 -> stays snapped at 70, changed is false.
+	send_mouse_move(&env.input, 143, 10)
+	testing.expect(t, !run_slider_frame(ctx, &val, style, step = 10).changed)
+	testing.expect_value(t, val, f32(70))
+
+	// Drag to x = 147 -> raw 76.1 -> snaps to 80, changed is true.
+	send_mouse_move(&env.input, 147, 10)
+	testing.expect(t, run_slider_frame(ctx, &val, style, step = 10).changed)
+	testing.expect_value(t, val, f32(80))
+}
+
+@(test)
+test_slider_thumb_grab_preserves_offset_without_jumping :: proc(t: ^testing.T) {
+	env := setup_test_environment(DEFAULT_TESTING_WINDOW_SIZE)
+	defer cleanup_test_environment(env)
+	ctx := &env.ctx
+
+	// 300px root with 100px wide thumb (like a scrollbar) -> travel_len = 200.
+	style := Slider_Style {
+		root  = {width = 300},
+		track = {height = 20},
+		thumb = {width = 100, height = 20},
+	}
+
+	// Start at 25% -> thumb sits at x = 50..150.
+	val: f32 = 25
+	_ = run_slider_frame(ctx, &val, style)
+
+	// Press off-center inside thumb (x = 130): should NOT jump.
+	send_mouse_button(&env.input, 130, 10, true)
+	testing.expect(t, !run_slider_frame(ctx, &val, style).changed)
+	testing.expect_value(t, val, f32(25))
+
+	// Drag +20px right to x = 150 -> value moves +10% to 35%.
+	send_mouse_move(&env.input, 150, 10)
+	testing.expect(t, run_slider_frame(ctx, &val, style).changed)
+	testing.expect_value(t, val, f32(35))
+
+	// Release, then click outside thumb on track (x = 200) -> jumps thumb center to x = 200 (75%).
+	send_mouse_button(&env.input, 150, 10, false)
+	_ = run_slider_frame(ctx, &val, style)
+	send_mouse_button(&env.input, 200, 10, true)
+	testing.expect(t, run_slider_frame(ctx, &val, style).changed)
+	testing.expect_value(t, val, f32(75))
 }
