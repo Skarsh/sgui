@@ -201,27 +201,19 @@ cycle_focus :: proc(ctx: ^Context, reverse: bool) {
 	iter := make_tree_iterator(elements, ctx.root_element_ref, .Pre_Order)
 	for ref in next_tree_element(&iter) {
 		elem := get_element_ptr(elements, ref)
-		if elem.key == ui_key_null() || .Focusable not_in elem.config.capability_flags {
-			continue
+		if elem.key != ui_key_null() && .Focusable in elem.config.capability_flags {
+			if first == ui_key_null() {
+				first = elem.key
+			}
+			if found_current && next == ui_key_null() {
+				next = elem.key
+			}
+			if elem.key == interaction.focused_id {
+				found_current = true
+				prev = last
+			}
+			last = elem.key
 		}
-
-		if first == ui_key_null() {
-			first = elem.key
-		}
-		if found_current && next == ui_key_null() {
-			next = elem.key
-		}
-		if elem.key == interaction.focused_id {
-			found_current = true
-			prev = last
-		}
-		last = elem.key
-	}
-
-	if first == ui_key_null() {
-		interaction.focused_id = ui_key_null()
-		interaction.focus_visible = false
-		return
 	}
 
 	if reverse {
@@ -229,7 +221,7 @@ cycle_focus :: proc(ctx: ^Context, reverse: bool) {
 	} else {
 		interaction.focused_id = next if next != ui_key_null() else first
 	}
-	interaction.focus_visible = true
+	interaction.focus_visible = interaction.focused_id != ui_key_null()
 }
 
 // Return clicks on press and stays held while down. Space holds on down and clicks on release.
