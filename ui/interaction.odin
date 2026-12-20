@@ -17,6 +17,7 @@ Comm :: struct {
 	clicked:     bool,
 	held:        bool,
 	hovering:    bool,
+	changed:     bool,
 	text:        string,
 }
 

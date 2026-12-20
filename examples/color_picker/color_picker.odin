@@ -187,9 +187,9 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 		allocator = ctx.frame_allocator,
 	)
 	hex_from_input := hex_comm.text
-	is_dragging_slider := red_comm.held || green_comm.held || blue_comm.held || alpha_comm.held
+	slider_changed := red_comm.changed || green_comm.changed || blue_comm.changed || alpha_comm.changed
 
-	if is_dragging_slider {
+	if slider_changed {
 		// Sliders are source of truth, update text field
 		_ = textpkg.text_buffer_set(&data.buf, hex_from_sliders)
 	} else if hex_from_input != hex_from_sliders && len(hex_from_input) >= 8 {

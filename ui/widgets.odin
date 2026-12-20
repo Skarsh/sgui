@@ -104,9 +104,12 @@ slider :: proc(
 
 	range := max_val - min_val
 	if (slider_comm.held || slider_comm.clicked) && travel_len > 0 {
+		old_val := value^
 		mouse_rel := f32(ctx.interaction.input.mouse_pos[axis]) - root.position[axis] - start_space
 		ratio := (mouse_rel - thumb_size[axis] * 0.5) / travel_len
 		value^ = min_val + math.clamp(ratio, 0, 1) * range
+		slider_comm.changed = value^ != old_val
+		root.last_comm.changed = slider_comm.changed
 	}
 
 	ratio := range != 0 ? math.clamp((value^ - min_val) / range, 0, 1) : 0.0
@@ -293,6 +296,7 @@ checkbox :: proc(
 
 	if elem.last_comm.clicked {
 		checked^ = !checked^
+		elem.last_comm.changed = true
 	}
 
 	if checked^ {

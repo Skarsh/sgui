@@ -84,10 +84,11 @@ run_slider_frame :: proc(
 	style: Slider_Style,
 	axis: base.Axis2 = .X,
 	id: string = "slider",
-) {
+) -> Comm {
 	begin(ctx)
-	_ = slider(ctx, val, 0, 100, axis, style = style, id = id)
+	comm := slider(ctx, val, 0, 100, axis, style = style, id = id)
 	end(ctx)
+	return comm
 }
 
 @(test)
@@ -152,18 +153,21 @@ test_slider_hitbox_accepts_clicks_above_thin_track_and_on_fill :: proc(t: ^testi
 	}
 
 	val: f32 = 50
-	run_slider_frame(ctx, &val, style)
+	testing.expect(t, !run_slider_frame(ctx, &val, style).changed)
 
 	// Click at (145, 1): above the 8px visual track (y = 6..14), inside the 20px root hit-box -> 75%.
 	send_mouse_button(&env.input, 145, 1, true)
-	run_slider_frame(ctx, &val, style)
+	testing.expect(t, run_slider_frame(ctx, &val, style).changed)
 	testing.expect_value(t, val, f32(75))
+
+	// Holding at the same spot does not report changed again.
+	testing.expect(t, !run_slider_frame(ctx, &val, style).changed)
 
 	// Release, then click on the filled track at (55, 10) -> 25%.
 	send_mouse_button(&env.input, 145, 1, false)
-	run_slider_frame(ctx, &val, style)
+	testing.expect(t, !run_slider_frame(ctx, &val, style).changed)
 	send_mouse_button(&env.input, 55, 10, true)
-	run_slider_frame(ctx, &val, style)
+	testing.expect(t, run_slider_frame(ctx, &val, style).changed)
 	testing.expect_value(t, val, f32(25))
 }
 
@@ -227,4 +231,30 @@ test_null_key_child_does_not_steal_click_from_keyed_parent :: proc(t: ^testing.T
 	_ = run_frame(ctx)
 	send_mouse_button(&env.input, 50, 20, true)
 	testing.expect(t, run_frame(ctx).held, "expected keyed parent to receive press through null-key child")
+}
+
+@(test)
+test_checkbox_reports_changed_on_toggle :: proc(t: ^testing.T) {
+	env := setup_test_environment(DEFAULT_TESTING_WINDOW_SIZE)
+	defer cleanup_test_environment(env)
+	ctx := &env.ctx
+
+	checked := false
+	run_frame :: proc(ctx: ^Context, checked: ^bool) -> Comm {
+		begin(ctx)
+		comm := checkbox(ctx, checked, Shape_Data{}, id = "cb")
+		end(ctx)
+		return comm
+	}
+
+	testing.expect(t, !run_frame(ctx, &checked).changed)
+
+	send_mouse_button(&env.input, 10, 10, true)
+	testing.expect(t, !run_frame(ctx, &checked).changed)
+
+	send_mouse_button(&env.input, 10, 10, false)
+	testing.expect(t, run_frame(ctx, &checked).changed)
+	testing.expect(t, checked)
+
+	testing.expect(t, !run_frame(ctx, &checked).changed)
 }
