@@ -178,21 +178,25 @@ test_slider_vertical_fill_and_transparent_fill_opt_out :: proc(t: ^testing.T) {
 	ctx := &env.ctx
 
 	buf: [8]Command_Rect
-	val: f32 = 50
+	val: f32 = 25
+	vert_style := Slider_Style {
+		root  = {height = 200},
+		track = {width = 8},
+		thumb = {width = 20, height = 20},
+	}
 
-	// Vertical slider: track centered horizontally (x = 6..14), fill runs top-down to thumb center.
-	run_slider_frame(
-		ctx,
-		&val,
-		{root = {height = 200}, track = {width = 8}, thumb = {width = 20, height = 20}},
-		axis = .Y,
-		id = "vert",
-	)
+	// Vertical slider is bottom-up: 25% puts thumb at y = 135..155 and fill growing up from y = 200 to 145.
+	run_slider_frame(ctx, &val, vert_style, axis = .Y, id = "vert")
 	if rects := collect_rect_commands(ctx, buf[:]); testing.expect_value(t, len(rects), 3) {
 		testing.expect_value(t, rects[0].rect, base.Rect{6, 0, 8, 200})
-		testing.expect_value(t, rects[1].rect, base.Rect{6, 0, 8, 100})
-		testing.expect_value(t, rects[2].rect, base.Rect{0, 90, 20, 20})
+		testing.expect_value(t, rects[1].rect, base.Rect{6, 145, 8, 55})
+		testing.expect_value(t, rects[2].rect, base.Rect{0, 135, 20, 20})
 	}
+
+	// Clicking near the top (y = 55) sets a high value (75%).
+	send_mouse_button(&env.input, 10, 55, true)
+	testing.expect(t, run_slider_frame(ctx, &val, vert_style, axis = .Y, id = "vert").changed)
+	testing.expect_value(t, val, f32(75))
 
 	// Transparent fill (used by scrollbar) omits the fill command entirely.
 	run_slider_frame(

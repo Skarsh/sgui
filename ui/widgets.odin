@@ -1,5 +1,6 @@
 package ui
 
+import "base:runtime"
 import "core:log"
 import "core:math"
 
@@ -62,13 +63,30 @@ slider :: proc(
 	id: string = "",
 	loc := #caller_location,
 ) -> Comm {
+	// Vertical sliders run bottom-to-top (min at bottom, max at top).
+	return slider_impl(ctx, value, min_val, max_val, axis, invert = axis == .Y, style = style, name = name, id = id, loc = loc)
+}
+
+// Shared implementation for slider and scrollbar.
+// When invert is true, min sits at the high-coordinate end (bottom/right) instead of top/left.
+@(private = "file")
+slider_impl :: proc(
+	ctx: ^Context,
+	value: ^f32,
+	min_val, max_val: f32,
+	axis: base.Axis2,
+	invert: bool,
+	style: Slider_Style,
+	name: string,
+	id: string,
+	loc: runtime.Source_Code_Location,
+) -> Comm {
 	is_vert := axis == .Y
 	cross_axis: base.Axis2 = .X if is_vert else .Y
-	align_start := Align{.Center, .Top} if is_vert else Align{.Left, .Center}
 
 	thumb_defaults := ctx.theme.slider.thumb
 	thumb_defaults.position = .Anchored
-	thumb_defaults.align = align_start
+	thumb_defaults.align = {.Center, .Top} if is_vert else {.Left, .Center}
 	thumb_size := base.Vec2 {
 		resolve_size(style.thumb.width, thumb_defaults.width, fixed(20)).value,
 		resolve_size(style.thumb.height, thumb_defaults.height, fixed(20)).value,
@@ -106,20 +124,27 @@ slider :: proc(
 	if (slider_comm.held || slider_comm.clicked) && travel_len > 0 {
 		old_val := value^
 		mouse_rel := f32(ctx.interaction.input.mouse_pos[axis]) - root.position[axis] - start_space
-		ratio := (mouse_rel - thumb_size[axis] * 0.5) / travel_len
-		value^ = min_val + math.clamp(ratio, 0, 1) * range
+		t := math.clamp((mouse_rel - thumb_size[axis] * 0.5) / travel_len, 0, 1)
+		if invert {
+			t = 1 - t
+		}
+		value^ = min_val + t * range
 		slider_comm.changed = value^ != old_val
 		root.last_comm.changed = slider_comm.changed
 	}
 
-	ratio := range != 0 ? math.clamp((value^ - min_val) / range, 0, 1) : 0.0
-	offset := ratio * travel_len
-	fill_len := min(offset + thumb_size[axis] * 0.5, content_len) if ratio > 0 else 0
+	ratio := math.clamp((value^ - min_val) / range, 0, 1) if range != 0 else 0
+	thumb_offset := (1 - ratio if invert else ratio) * travel_len
+	fill_len := min(ratio * travel_len + thumb_size[axis] * 0.5, content_len) if ratio > 0 else 0
 
 	if fill_len > 0 && base.fill_is_visible(pick(style.fill.bg, ctx.theme.slider.fill.bg)) {
 		fill_defaults := ctx.theme.slider.fill
 		fill_defaults.position = .Anchored
-		fill_defaults.align = align_start
+		if is_vert {
+			fill_defaults.align = {.Center, .Bottom} if invert else {.Center, .Top}
+		} else {
+			fill_defaults.align = {.Right, .Center} if invert else {.Left, .Center}
+		}
 		fill_defaults.width, fill_defaults.height = axis_sizes(axis, fill_len, pct(1.0))
 		if fill_defaults.radius == nil {
 			fill_defaults.radius = track.config.layout.border_radius
@@ -134,7 +159,7 @@ slider :: proc(
 	thumb_ref := open_element(ctx, ui_key_null(), style.thumb, thumb_defaults)
 	thumb := get_element_ptr(ctx.elements, thumb_ref)
 	thumb.last_comm.held = slider_comm.held
-	thumb.config.layout.relative_position[axis] = start_space + offset
+	thumb.config.layout.relative_position[axis] = start_space + thumb_offset
 
 	close_element(ctx) // thumb
 	close_element(ctx) // root
@@ -218,13 +243,14 @@ scrollbar :: proc(
 				radius       = thumb_radius,
 			}
 
-			comm = slider(
+			comm = slider_impl(
 				ctx,
 				offset,
 				0,
 				max_offset,
 				axis,
-				Slider_Style {
+				invert = false,
+				style = Slider_Style {
 					root  = root_style,
 					track = track_style,
 					fill  = {bg = base.TRANSPARENT},
