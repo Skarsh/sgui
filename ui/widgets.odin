@@ -158,7 +158,6 @@ slider_impl :: proc(
 
 	root := get_element_ptr(ctx.elements, root_ref)
 	track := get_element_ptr(ctx.elements, track_ref)
-	slider_comm := root.last_comm
 
 	// 2. Compute track travel bounds and update value from mouse or keyboard input.
 	inset := content_inset(track.config.layout)
@@ -173,7 +172,7 @@ slider_impl :: proc(
 	thumb_offset := (1 - ratio if invert else ratio) * travel_len
 
 	new_val := value^
-	if (slider_comm.held || slider_comm.clicked) && travel_len > 0 {
+	if (root.last_comm.held || root.last_comm.clicked) && travel_len > 0 {
 		mouse_rel := f32(ctx.interaction.input.mouse_pos[axis]) - root.position[axis] - start_space
 		if base.is_mouse_pressed(ctx.interaction.input^, .Left) {
 			// Keep grab point inside thumb, or jump to center on track click.
@@ -187,7 +186,7 @@ slider_impl :: proc(
 			drag_ratio = 1 - drag_ratio
 		}
 		new_val = min_val + drag_ratio * (max_val - min_val)
-	} else if slider_comm.active {
+	} else if root.last_comm.active {
 		new_val = slider_keyboard_value(ctx.interaction.input^, value^, min_val, max_val, step)
 	}
 
@@ -195,7 +194,6 @@ slider_impl :: proc(
 		new_val = slider_snap_value(new_val, min_val, max_val, step)
 		if new_val != value^ {
 			value^ = new_val
-			slider_comm.changed = true
 			root.last_comm.changed = true
 			ratio = slider_value_to_ratio(value^, min_val, max_val)
 			thumb_offset = (1 - ratio if invert else ratio) * travel_len
@@ -229,13 +227,13 @@ slider_impl :: proc(
 
 	thumb_ref := open_element(ctx, ui_key_null(), style.thumb, thumb_defaults)
 	thumb := get_element_ptr(ctx.elements, thumb_ref)
-	thumb.last_comm.held = slider_comm.held
+	thumb.last_comm.held = root.last_comm.held
 	thumb.config.layout.relative_position[axis] = start_space + thumb_offset
 
 	close_element(ctx) // thumb
 	close_element(ctx) // root
 
-	return slider_comm
+	return root.last_comm
 }
 
 scrollbar :: proc(
