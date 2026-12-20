@@ -227,35 +227,33 @@ cycle_focus :: proc(ctx: ^Context, reverse: bool) {
 // Return clicks on press and stays held while down. Space holds on down and clicks on release.
 @(private)
 apply_keyboard_activation :: proc(ctx: ^Context, elem: ^UI_Element) {
-	if !elem.last_comm.active {
-		return
-	}
+	if elem.last_comm.active {
+		input := ctx.interaction.input^
+		key_pressed_id := &ctx.interaction.key_pressed_id
 
-	input := ctx.interaction.input^
-	key_pressed_id := &ctx.interaction.key_pressed_id
-
-	if key_pressed_id^ != elem.key {
-		if base.is_key_pressed(input, .Return) {
-			key_pressed_id^ = elem.key
-			elem.last_comm.clicked = true
-			elem.last_comm.held = true
-		} else if base.is_key_pressed(input, .Space) {
-			key_pressed_id^ = elem.key
+		if key_pressed_id^ != elem.key {
+			if base.is_key_pressed(input, .Return) {
+				key_pressed_id^ = elem.key
+				elem.last_comm.clicked = true
+			} else if base.is_key_pressed(input, .Space) {
+				key_pressed_id^ = elem.key
+			}
 		}
-	}
 
-	if key_pressed_id^ != elem.key {
-		return
-	}
+		if key_pressed_id^ == elem.key {
+			space_released := base.is_key_released(input, .Space)
+			return_released := base.is_key_released(input, .Return)
+			key_down := base.is_key_down(input, .Space) || base.is_key_down(input, .Return)
 
-	if base.is_key_released(input, .Space) {
-		elem.last_comm.clicked = true
-		key_pressed_id^ = {}
-	} else if base.is_key_released(input, .Return) ||
-	   !(base.is_key_down(input, .Space) || base.is_key_down(input, .Return)) {
-		key_pressed_id^ = {}
-	} else {
-		elem.last_comm.held = true
+			if !space_released && !return_released && key_down {
+				elem.last_comm.held = true
+			} else {
+				if space_released {
+					elem.last_comm.clicked = true
+				}
+				key_pressed_id^ = {}
+			}
+		}
 	}
 }
 
