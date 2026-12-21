@@ -32,6 +32,7 @@ test_text_input_scrolls_horizontally_to_keep_caret_in_view :: proc(t: ^testing.T
 		begin(ctx)
 		_ = text_input(ctx, buf, style, id = "input")
 		end(ctx)
+		base.clear_input(ctx.interaction.input)
 	}
 
 	// Frame 1: initial render, text starts at x = 0 (no scroll).
@@ -105,6 +106,7 @@ run_slider_frame :: proc(
 	begin(ctx)
 	comm := slider(ctx, val, 0, 100, axis, style = style, step = step, id = id)
 	end(ctx)
+	base.clear_input(ctx.interaction.input)
 	return comm
 }
 
@@ -246,6 +248,7 @@ test_null_key_child_does_not_steal_click_from_keyed_parent :: proc(t: ^testing.T
 		close_element(ctx)
 		end_container(ctx)
 		end(ctx)
+		base.clear_input(ctx.interaction.input)
 		return comm
 	}
 
@@ -265,6 +268,7 @@ test_checkbox_reports_changed_on_toggle :: proc(t: ^testing.T) {
 		begin(ctx)
 		comm := checkbox(ctx, checked, Shape_Data{}, id = "cb")
 		end(ctx)
+		base.clear_input(ctx.interaction.input)
 		return comm
 	}
 
@@ -376,6 +380,7 @@ test_tab_focus_cycling_focus_ring_and_keyboard_controls :: proc(t: ^testing.T) {
 		txt := text_input(ctx, &s.text_buf, {width = 120, height = 24}, id = "txt")
 		end_container(ctx)
 		end(ctx)
+		base.clear_input(ctx.interaction.input)
 		return Form_Comms{btn, cb, sld, txt}
 	}
 
@@ -465,6 +470,7 @@ test_button_keyboard_press_feedback_and_cancel :: proc(t: ^testing.T) {
 		a = button(ctx, "A", id = "a")
 		b = button(ctx, "B", id = "b")
 		end(ctx)
+		base.clear_input(ctx.interaction.input)
 		return
 	}
 

@@ -185,6 +185,8 @@ run :: proc(app: ^App, app_data: $T, update_proc: proc(ctx: ^ui.Context, app_dat
 
 		backend.render_end(&app.backend_ctx.render_ctx, ui.draw_commands(&app.ui_ctx))
 
+		base.clear_input(&app.input)
+
 		// 4. TODO(Thomas): Sleep to hit target framerate if not vsync.
 		// currently hardcoded to use vsync, so no sleeping.
 	}

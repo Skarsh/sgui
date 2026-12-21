@@ -98,6 +98,7 @@ run_scene :: proc(ctx: ^Context, s: ^Arbitration_Scene) -> (btn_clicked: bool) {
 		end_container(ctx)
 	}
 	end(ctx)
+	base.clear_input(ctx.interaction.input)
 	return
 }
 
@@ -247,4 +248,21 @@ test_mouse_click_on_button_or_slider_does_not_enable_keyboard_controls :: proc(t
 	_ = run_scene(&env.ctx, &scene)
 	testing.expect(t, !wants_keyboard(&env.ctx))
 	testing.expect_value(t, scene.slider_val, val_after_click)
+}
+
+@(test)
+test_end_preserves_caller_input :: proc(t: ^testing.T) {
+	env := setup_test_environment(DEFAULT_TESTING_WINDOW_SIZE)
+	defer cleanup_test_environment(env)
+
+	_ = base.apply_input_event(&env.input, base.Mouse_Button_Event{x = 10, y = 10, button = .Left, down = true})
+	_ = base.apply_input_event(&env.input, base.Keyboard_Event{key = .W, down = true})
+	_ = base.apply_input_event(&env.input, base.Mouse_Wheel_Event{x = 0, y = 2})
+
+	begin(&env.ctx)
+	end(&env.ctx)
+
+	testing.expect(t, base.is_mouse_pressed(env.input, .Left), "expected ui.end to preserve mouse_pressed_bits")
+	testing.expect(t, base.is_key_pressed(env.input, .W), "expected ui.end to preserve key_pressed_bits")
+	testing.expect_value(t, env.input.scroll_delta.y, i32(2))
 }

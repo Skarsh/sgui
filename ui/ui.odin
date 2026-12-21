@@ -244,8 +244,6 @@ end :: proc(ctx: ^Context) {
 
 	draw_all_elements(ctx, ctx.root_element_ref)
 
-	base.clear_input(ctx.interaction.input)
-
 	prune_stale_interaction(ctx)
 	prune_dead_elements(ctx.elements, ctx.frame_idx)
 }
