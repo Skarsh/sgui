@@ -45,17 +45,11 @@ float sdSegment(vec2 p, vec2 a, vec2 b) {
     return length(pa - (ba * h));
 }
 
-// Calculates alpha based on signed distance for smooth anti-aliasing
-// d: The signed distance from the edge
-// Returns alpha (1.0 for inside and 0.0 for outside, smooth transition on the edge).
+// Calculates alpha based on signed distance (in pixels) for smooth 1px anti-aliasing.
+// d: The signed distance from the edge in pixels.
+// Returns alpha (1.0 inside, 0.0 outside, smooth 1px transition centered on d = 0).
 float sdfAlpha(float d) {
-    // Use length of gradient for stable AA at corners where gradient direction changes
-    vec2 grad = vec2(dFdx(d), dFdy(d));
-    float width = length(grad);
-    // Ensure minimum AA width of 0.5 pixels to avoid jagged edges
-    width = max(width, 0.5);
-
-    return smoothstep(width, -width, d);
+    return smoothstep(0.5, -0.5, d);
 }
 
 // Signed Distance Function for a rounded rectangle with variable corner radii.
@@ -167,8 +161,13 @@ void render_rect() {
             v_local_pos - border_offset
         );
 
-        o_color = mix(o_color, border_color, alpha_border);
-        o_color = mix(o_color, inner_color, alpha_inner);
+        // Composite inner over border in premultiplied alpha, then un-premultiply
+        // for straight-alpha blending (GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA) so AA
+        // edges and transparent interiors do not darken border RGB.
+        vec4 premul_border = vec4(border_color.rgb * border_color.a, border_color.a) * alpha_border;
+        vec4 premul_inner  = vec4(inner_color.rgb  * inner_color.a,  inner_color.a)  * alpha_inner;
+        vec4 premul = premul_inner + premul_border * (1.0 - alpha_inner);
+        o_color = premul.a > 0.0001 ? vec4(premul.rgb / premul.a, premul.a) : vec4(0.0);
     }
 }
 
