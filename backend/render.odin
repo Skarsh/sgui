@@ -1,9 +1,9 @@
 package backend
 
-import "core:log"
 import "core:mem"
 
 import base "../base"
+import "../font"
 import ui "../ui"
 
 Renderer_Type :: enum {
@@ -18,7 +18,6 @@ Render_Context :: struct {
 	window:      ^Window,
 	window_api:  Window_API,
 	render_data: Render_Data,
-	font_atlas:  Font_Atlas,
 	allocator:   mem.Allocator,
 }
 
@@ -27,7 +26,7 @@ init_render_ctx :: proc(
 	window: ^Window,
 	window_api: Window_API,
 	window_size: base.Vector2i32,
-	font_configs: []base.Font_Config,
+	font_atlas: ^font.Atlas,
 	renderer_type: Renderer_Type,
 	allocator: mem.Allocator,
 	scratch_allocator: mem.Allocator,
@@ -37,12 +36,6 @@ init_render_ctx :: proc(
 	ctx.window_api = window_api
 	ctx.allocator = allocator
 
-	if !init_font_atlas(&ctx.font_atlas, font_configs, 1024, 1024, allocator, scratch_allocator) {
-		log.error("Failed to init font atlas")
-		ctx^ = {}
-		return false
-	}
-
 	renderer_ok: bool
 	switch renderer_type {
 	case .OpenGL:
@@ -51,7 +44,7 @@ init_render_ctx :: proc(
 			window,
 			window_api,
 			window_size,
-			ctx.font_atlas,
+			font_atlas,
 			allocator,
 			scratch_allocator,
 		)

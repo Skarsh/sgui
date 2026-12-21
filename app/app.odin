@@ -6,6 +6,7 @@ import "core:mem/virtual"
 
 import "../backend"
 import "../base"
+import "../font"
 import "../text"
 import "../ui"
 
@@ -21,6 +22,7 @@ App :: struct {
 	ui_ctx:               ui.Context,
 	backend_ctx:          backend.Context,
 	input:                base.Input,
+	font_atlas:           font.Atlas,
 	text_measurement:     text.Text_Measurement,
 	running:              bool,
 }
@@ -36,6 +38,7 @@ App_Config :: struct {
 	title:        cstring,
 	window_size:  base.Vector2i32,
 	font_configs: []base.Font_Config,
+	atlas_config: font.Atlas_Config,
 	platform_api: backend.Platform_API,
 	window_api:   backend.Window_API,
 	allocator:    mem.Allocator,
@@ -90,6 +93,20 @@ init :: proc(app_config: App_Config) -> (^App, bool) {
 		return nil, false
 	}
 
+	if atlas_err := font.init_atlas(
+		&app.font_atlas,
+		app_config.font_configs,
+		app_config.atlas_config,
+		app_allocator,
+		frame_allocator,
+	); atlas_err != .None {
+		log.errorf("Failed to initialize font atlas: %v", atlas_err)
+		free_all(frame_allocator)
+		free_all(app_allocator)
+		return nil, false
+	}
+	app.text_measurement = font.text_measurement()
+
 	app_callbacks := backend.App_Callbacks {
 		on_quit      = _on_quit_callback,
 		on_quit_data = app,
@@ -98,10 +115,9 @@ init :: proc(app_config: App_Config) -> (^App, bool) {
 	backend_init_ok := backend.init_ctx(
 		&app.backend_ctx,
 		&app.input,
-		&app.text_measurement,
+		&app.font_atlas,
 		app_config.title,
 		app_config.window_size,
-		app_config.font_configs,
 		app_config.platform_api,
 		app_config.window_api,
 		app_callbacks,

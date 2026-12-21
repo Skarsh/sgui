@@ -25,4 +25,10 @@ IF %ERRORLEVEL% NEQ 0 (
     exit /b 1
 )
 
+odin test font -vet -strict-style -vet-tabs -warnings-as-errors
+IF %ERRORLEVEL% NEQ 0 (
+    echo Font tests failed! Cannot successfully build.
+    exit /b 1
+)
+
 endlocal

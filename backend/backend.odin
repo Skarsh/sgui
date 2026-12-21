@@ -4,7 +4,7 @@ import "core:log"
 import "core:mem"
 
 import "../base"
-import textpkg "../text"
+import "../font"
 
 GL_Attribute :: enum {
 	Context_Profile_Mask,
@@ -84,22 +84,15 @@ Context :: struct {
 init_ctx :: proc(
 	ctx: ^Context,
 	input: ^base.Input,
-	text_measurement: ^textpkg.Text_Measurement,
+	font_atlas: ^font.Atlas,
 	window_title: cstring,
 	window_size: base.Vector2i32,
-	font_configs: []base.Font_Config,
 	platform_api: Platform_API,
 	window_api: Window_API,
 	app_callbacks: App_Callbacks,
 	allocator: mem.Allocator,
 	scratch_allocator: mem.Allocator,
 ) -> bool {
-
-	if len(font_configs) == 0 {
-		log.error("Provided zero font configuration, at least one is required")
-		return false
-	}
-
 	window, window_ok := init_and_create_window(window_api, window_title, window_size)
 	if !window_ok {
 		return false
@@ -107,9 +100,6 @@ init_ctx :: proc(
 
 	ctx.window = window
 	ctx.window_api = window_api
-
-	text_measurement.font_metrics_proc = stb_font_metrics
-	text_measurement.measure_codepoint_proc = stb_measure_codepoint
 
 	base.set_clipboard_text_procs(
 		input,
@@ -124,7 +114,7 @@ init_ctx :: proc(
 		&ctx.window,
 		window_api,
 		window_size,
-		font_configs,
+		font_atlas,
 		.OpenGL,
 		allocator,
 		scratch_allocator,
@@ -135,11 +125,6 @@ init_ctx :: proc(
 		window_api.deinit()
 		ctx^ = {}
 		return false
-	}
-
-	// This happens after render_ctx is initialized so we know everything is good
-	for &desc, i in ctx.render_ctx.font_atlas.font_descs {
-		font_configs[i].user_data = &desc
 	}
 
 	init_io(&ctx.io, platform_api, &ctx.window.size, input, app_callbacks)

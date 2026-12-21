@@ -11,6 +11,7 @@ import "core:slice"
 import gl "vendor:OpenGL"
 
 import base "../base"
+import "../font"
 import ui "../ui"
 
 Image_Texture_State :: struct {
@@ -157,7 +158,7 @@ OpenGL_Render_Data :: struct {
 	ssbo:                u32,
 	ssbo_data:           []Quad_Param,
 	shader:              Shader,
-	font_atlas:          Font_Atlas,
+	font_atlas:          ^font.Atlas,
 	font_texture:        OpenGL_Texture,
 	proj:                linalg.Matrix4f32,
 	image_texture_state: Image_Texture_State,
@@ -192,7 +193,7 @@ init_opengl :: proc(
 	window: ^Window,
 	window_api: Window_API,
 	window_size: base.Vector2i32,
-	font_atlas: Font_Atlas,
+	font_atlas: ^font.Atlas,
 	allocator: mem.Allocator,
 	scratch_allocator: mem.Allocator,
 ) -> bool {
@@ -406,53 +407,21 @@ opengl_render_end :: proc(render_data: ^OpenGL_Render_Data, command_queue: []ui.
 			)
 
 		case ui.Command_Text:
-			assert(
-				val.font_id >= 0 && val.font_id < len(render_data.font_atlas.font_descs),
-				"font_id is out of range",
-			)
-
-			x := val.x
-			y := val.y
-			start_x := x
-
-			font_metrics := render_data.font_atlas.font_descs[val.font_id].font_ctx.font_metrics
-			start_y := y + font_metrics.ascent
-
 			if _, is_gradient := val.fill.(base.Gradient); is_gradient {
 				panic("TODO: Implement gradient text")
 			}
 
 			fill_colors := fill_to_colors(val.fill)
-
-			// TODO(Thomas): This is not how it should be eventually.
-			// There should be enough information in the glyph for the renderer
-			// to do as little work as possible I think.
-			for glyph in val.glyphs {
-				if glyph.codepoint == '\n' {
-					continue
-				}
-
-				// Handle tab character by advancing cursor without rendering
-				if glyph.codepoint == '\t' {
-					start_x += base.calculate_tab_width(font_metrics.space_width)
-					continue
-				}
-
-				glyph_quad, found := get_glyph_quad(
-					&render_data.font_atlas,
-					val.font_id,
-					glyph.codepoint,
-					&start_x,
-					&start_y,
-				)
-
-				if !found && glyph.codepoint != ' ' {
-					log.error("Glyph not found for rune: ", glyph.codepoint)
-				}
-
-				// Set Quad_Param in ubo data
-				width := (glyph_quad.x1 - glyph_quad.x0)
-				height := (glyph_quad.y1 - glyph_quad.y0)
+			glyph_iter := font.make_glyph_iterator(
+				render_data.font_atlas,
+				val.font_id,
+				val.glyphs,
+				val.x,
+				val.y,
+			)
+			for glyph_quad in font.next_glyph_quad(&glyph_iter) {
+				width := glyph_quad.x1 - glyph_quad.x0
+				height := glyph_quad.y1 - glyph_quad.y0
 
 				push_quad(
 					render_data,

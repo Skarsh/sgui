@@ -81,6 +81,9 @@ jobs:
       - name: Run Gap Buffer tests
         run: odin test gap_buffer -vet -strict-style -vet-tabs -warnings-as-errors
 
+      - name: Run Font tests
+        run: odin test font -vet -strict-style -vet-tabs -warnings-as-errors
+
       - name: Build all examples
         shell: bash
         run: |
