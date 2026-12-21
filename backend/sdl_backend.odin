@@ -346,9 +346,10 @@ sdl_poll_events :: proc(user_data: rawptr, on_event: proc(data: rawptr, event: b
 			key := sdl_key_to_ui_key(sdl_event.key.keysym.sym)
 			mod := sdl_keymod_to_ui_keymod(sdl_event.key.keysym.mod)
 			event = base.Keyboard_Event {
-				key  = key,
-				mod  = mod,
-				down = (sdl_event.type == .KEYDOWN),
+				key    = key,
+				mod    = mod,
+				down   = (sdl_event.type == .KEYDOWN),
+				repeat = sdl_event.key.repeat != 0,
 			}
 			valid = true
 		// TODO(Thomas): Any possible non-copy solution here?

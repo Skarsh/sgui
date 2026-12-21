@@ -49,9 +49,10 @@ Mouse_Wheel_Event :: struct {
 }
 
 Keyboard_Event :: struct {
-	key:  Key,
-	mod:  Keymod_Set,
-	down: bool,
+	key:    Key,
+	mod:    Keymod_Set,
+	down:   bool,
+	repeat: bool,
 }
 
 TEXT_INPUT_EVENT_TEXT_SIZE :: 32
@@ -245,6 +246,7 @@ Input :: struct {
 	// Keys
 	key_down_bits:        Key_Set,
 	key_pressed_bits:     Key_Set,
+	key_repeated_bits:    Key_Set,
 	key_released_bits:    Key_Set,
 	keymod_down_bits:     Keymod_Set,
 	// Text input
@@ -278,8 +280,12 @@ set_keymods :: proc(input: ^Input, keymod: Keymod_Set) {
 	input.keymod_down_bits = keymod
 }
 
-handle_key_down :: proc(input: ^Input, key: Key) {
-	input.key_pressed_bits += {key}
+handle_key_down :: proc(input: ^Input, key: Key, repeat := false) {
+	if repeat {
+		input.key_repeated_bits += {key}
+	} else {
+		input.key_pressed_bits += {key}
+	}
 	input.key_down_bits += {key}
 }
 
@@ -328,6 +334,16 @@ is_key_pressed :: proc(input: Input, key: Key) -> bool {
 }
 
 @(require_results)
+is_key_repeated :: proc(input: Input, key: Key) -> bool {
+	return key in input.key_repeated_bits
+}
+
+@(require_results)
+is_key_pressed_or_repeated :: proc(input: Input, key: Key) -> bool {
+	return key in (input.key_pressed_bits | input.key_repeated_bits)
+}
+
+@(require_results)
 is_key_released :: proc(input: Input, key: Key) -> bool {
 	return key in input.key_released_bits
 }
@@ -359,6 +375,7 @@ is_gui_down :: proc(keymod_set: Keymod_Set) -> bool {
 
 clear_input :: proc(input: ^Input) {
 	input.key_pressed_bits = {}
+	input.key_repeated_bits = {}
 	input.key_released_bits = {}
 	input.mouse_pressed_bits = {}
 	input.mouse_released_bits = {}
@@ -395,7 +412,7 @@ apply_input_event :: proc(input: ^Input, event: Event) -> bool {
 	case Keyboard_Event:
 		set_keymods(input, e.mod)
 		if e.down {
-			handle_key_down(input, e.key)
+			handle_key_down(input, e.key, e.repeat)
 		} else {
 			handle_key_up(input, e.key)
 		}

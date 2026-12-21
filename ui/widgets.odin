@@ -94,16 +94,16 @@ slider_keyboard_value :: proc(input: base.Input, cur, min_val, max_val, step: f3
 	base_delta := step if step > 0 else (max_val - min_val) * 0.01
 	arrow_delta := base_delta * (10 if base.is_shift_down(input.keymod_down_bits) else 1)
 
-	if base.is_key_pressed(input, .Right) || base.is_key_pressed(input, .Up) {
+	if base.is_key_pressed_or_repeated(input, .Right) || base.is_key_pressed_or_repeated(input, .Up) {
 		return cur + arrow_delta
 	}
-	if base.is_key_pressed(input, .Left) || base.is_key_pressed(input, .Down) {
+	if base.is_key_pressed_or_repeated(input, .Left) || base.is_key_pressed_or_repeated(input, .Down) {
 		return cur - arrow_delta
 	}
-	if base.is_key_pressed(input, .Page_Up) {
+	if base.is_key_pressed_or_repeated(input, .Page_Up) {
 		return cur + base_delta * 10
 	}
-	if base.is_key_pressed(input, .Page_Down) {
+	if base.is_key_pressed_or_repeated(input, .Page_Down) {
 		return cur - base_delta * 10
 	}
 	if base.is_key_pressed(input, .Home) {

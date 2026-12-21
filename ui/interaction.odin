@@ -196,7 +196,7 @@ dispatch_keyboard_to_focused :: proc(ctx: ^Context, focused_ref: UI_Element_Ref)
 
 	// Key handling
 	keymod := interaction.input.keymod_down_bits
-	keys := interaction.input.key_pressed_bits
+	keys := interaction.input.key_pressed_bits | interaction.input.key_repeated_bits
 
 	clipboard_command, text_handle_keys_error := textpkg.text_cursor_handle_keys(
 		state,
@@ -461,7 +461,7 @@ process_interaction :: proc(ctx: ^Context) {
 		interaction.pressed_id = {}
 	}
 
-	tab_pressed := base.is_key_pressed(interaction.input^, .Tab)
+	tab_pressed := base.is_key_pressed_or_repeated(interaction.input^, .Tab)
 	if tab_pressed {
 		cycle_focus(ctx, base.is_shift_down(interaction.input.keymod_down_bits))
 	}

@@ -84,8 +84,14 @@ send_mouse_move :: proc(input: ^base.Input, x, y: i32) {
 }
 
 @(private = "file")
-send_key_event :: proc(input: ^base.Input, key: base.Key, down: bool, mod: base.Keymod_Set = {}) {
-	_ = base.apply_input_event(input, base.Keyboard_Event{key = key, mod = mod, down = down})
+send_key_event :: proc(
+	input: ^base.Input,
+	key: base.Key,
+	down: bool,
+	mod: base.Keymod_Set = {},
+	repeat: bool = false,
+) {
+	_ = base.apply_input_event(input, base.Keyboard_Event{key = key, mod = mod, down = down, repeat = repeat})
 }
 
 @(private = "file")
@@ -407,47 +413,59 @@ test_tab_focus_cycling_focus_ring_and_keyboard_controls :: proc(t: ^testing.T) {
 	send_key(&env.input, .Space)
 	testing.expect(t, run_form(ctx, &state).btn.clicked)
 
-	// Tab focuses checkbox, Return toggles it.
+	// Tab focuses checkbox, Return toggles it, Return repeat does not re-toggle.
 	send_key(&env.input, .Tab)
 	testing.expect(t, run_form(ctx, &state).cb.active)
-	send_key(&env.input, .Return)
+	send_key_event(&env.input, .Return, true)
 	testing.expect(t, run_form(ctx, &state).cb.changed)
 	testing.expect(t, state.checked)
+	send_key_event(&env.input, .Return, true, repeat = true)
+	testing.expect(t, !run_form(ctx, &state).cb.changed)
+	testing.expect(t, state.checked)
+	send_key_event(&env.input, .Return, false)
+	_ = run_form(ctx, &state)
 
-	// Tab focuses slider, arrow/Home/End keys step its value.
+	// Tab focuses slider, arrow/repeat/Home/End keys step its value.
 	send_key(&env.input, .Tab)
 	testing.expect(t, run_form(ctx, &state).sld.active)
 
-	send_key(&env.input, .Right)
-	testing.expect(t, run_form(ctx, &state).sld.changed)
-	testing.expect_value(t, state.slider_val, f32(55))
+	Slider_Key_Step :: struct {
+		key:      base.Key,
+		mod:      base.Keymod_Set,
+		repeat:   bool,
+		expected: f32,
+	}
+	slider_steps := [?]Slider_Key_Step {
+		{.Right, {},               false, 55},
+		{.Right, {},               true,  60},
+		{.Right, base.KMOD_LSHIFT, false, 100},
+		{.Left,  {},               false, 95},
+		{.Left,  {},               true,  90},
+		{.Home,  {},               false, 0},
+		{.End,   {},               false, 100},
+	}
+	for s in slider_steps {
+		send_key_event(&env.input, s.key, true, s.mod, s.repeat)
+		testing.expect(t, run_form(ctx, &state).sld.changed)
+		testing.expect_value(t, state.slider_val, s.expected)
+		send_key_event(&env.input, s.key, false)
+	}
 
-	send_key(&env.input, .Right, base.KMOD_LSHIFT)
-	testing.expect(t, run_form(ctx, &state).sld.changed)
-	testing.expect_value(t, state.slider_val, f32(100))
-
-	send_key(&env.input, .Left)
-	testing.expect(t, run_form(ctx, &state).sld.changed)
-	testing.expect_value(t, state.slider_val, f32(95))
-
-	send_key(&env.input, .Home)
-	testing.expect(t, run_form(ctx, &state).sld.changed)
-	testing.expect_value(t, state.slider_val, f32(0))
-
-	send_key(&env.input, .End)
-	testing.expect(t, run_form(ctx, &state).sld.changed)
-	testing.expect_value(t, state.slider_val, f32(100))
-
-	// Tab focuses text_input without inserting '\t', next Tab wraps to button.
+	// Tab focuses text_input without inserting '\t', repeat Backspace edits text, next Tab wraps to button.
 	send_key(&env.input, .Tab)
 	c = run_form(ctx, &state)
 	testing.expect(t, c.txt.active)
 	testing.expect_value(t, c.txt.text, "hi")
 
-	send_key(&env.input, .Tab)
+	send_key(&env.input, .End)
+	_ = run_form(ctx, &state)
+	send_key_event(&env.input, .Backspace, true, repeat = true)
+	testing.expect_value(t, run_form(ctx, &state).txt.text, "h")
+
+	send_key_event(&env.input, .Tab, true, repeat = true)
 	c = run_form(ctx, &state)
 	testing.expect(t, c.btn.active)
-	testing.expect_value(t, c.txt.text, "hi")
+	testing.expect_value(t, c.txt.text, "h")
 
 	// Shift+Tab wraps back to text_input.
 	send_key(&env.input, .Tab, base.KMOD_LSHIFT)
@@ -474,54 +492,46 @@ test_button_keyboard_press_feedback_and_cancel :: proc(t: ^testing.T) {
 		return
 	}
 
+	Btn_State :: struct {
+		active, held, clicked: bool,
+	}
+	Step :: struct {
+		key:    base.Key,
+		down:   bool,
+		repeat: bool,
+		a, b:   Btn_State,
+	}
+	steps := [?]Step {
+		// Tab focuses button A.
+		{.Tab,    true,  false, {active = true}, {}},
+		// Space down holds A with click_color; repeat does not click; release clicks.
+		{.Space,  true,  false, {active = true, held = true}, {}},
+		{.Space,  true,  true,  {active = true, held = true}, {}},
+		{.Space,  false, false, {active = true, clicked = true}, {}},
+		// Tabbing away while holding Space cancels the click.
+		{.Space,  true,  false, {active = true, held = true}, {}},
+		{.Tab,    true,  false, {}, {active = true}},
+		{.Space,  false, false, {}, {active = true}},
+		// Return clicks and holds on press; repeat does not re-fire; release clears held.
+		{.Return, true,  false, {}, {active = true, held = true, clicked = true}},
+		{.Return, true,  true,  {}, {active = true, held = true}},
+		{.Return, false, false, {}, {active = true}},
+	}
+
 	buf: [8]Command_Rect
-
-	// Focus button A with Tab.
 	_, _ = run_buttons(ctx)
-	send_key(&env.input, .Tab)
-	a, b := run_buttons(ctx)
-	testing.expect(t, a.active && !b.active)
+	for step, i in steps {
+		send_key_event(&env.input, step.key, step.down, repeat = step.repeat)
+		a, b := run_buttons(ctx)
 
-	// Space down holds button A with click_color, without clicking yet.
-	send_key_event(&env.input, .Space, true)
-	a, _ = run_buttons(ctx)
-	testing.expect(t, a.held && !a.clicked)
-	rects := collect_rect_commands(ctx, buf[:])
-	testing.expect(t, len(rects) > 0 && rects[0].fill == base.Fill(ctx.theme.click_color))
+		actual_a := Btn_State{a.active, a.held, a.clicked}
+		actual_b := Btn_State{b.active, b.held, b.clicked}
+		testing.expectf(t, actual_a == step.a, "step %d button A: expected %v, got %v", i, step.a, actual_a)
+		testing.expectf(t, actual_b == step.b, "step %d button B: expected %v, got %v", i, step.b, actual_b)
 
-	// Key repeat while Space is held does not click.
-	send_key_event(&env.input, .Space, true)
-	a, _ = run_buttons(ctx)
-	testing.expect(t, a.held && !a.clicked)
-
-	// Space release clicks and clears held.
-	send_key_event(&env.input, .Space, false)
-	a, _ = run_buttons(ctx)
-	testing.expect(t, a.clicked && !a.held)
-
-	// Tabbing away while holding Space cancels the click.
-	send_key_event(&env.input, .Space, true)
-	a, _ = run_buttons(ctx)
-	testing.expect(t, a.held)
-
-	send_key(&env.input, .Tab)
-	a, b = run_buttons(ctx)
-	testing.expect(t, b.active && !a.held && !b.held)
-
-	send_key_event(&env.input, .Space, false)
-	a, b = run_buttons(ctx)
-	testing.expect(t, !a.clicked && !b.clicked)
-
-	// Return clicks and holds immediately on press, repeat does not re-fire.
-	send_key_event(&env.input, .Return, true)
-	_, b = run_buttons(ctx)
-	testing.expect(t, b.clicked && b.held)
-
-	send_key_event(&env.input, .Return, true)
-	_, b = run_buttons(ctx)
-	testing.expect(t, !b.clicked && b.held)
-
-	send_key_event(&env.input, .Return, false)
-	_, b = run_buttons(ctx)
-	testing.expect(t, !b.clicked && !b.held)
+		if step.a.held {
+			rects := collect_rect_commands(ctx, buf[:])
+			testing.expect(t, len(rects) > 0 && rects[0].fill == base.Fill(ctx.theme.click_color))
+		}
+	}
 }

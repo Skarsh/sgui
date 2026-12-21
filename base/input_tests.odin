@@ -11,6 +11,7 @@ Expected_Input :: struct {
 	mouse_released: Mouse_Set,
 	key_down:       Key_Set,
 	key_pressed:    Key_Set,
+	key_repeated:   Key_Set,
 	key_released:   Key_Set,
 	keymod_down:    Keymod_Set,
 	text:           string,
@@ -36,6 +37,7 @@ check_input :: proc(
 		mouse_released = input.mouse_released_bits,
 		key_down       = input.key_down_bits,
 		key_pressed    = input.key_pressed_bits,
+		key_repeated   = input.key_repeated_bits,
 		key_released   = input.key_released_bits,
 		keymod_down    = input.keymod_down_bits,
 		text           = string(input.text_input.data[:input.text_input.len]),
@@ -68,14 +70,38 @@ test_apply_input_event_mouse :: proc(t: ^testing.T) {
 test_apply_input_event_keyboard :: proc(t: ^testing.T) {
 	check_input(
 		t,
-		{Keyboard_Event{.A, KMOD_LCTRL, true}},
+		{Keyboard_Event{key = .A, mod = KMOD_LCTRL, down = true}},
 		{key_down = {.A}, key_pressed = {.A}, keymod_down = KMOD_LCTRL},
 	)
 
-	// Press + release clears down & updates modifiers, keeps pressed & released
+	// Repeat sets key_repeated + key_down, without setting key_pressed.
 	check_input(
 		t,
-		{Keyboard_Event{.A, KMOD_LCTRL, true}, Keyboard_Event{.A, KMOD_NONE, false}},
+		{Keyboard_Event{key = .A, down = true, repeat = true}},
+		{key_down = {.A}, key_repeated = {.A}},
+	)
+
+	// Press + release clears down & updates modifiers, keeps pressed & released.
+	check_input(
+		t,
+		{
+			Keyboard_Event{key = .A, mod = KMOD_LCTRL, down = true},
+			Keyboard_Event{key = .A, mod = KMOD_NONE, down = false},
+		},
 		{key_pressed = {.A}, key_released = {.A}},
 	)
+}
+
+@(test)
+test_clear_input_resets_per_frame_keys :: proc(t: ^testing.T) {
+	input: Input
+	_ = apply_input_event(&input, Keyboard_Event{key = .Backspace, down = true, repeat = true})
+	testing.expect(t, !is_key_pressed(input, .Backspace))
+	testing.expect(t, is_key_repeated(input, .Backspace))
+	testing.expect(t, is_key_pressed_or_repeated(input, .Backspace))
+
+	clear_input(&input)
+	testing.expect(t, !is_key_repeated(input, .Backspace))
+	testing.expect(t, !is_key_pressed_or_repeated(input, .Backspace))
+	testing.expect(t, is_key_down(input, .Backspace))
 }
