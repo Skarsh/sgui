@@ -266,3 +266,153 @@ test_end_preserves_caller_input :: proc(t: ^testing.T) {
 	testing.expect(t, base.is_key_pressed(env.input, .W), "expected ui.end to preserve key_pressed_bits")
 	testing.expect_value(t, env.input.scroll_delta.y, i32(2))
 }
+
+@(private = "file")
+Mouse_State :: struct {
+	held:           bool,
+	clicked:        bool,
+	right_held:     bool,
+	right_clicked:  bool,
+	middle_held:    bool,
+	middle_clicked: bool,
+	double_clicked: bool,
+	drag_delta:     base.Vec2,
+	wants_mouse:    bool,
+	wants_keyboard: bool,
+}
+
+@(private = "file")
+Mouse_Step :: struct {
+	events: []base.Event,
+	expect: Mouse_State,
+}
+
+@(private = "file")
+run_two_buttons :: proc(ctx: ^Context) -> (a, b: Comm) {
+	begin(ctx)
+	begin_container(ctx, {direction = .Column, gap = 10})
+	a = button(ctx, "A", {width = 120, height = 40}, id = "a")
+	b = button(ctx, "B", {width = 120, height = 40}, id = "b")
+	end_container(ctx)
+	end(ctx)
+	base.clear_input(ctx.interaction.input)
+	return
+}
+
+@(private = "file")
+check_mouse_steps :: proc(t: ^testing.T, steps: []Mouse_Step, loc := #caller_location) {
+	env := setup_test_environment(DEFAULT_TESTING_WINDOW_SIZE)
+	defer cleanup_test_environment(env)
+
+	_, _ = run_two_buttons(&env.ctx)
+	for step, i in steps {
+		for ev in step.events {
+			_ = base.apply_input_event(&env.input, ev)
+		}
+		a, _ := run_two_buttons(&env.ctx)
+		actual := Mouse_State {
+			held           = a.held,
+			clicked        = a.clicked,
+			right_held     = a.right_held,
+			right_clicked  = a.right_clicked,
+			middle_held    = a.middle_held,
+			middle_clicked = a.middle_clicked,
+			double_clicked = a.double_clicked,
+			drag_delta     = a.drag_delta,
+			wants_mouse    = wants_mouse(&env.ctx),
+			wants_keyboard = wants_keyboard(&env.ctx),
+		}
+		testing.expectf(
+			t,
+			actual == step.expect,
+			"step %d: expected %v, got %v",
+			i,
+			step.expect,
+			actual,
+			loc = loc,
+		)
+	}
+}
+
+@(test)
+test_right_and_middle_mouse_buttons :: proc(t: ^testing.T) {
+	// Press -> drag outside -> release back on target -> move away.
+	check_mouse_steps(
+		t,
+		{
+			{{base.Mouse_Button_Event{20, 20, .Right, true}},  {right_held = true, wants_mouse = true}},
+			{{base.Mouse_Motion_Event{300, 200}},              {right_held = true, drag_delta = {280, 180}, wants_mouse = true}},
+			{{base.Mouse_Button_Event{20, 20, .Right, false}}, {right_clicked = true, wants_mouse = true}},
+			{{base.Mouse_Motion_Event{300, 200}},              {}},
+		},
+	)
+
+	check_mouse_steps(
+		t,
+		{
+			{{base.Mouse_Button_Event{20, 20, .Middle, true}},  {middle_held = true, wants_mouse = true}},
+			{{base.Mouse_Motion_Event{300, 200}},               {middle_held = true, drag_delta = {280, 180}, wants_mouse = true}},
+			{{base.Mouse_Button_Event{20, 20, .Middle, false}}, {middle_clicked = true, wants_mouse = true}},
+			{{base.Mouse_Motion_Event{300, 200}},               {}},
+		},
+	)
+}
+
+@(test)
+test_double_click_deterministic :: proc(t: ^testing.T) {
+	env := setup_test_environment(DEFAULT_TESTING_WINDOW_SIZE)
+	defer cleanup_test_environment(env)
+
+	Step :: struct {
+		time_ns: u64,
+		pos:     base.Vector2i32,
+		expect:  [2]bool, // {a.double_clicked, b.double_clicked}
+	}
+
+	A :: base.Vector2i32{20, 20}
+	B :: base.Vector2i32{20, 70}
+
+	steps := [?]Step {
+		{100_000_000,   A,        {false, false}}, // 1st click on A
+		{350_000_000,   {24, 22}, {true,  false}}, // within 400ms & <= 5px -> double-click
+		{450_000_000,   {24, 22}, {false, false}}, // 3rd rapid click starts a fresh pair
+		{900_000_000,   {24, 22}, {false, false}}, // > 400ms -> too slow
+		{1_000_000_000, {60, 22}, {false, false}}, // > 5px -> too far
+		{500_000_000,   {60, 22}, {false, false}}, // clock moved backwards
+		{600_000_000,   B,        {false, false}}, // different element
+		{800_000_000,   B,        {false, true}},  // 2nd click on B -> double-click
+	}
+
+	_, _ = run_two_buttons(&env.ctx)
+	for step, i in steps {
+		env.ctx.total_ns = step.time_ns
+		_ = base.apply_input_event(&env.input, base.Mouse_Button_Event{step.pos.x, step.pos.y, .Left, true})
+		_ = base.apply_input_event(&env.input, base.Mouse_Button_Event{step.pos.x, step.pos.y, .Left, false})
+		a, b := run_two_buttons(&env.ctx)
+
+		actual := [2]bool{a.double_clicked, b.double_clicked}
+		testing.expectf(t, actual == step.expect, "step %d: expected %v, got %v", i, step.expect, actual)
+		testing.expect(
+			t,
+			(!a.double_clicked || a.clicked) && (!b.double_clicked || b.clicked),
+			"double-click should also report clicked",
+		)
+	}
+}
+
+@(test)
+test_drag_delta_no_initial_jump_and_tracks_motion :: proc(t: ^testing.T) {
+	check_mouse_steps(
+		t,
+		{
+			// Establish cursor position away from button.
+			{{base.Mouse_Motion_Event{300, 200}}, {}},
+			// Flick cursor onto button and press in the same frame -> no initial jump.
+			{{base.Mouse_Button_Event{20, 20, .Left, true}}, {held = true, wants_mouse = true}},
+			// Multiple motion events while held accumulate cleanly.
+			{{base.Mouse_Motion_Event{35, 15}, base.Mouse_Motion_Event{40, 10}}, {held = true, drag_delta = {20, -10}, wants_mouse = true}},
+			// Release clears held and drag_delta.
+			{{base.Mouse_Button_Event{45, 10, .Left, false}}, {clicked = true, wants_mouse = true}},
+		},
+	)
+}

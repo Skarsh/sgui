@@ -10,33 +10,49 @@ import "../base"
 import textpkg "../text"
 import "../text/fixed_buffer"
 
+DOUBLE_CLICK_TIME_NS :: 400_000_000
+DOUBLE_CLICK_MAX_DIST :: 5
+
+@(private = "file")
+TRACKED_MOUSE_BUTTONS :: [3]base.Mouse_Button{.Left, .Right, .Middle}
+
 Comm :: struct {
-	element_ref: UI_Element_Ref,
-	active:      bool,
-	hot:         bool,
-	clicked:     bool,
-	held:        bool,
-	hovering:    bool,
-	changed:     bool,
-	text:        string,
+	element_ref:    UI_Element_Ref,
+	active:         bool,
+	hot:            bool,
+	clicked:        bool,
+	held:           bool,
+	right_clicked:  bool,
+	right_held:     bool,
+	middle_clicked: bool,
+	middle_held:    bool,
+	double_clicked: bool,
+	hovering:       bool,
+	changed:        bool,
+	drag_delta:     base.Vec2,
+	text:           string,
 }
 
 Interaction :: struct {
 	// input is owned by app
-	input:            ^base.Input,
-	hot_id:           UI_Key,
-	clicked_id:       UI_Key,
-	pressed_id:       UI_Key,
-	key_pressed_id:   UI_Key,
-	focused_id:       UI_Key,
-	focus_visible:    bool,
-	hovered_ids:      small_array.Small_Array(ELEMENT_STACK_SIZE, UI_Key),
-	drag_grab_offset: f32,
+	input:              ^base.Input,
+	hot_id:             UI_Key,
+	clicked_ids:        [base.Mouse_Button]UI_Key,
+	pressed_ids:        [base.Mouse_Button]UI_Key,
+	double_clicked_id:  UI_Key,
+	last_click_id:      UI_Key,
+	last_click_time_ns: u64,
+	last_click_pos:     base.Vector2i32,
+	key_pressed_id:     UI_Key,
+	focused_id:         UI_Key,
+	focus_visible:      bool,
+	hovered_ids:        small_array.Small_Array(ELEMENT_STACK_SIZE, UI_Key),
+	drag_grab_offset:   f32,
 
 	// Input capture state for the current frame
-	wants_mouse:      bool,
-	wants_keyboard:   bool,
-	wants_text_input: bool,
+	wants_mouse:        bool,
+	wants_keyboard:     bool,
+	wants_text_input:   bool,
 }
 
 @(require_results)
@@ -106,11 +122,16 @@ update_keyboard_capture :: proc(ctx: ^Context) {
 prune_stale_interaction :: proc(ctx: ^Context) {
 	interaction := &ctx.interaction
 
-	if _, _, ok := find_live_element(ctx, interaction.pressed_id); !ok {
-		interaction.pressed_id = {}
+	for btn in TRACKED_MOUSE_BUTTONS {
+		if _, _, ok := find_live_element(ctx, interaction.pressed_ids[btn]); !ok {
+			interaction.pressed_ids[btn] = {}
+		}
 	}
 	if _, _, ok := find_live_element(ctx, interaction.hot_id); !ok {
 		interaction.hot_id = {}
+	}
+	if _, _, ok := find_live_element(ctx, interaction.last_click_id); !ok {
+		interaction.last_click_id = {}
 	}
 
 	update_keyboard_capture(ctx)
@@ -383,10 +404,10 @@ process_interaction :: proc(ctx: ^Context) {
 
 	// Step 2: Walk up top_hit's ancestor chain to collect hovered_ids and resolve capabilities.
 	small_array.clear(&interaction.hovered_ids)
-	clickable_ref := NIL_REF
+	clickable_key: UI_Key
+	focusable_key: UI_Key
+	hot_key: UI_Key
 	scrollable_ref := NIL_REF
-	focusable_ref := NIL_REF
-	hot_animation_ref := NIL_REF
 
 	curr := top_hit
 	hops := 0
@@ -403,16 +424,16 @@ process_interaction :: proc(ctx: ^Context) {
 
 				flags := elem.config.capability_flags
 
-				if clickable_ref == NIL_REF && .Clickable in flags {
-					clickable_ref = curr
+				if clickable_key == ui_key_null() && .Clickable in flags {
+					clickable_key = elem.key
 				}
 
-				if focusable_ref == NIL_REF && .Focusable in flags {
-					focusable_ref = curr
+				if focusable_key == ui_key_null() && .Focusable in flags {
+					focusable_key = elem.key
 				}
 
-				if hot_animation_ref == NIL_REF && .Hot_Animation in flags {
-					hot_animation_ref = curr
+				if hot_key == ui_key_null() && .Hot_Animation in flags {
+					hot_key = elem.key
 				}
 			}
 
@@ -427,43 +448,52 @@ process_interaction :: proc(ctx: ^Context) {
 
 	assert(hops < MAX_ELEMENTS, "cycle detected while climbing parents in process_interaction")
 
-	// Step 3: Update interaction ids (hot, pressed, focused, clicked).
-	was_pressed := interaction.pressed_id != ui_key_null()
-	interaction.clicked_id = {}
+	// Step 3: Update interaction ids (hot, pressed, focused, clicked, double-clicked).
+	input := interaction.input
+	was_pressed := interaction.pressed_ids != {}
+	interaction.hot_id = hot_key
+	interaction.clicked_ids = {}
+	interaction.double_clicked_id = {}
 
-	if hot_animation_ref != NIL_REF {
-		interaction.hot_id = get_key(elements^, hot_animation_ref)
-	} else {
-		interaction.hot_id = {}
-	}
-
-	// TODO(Thomas): Needs to be expanded for right and middle mouse button too
-	if base.is_mouse_pressed(interaction.input^, .Left) {
+	if base.is_mouse_pressed(input^, .Left) {
 		interaction.focus_visible = false
-		if clickable_ref != NIL_REF {
-			interaction.pressed_id = get_key(elements^, clickable_ref)
-		} else {
-			interaction.pressed_id = {}
-		}
+		interaction.focused_id = focusable_key
+	}
 
-		if focusable_ref != NIL_REF {
-			interaction.focused_id = get_key(elements^, focusable_ref)
-		} else {
-			interaction.focused_id = {}
+	for btn in TRACKED_MOUSE_BUTTONS {
+		if base.is_mouse_pressed(input^, btn) {
+			interaction.pressed_ids[btn] = clickable_key
+		}
+		if base.is_mouse_released(input^, btn) {
+			if clickable_key != ui_key_null() && clickable_key == interaction.pressed_ids[btn] {
+				interaction.clicked_ids[btn] = clickable_key
+			}
+			interaction.pressed_ids[btn] = {}
 		}
 	}
 
-	if base.is_mouse_released(interaction.input^, .Left) {
-		if clickable_ref != NIL_REF &&
-		   get_key(elements^, clickable_ref) == interaction.pressed_id {
-			interaction.clicked_id = interaction.pressed_id
+	if left_clicked := interaction.clicked_ids[.Left]; left_clicked != ui_key_null() {
+		within_time :=
+			ctx.total_ns >= interaction.last_click_time_ns &&
+			ctx.total_ns - interaction.last_click_time_ns <= DOUBLE_CLICK_TIME_NS
+		delta := mouse_pos - interaction.last_click_pos
+		within_dist :=
+			math.abs(delta.x) <= DOUBLE_CLICK_MAX_DIST &&
+			math.abs(delta.y) <= DOUBLE_CLICK_MAX_DIST
+
+		if left_clicked == interaction.last_click_id && within_time && within_dist {
+			interaction.double_clicked_id = left_clicked
+			interaction.last_click_id = {}
+		} else {
+			interaction.last_click_id = left_clicked
+			interaction.last_click_time_ns = ctx.total_ns
+			interaction.last_click_pos = mouse_pos
 		}
-		interaction.pressed_id = {}
 	}
 
-	tab_pressed := base.is_key_pressed_or_repeated(interaction.input^, .Tab)
+	tab_pressed := base.is_key_pressed_or_repeated(input^, .Tab)
 	if tab_pressed {
-		cycle_focus(ctx, base.is_shift_down(interaction.input.keymod_down_bits))
+		cycle_focus(ctx, base.is_shift_down(input.keymod_down_bits))
 	}
 
 	if !interaction.focus_visible || interaction.key_pressed_id != interaction.focused_id {
@@ -503,6 +533,7 @@ process_interaction :: proc(ctx: ^Context) {
 	// Step 6: Tween hover and active animations across the live tree.
 	FADE_SEC :: 0.2
 	rate := ctx.dt / FADE_SEC
+	left_pressed_id := interaction.pressed_ids[.Left]
 
 	anim_iter := make_tree_iterator(elements, root_ref, .Pre_Order)
 	for anim_ref in next_tree_element(&anim_iter) {
@@ -511,7 +542,7 @@ process_interaction :: proc(ctx: ^Context) {
 			flags := elem.config.capability_flags
 
 			if .Hot_Animation in flags {
-				if elem.key == interaction.hot_id || elem.key == interaction.pressed_id {
+				if elem.key == interaction.hot_id || elem.key == left_pressed_id {
 					elem.hot = math.clamp(elem.hot + rate, 0, 1)
 				} else {
 					elem.hot = math.clamp(elem.hot - rate, 0, 1)
@@ -519,7 +550,7 @@ process_interaction :: proc(ctx: ^Context) {
 			}
 
 			if .Active_Animation in flags {
-				if elem.key == interaction.pressed_id {
+				if elem.key == left_pressed_id {
 					elem.active = math.clamp(elem.active + rate, 0, 1)
 				} else {
 					elem.active = math.clamp(elem.active - rate, 0, 1)
@@ -531,7 +562,7 @@ process_interaction :: proc(ctx: ^Context) {
 	// Step 7: Update input capture flags.
 	// Keep wants_mouse true on the release frame of an active press (was_pressed)
 	// so the release event is still reported as consumed by the UI.
-	interaction.wants_mouse = top_hit != NIL_REF || interaction.pressed_id != ui_key_null() || was_pressed
+	interaction.wants_mouse = top_hit != NIL_REF || interaction.pressed_ids != {} || was_pressed
 	update_keyboard_capture(ctx)
 }
 
@@ -541,31 +572,45 @@ build_comm :: proc(
 	ref: UI_Element_Ref,
 ) -> Comm {
 	elem := get_element_ptr(elements, ref)
+	comm := Comm{element_ref = ref}
 
-	// The interaction ids use the null key to mean "nothing", so a null-key
-	// element would match them when there is no interaction at all, so we only
-	// set the element ref and leave the rest cleared.
-	if elem.key == ui_key_null() {
-		return Comm{element_ref = ref}
-	}
+	// Interaction ids use the null key to mean "nothing", so null-key elements
+	// never match any interaction state.
+	if elem.key != ui_key_null() {
+		is_hovered := false
+		for hovered_id in small_array.slice(&interaction.hovered_ids) {
+			if hovered_id == elem.key {
+				is_hovered = true
+			}
+		}
 
-	is_hovered := false
-	for hovered_id in small_array.slice(&interaction.hovered_ids) {
-		if hovered_id == elem.key {
-			is_hovered = true
+		left_held := elem.key == interaction.pressed_ids[.Left]
+		right_held := elem.key == interaction.pressed_ids[.Right]
+		middle_held := elem.key == interaction.pressed_ids[.Middle]
+
+		// Report drag_delta only while a button continues holding this element
+		// (not on the initial press frame, which avoids jumping from prior cursor motion).
+		input := interaction.input^
+		is_dragging :=
+			(left_held && !base.is_mouse_pressed(input, .Left)) ||
+			(right_held && !base.is_mouse_pressed(input, .Right)) ||
+			(middle_held && !base.is_mouse_pressed(input, .Middle))
+
+		comm = Comm {
+			element_ref    = ref,
+			held           = left_held,
+			clicked        = elem.key == interaction.clicked_ids[.Left],
+			right_held     = right_held,
+			right_clicked  = elem.key == interaction.clicked_ids[.Right],
+			middle_held    = middle_held,
+			middle_clicked = elem.key == interaction.clicked_ids[.Middle],
+			double_clicked = elem.key == interaction.double_clicked_id,
+			active         = elem.key == interaction.focused_id,
+			hovering       = is_hovered,
+			hot            = base.approx_equal(elem.hot, 1.0, EPSILON),
+			drag_delta     = {f32(input.mouse_delta.x), f32(input.mouse_delta.y)} if is_dragging else {},
 		}
 	}
 
-	is_pressed := elem.key == interaction.pressed_id
-	is_focused := elem.key == interaction.focused_id
-	is_clicked := elem.key == interaction.clicked_id
-
-	return Comm {
-		element_ref = ref,
-		held = is_pressed,
-		clicked = is_clicked,
-		active = is_focused,
-		hovering = is_hovered,
-		hot = base.approx_equal(elem.hot, 1.0, EPSILON),
-	}
+	return comm
 }

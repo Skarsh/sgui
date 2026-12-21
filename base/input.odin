@@ -239,6 +239,8 @@ Text_Input_Buffer :: struct {
 Input :: struct {
 	// Mouse
 	mouse_pos:            Vector2i32,
+	mouse_delta:          Vector2i32,
+	has_mouse_pos:        bool,
 	scroll_delta:         Vector2i32,
 	mouse_down_bits:      Mouse_Set,
 	mouse_pressed_bits:   Mouse_Set,
@@ -256,7 +258,12 @@ Input :: struct {
 }
 
 handle_mouse_move :: proc(input: ^Input, x, y: i32) {
-	input.mouse_pos = {x, y}
+	new_pos := Vector2i32{x, y}
+	if input.has_mouse_pos {
+		input.mouse_delta += new_pos - input.mouse_pos
+	}
+	input.mouse_pos = new_pos
+	input.has_mouse_pos = true
 }
 
 handle_mouse_down :: proc(input: ^Input, x, y: i32, btn: Mouse_Button) {
@@ -379,6 +386,7 @@ clear_input :: proc(input: ^Input) {
 	input.key_released_bits = {}
 	input.mouse_pressed_bits = {}
 	input.mouse_released_bits = {}
+	input.mouse_delta = {}
 	input.scroll_delta = {}
 	input.text_input.len = 0
 }
