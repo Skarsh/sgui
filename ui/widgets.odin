@@ -186,7 +186,7 @@ slider_impl :: proc(
 			drag_ratio = 1 - drag_ratio
 		}
 		new_val = min_val + drag_ratio * (max_val - min_val)
-	} else if root.last_comm.active {
+	} else if root.last_comm.active && ctx.interaction.focus_visible {
 		new_val = slider_keyboard_value(ctx.interaction.input^, value^, min_val, max_val, step)
 	}
 

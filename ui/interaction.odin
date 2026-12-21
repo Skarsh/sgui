@@ -32,6 +32,88 @@ Interaction :: struct {
 	focus_visible:    bool,
 	hovered_ids:      small_array.Small_Array(ELEMENT_STACK_SIZE, UI_Key),
 	drag_grab_offset: f32,
+
+	// Input capture state for the current frame
+	wants_mouse:      bool,
+	wants_keyboard:   bool,
+	wants_text_input: bool,
+}
+
+@(require_results)
+wants_mouse :: proc(ctx: ^Context) -> bool {
+	return ctx.interaction.wants_mouse
+}
+
+@(require_results)
+wants_keyboard :: proc(ctx: ^Context) -> bool {
+	return ctx.interaction.wants_keyboard
+}
+
+@(require_results)
+wants_text_input :: proc(ctx: ^Context) -> bool {
+	return ctx.interaction.wants_text_input
+}
+
+@(private = "file")
+@(require_results)
+find_live_element :: proc(
+	ctx: ^Context,
+	key: UI_Key,
+) -> (
+	ref: UI_Element_Ref,
+	elem: ^UI_Element,
+	ok: bool,
+) {
+	if found_ref, found := find_element_by_key(ctx.elements^, key); found {
+		candidate := get_element_ptr(ctx.elements, found_ref)
+		if candidate.last_frame_idx == ctx.frame_idx {
+			ref = found_ref
+			elem = candidate
+			ok = true
+		}
+	}
+	return
+}
+
+@(private)
+update_keyboard_capture :: proc(ctx: ^Context) {
+	interaction := &ctx.interaction
+
+	is_editable := false
+	is_selectable_text := false
+
+	if _, focused, ok := find_live_element(ctx, interaction.focused_id); ok {
+		if .Selectable in focused.config.capability_flags {
+			switch _ in focused.text_state.variant {
+			case textpkg.Text_Edit_State:
+				is_editable = true
+				is_selectable_text = true
+			case textpkg.Text_Read_Only_State:
+				is_selectable_text = true
+			}
+		}
+	} else {
+		interaction.focused_id = {}
+		interaction.focus_visible = false
+		interaction.key_pressed_id = {}
+	}
+
+	interaction.wants_text_input = is_editable
+	interaction.wants_keyboard = is_selectable_text || interaction.focus_visible
+}
+
+@(private)
+prune_stale_interaction :: proc(ctx: ^Context) {
+	interaction := &ctx.interaction
+
+	if _, _, ok := find_live_element(ctx, interaction.pressed_id); !ok {
+		interaction.pressed_id = {}
+	}
+	if _, _, ok := find_live_element(ctx, interaction.hot_id); !ok {
+		interaction.hot_id = {}
+	}
+
+	update_keyboard_capture(ctx)
 }
 
 dispatch_mouse_to_focused :: proc(ctx: ^Context, focused_ref: UI_Element_Ref) {
@@ -227,7 +309,7 @@ cycle_focus :: proc(ctx: ^Context, reverse: bool) {
 // Return clicks on press and stays held while down. Space holds on down and clicks on release.
 @(private)
 apply_keyboard_activation :: proc(ctx: ^Context, elem: ^UI_Element) {
-	if elem.last_comm.active {
+	if elem.last_comm.active && ctx.interaction.focus_visible {
 		input := ctx.interaction.input^
 		key_pressed_id := &ctx.interaction.key_pressed_id
 
@@ -346,6 +428,7 @@ process_interaction :: proc(ctx: ^Context) {
 	assert(hops < MAX_ELEMENTS, "cycle detected while climbing parents in process_interaction")
 
 	// Step 3: Update interaction ids (hot, pressed, focused, clicked).
+	was_pressed := interaction.pressed_id != ui_key_null()
 	interaction.clicked_id = {}
 
 	if hot_animation_ref != NIL_REF {
@@ -383,22 +466,17 @@ process_interaction :: proc(ctx: ^Context) {
 		cycle_focus(ctx, base.is_shift_down(interaction.input.keymod_down_bits))
 	}
 
-	if interaction.key_pressed_id != interaction.focused_id {
+	if !interaction.focus_visible || interaction.key_pressed_id != interaction.focused_id {
 		interaction.key_pressed_id = {}
 	}
 
 	// Step 4: Dispatch mouse and keyboard input to focused selectable text.
-	if interaction.focused_id != ui_key_null() {
-		if focused_ref, found := find_element_by_key(elements^, interaction.focused_id); found {
-			focused := get_element_ptr(elements, focused_ref)
-			if focused.last_frame_idx == ctx.frame_idx &&
-			   .Selectable in focused.config.capability_flags &&
-			   focused.text_state.variant != nil {
-				textpkg.text_state_clamp_selection(&focused.text_state)
-				dispatch_mouse_to_focused(ctx, focused_ref)
-				if !tab_pressed {
-					dispatch_keyboard_to_focused(ctx, focused_ref)
-				}
+	if focused_ref, focused, ok := find_live_element(ctx, interaction.focused_id); ok {
+		if .Selectable in focused.config.capability_flags && focused.text_state.variant != nil {
+			textpkg.text_state_clamp_selection(&focused.text_state)
+			dispatch_mouse_to_focused(ctx, focused_ref)
+			if !tab_pressed {
+				dispatch_keyboard_to_focused(ctx, focused_ref)
 			}
 		}
 	}
@@ -449,6 +527,12 @@ process_interaction :: proc(ctx: ^Context) {
 			}
 		}
 	}
+
+	// Step 7: Update input capture flags.
+	// Keep wants_mouse true on the release frame of an active press (was_pressed)
+	// so the release event is still reported as consumed by the UI.
+	interaction.wants_mouse = top_hit != NIL_REF || interaction.pressed_id != ui_key_null() || was_pressed
+	update_keyboard_capture(ctx)
 }
 
 build_comm :: proc(
