@@ -36,7 +36,7 @@ check_distinct_elements :: proc(
 	build_key_test_element(ctx, second)
 	end(ctx)
 
-	child_count := count_children(ctx.elements, ctx.root_element_ref)
+	child_count := count_children(&ctx.elements, ctx.root_element_ref)
 	if !testing.expectf(
 		t,
 		child_count == 2,
@@ -47,14 +47,14 @@ check_distinct_elements :: proc(
 		return
 	}
 
-	iter := make_child_element_iterator(ctx.elements, ctx.root_element_ref)
+	iter := make_child_element_iterator(&ctx.elements, ctx.root_element_ref)
 	first_ref, first_ok := next_child_element(&iter)
 	second_ref, second_ok := next_child_element(&iter)
 	assert(first_ok && second_ok)
 
 	testing.expectf(
 		t,
-		get_key(ctx.elements^, first_ref) != get_key(ctx.elements^, second_ref),
+		get_key(ctx.elements, first_ref) != get_key(ctx.elements, second_ref),
 		"expected elements %q and %q to have distinct identities",
 		first.name,
 		second.name,
@@ -104,12 +104,12 @@ test_explicit_id_survives_callsite_change :: proc(t: ^testing.T) {
 	begin(ctx)
 	build_element_at_first_callsite(ctx)
 	end(ctx)
-	first_element := get_first_child(ctx.elements^, ctx.root_element_ref)
+	first_element := get_first_child(ctx.elements, ctx.root_element_ref)
 
 	begin(ctx)
 	build_element_at_second_callsite(ctx)
 	end(ctx)
-	second_element := get_first_child(ctx.elements^, ctx.root_element_ref)
+	second_element := get_first_child(ctx.elements, ctx.root_element_ref)
 
 	testing.expectf(
 		t,

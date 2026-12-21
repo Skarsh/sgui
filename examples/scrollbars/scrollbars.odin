@@ -96,11 +96,11 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 
 	ui.end_container(ctx)
 
-	scroll_region := ui.get_scroll_region(ctx.elements^, horizontal_boxes_wrapper_ref)
+	scroll_region := ui.get_scroll_region(ctx.elements, horizontal_boxes_wrapper_ref)
 	scroll_region_info_str := make_info_str(
 		data.horizontal_scroll_region_str_buf,
-		ui.get_name(ctx.elements^, horizontal_boxes_wrapper_ref),
-		ui.get_size(ctx.elements^, horizontal_boxes_wrapper_ref),
+		ui.get_name(ctx.elements, horizontal_boxes_wrapper_ref),
+		ui.get_size(ctx.elements, horizontal_boxes_wrapper_ref),
 		scroll_region,
 	)
 	ui.text(ctx, scroll_region_info_str, name = "scroll_box_1_scroll_region_info")
@@ -150,12 +150,12 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 	ui.scrollbar(ctx, vertical_boxes_wrapper_ref, name = "vertical_scrollbar", thickness = 15)
 	ui.end_container(ctx)
 
-	vertical_boxes_scroll_region := ui.get_scroll_region(ctx.elements^, vertical_boxes_wrapper_ref)
+	vertical_boxes_scroll_region := ui.get_scroll_region(ctx.elements, vertical_boxes_wrapper_ref)
 
 	vertical_boxes_scroll_region_info_str := make_info_str(
 		data.vertical_scroll_region_str_buf,
-		ui.get_name(ctx.elements^, vertical_boxes_wrapper_ref),
-		ui.get_size(ctx.elements^, vertical_boxes_wrapper_ref),
+		ui.get_name(ctx.elements, vertical_boxes_wrapper_ref),
+		ui.get_size(ctx.elements, vertical_boxes_wrapper_ref),
 		vertical_boxes_scroll_region,
 	)
 
@@ -191,6 +191,7 @@ main :: proc() {
 	app_memory := app.App_Memory {
 		app_arena_mem       = make([]u8, 10 * mem.Megabyte, arena_allocator),
 		frame_arena_mem     = make([]u8, 100 * mem.Kilobyte, arena_allocator),
+		elements_mem        = make([]u8, ui.elements_memory_size(1024), arena_allocator),
 		draw_command_buffer = make([]ui.Draw_Command, 1024, arena_allocator),
 		text_cache_mem      = make([]u8, 1 * mem.Megabyte, arena_allocator),
 	}

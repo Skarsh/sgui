@@ -80,8 +80,8 @@ find_live_element :: proc(
 	elem: ^UI_Element,
 	ok: bool,
 ) {
-	if found_ref, found := find_element_by_key(ctx.elements^, key); found {
-		candidate := get_element_ptr(ctx.elements, found_ref)
+	if found_ref, found := find_element_by_key(ctx.elements, key); found {
+		candidate := get_element_ptr(&ctx.elements, found_ref)
 		if candidate.last_frame_idx == ctx.frame_idx {
 			ref = found_ref
 			elem = candidate
@@ -146,10 +146,10 @@ dispatch_mouse_to_focused :: proc(ctx: ^Context, focused_ref: UI_Element_Ref) {
 	held := base.is_mouse_down(it.input^, .Left)
 
 	if pressed || held {
-		focused := get_element_ptr(ctx.elements, focused_ref)
+		focused := get_element_ptr(&ctx.elements, focused_ref)
 		mouse_pos := base.Vec2{f32(it.input.mouse_pos.x), f32(it.input.mouse_pos.y)}
 		text_layout := focused.text_layout_cache_entry.layout
-		origin := text_origin(ctx.elements, focused_ref, text_layout)
+		origin := text_origin(&ctx.elements, focused_ref, text_layout)
 		start_pos := mouse_pos - origin
 
 		byte_pos := textpkg.text_layout_byte_pos_from_point(text_layout, start_pos)
@@ -198,7 +198,7 @@ copy_selection_to_clipboard :: proc(
 dispatch_keyboard_to_focused :: proc(ctx: ^Context, focused_ref: UI_Element_Ref) {
 	interaction := &ctx.interaction
 	frame_allocator := ctx.frame_allocator
-	focused := get_element_ptr(ctx.elements, focused_ref)
+	focused := get_element_ptr(&ctx.elements, focused_ref)
 	state := &focused.text_state
 
 	// Text Input
@@ -295,7 +295,7 @@ dispatch_keyboard_to_focused :: proc(ctx: ^Context, focused_ref: UI_Element_Ref)
 
 @(private = "file")
 cycle_focus :: proc(ctx: ^Context, reverse: bool) {
-	elements := ctx.elements
+	elements := &ctx.elements
 	interaction := &ctx.interaction
 
 	first, last, prev, next: UI_Key
@@ -364,7 +364,7 @@ process_interaction :: proc(ctx: ^Context) {
 	INTERACTIVE_FLAGS :: Capability_Flags{.Clickable, .Focusable, .Hot_Animation}
 
 	interaction := &ctx.interaction
-	elements := ctx.elements
+	elements := &ctx.elements
 	root_ref := ctx.root_element_ref
 	mouse_pos := interaction.input.mouse_pos
 
@@ -411,7 +411,8 @@ process_interaction :: proc(ctx: ^Context) {
 
 	curr := top_hit
 	hops := 0
-	for curr != NIL_REF && hops < MAX_ELEMENTS {
+	max_hops := len(elements.elements)
+	for curr != NIL_REF && hops < max_hops {
 		elem := get_element_ptr(elements, curr)
 		in_bounds :=
 			base.point_in_rect(mouse_pos, elem.clip_rect) &&
@@ -446,7 +447,7 @@ process_interaction :: proc(ctx: ^Context) {
 		hops += 1
 	}
 
-	assert(hops < MAX_ELEMENTS, "cycle detected while climbing parents in process_interaction")
+	assert(hops < max_hops, "cycle detected while climbing parents in process_interaction")
 
 	// Step 3: Update interaction ids (hot, pressed, focused, clicked, double-clicked).
 	input := interaction.input

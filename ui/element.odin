@@ -1,12 +1,11 @@
 package ui
 
+import "core:math"
+import "core:mem"
 import "core:testing"
 
 import base "../base"
 import textpkg "../text"
-
-MAX_ELEMENTS :: 1024
-KEY_TABLE_SIZE :: MAX_ELEMENTS * 2
 
 UI_Element :: struct {
 	name:                    string,
@@ -39,29 +38,76 @@ UI_Element_Ref :: struct {
 NIL_REF :: UI_Element_Ref{}
 
 UI_Elements :: struct {
-	elements:   [MAX_ELEMENTS]UI_Element,
-	used:       [MAX_ELEMENTS]bool,
-	gen:        [MAX_ELEMENTS]int,
-	next_free:  [MAX_ELEMENTS]int,
-	first_free: int,
-	key_table:  Key_Table(KEY_TABLE_SIZE),
+	elements:     []UI_Element,
+	used:         []bool,
+	gen:          []int,
+	next_free:    []int,
+	grow_scratch: []UI_Element_Ref,
+	first_free:   int,
+	key_table:    Key_Table,
 }
 
-init_ui_elements :: proc(elements: ^UI_Elements) {
-	// Init the free list, starting at idx 1, since the 0th index is the nil instance.
-	elements.first_free = 1
-	elements.key_table = {}
+@(require_results)
+elements_memory_size :: proc(max_elements: int) -> int {
+	assert(max_elements > 0, "max_elements must be > 0")
+	slice_bytes :: proc($T: typeid, count: int) -> int {
+		return count * size_of(T) + align_of(T) - 1
+	}
 
-	// Initialize the free list
-	for i in 1 ..< MAX_ELEMENTS {
-		if i + 1 < MAX_ELEMENTS {
-			elements.next_free[i] = i + 1
+	slots := max_elements + 1
+	table_cap := math.next_power_of_two(max_elements * 2)
+	return(
+		slice_bytes(UI_Element, slots) +
+		slice_bytes(bool, slots) +
+		slice_bytes(int, slots) * 2 +
+		slice_bytes(UI_Element_Ref, max_elements) +
+		slice_bytes(Key_Table_Entry, table_cap) \
+	)
+}
+
+// Carves all backing slices out of caller-owned backing_mem, fitting as many
+// elements as backing_mem can hold. No heap allocations and no deinit required.
+@(private)
+init_ui_elements :: proc(elements: ^UI_Elements, backing_mem: []u8) {
+	lo := 0
+	hi := len(backing_mem) / size_of(UI_Element)
+	for lo < hi {
+		mid := lo + (hi - lo + 1) / 2
+		if elements_memory_size(mid) <= len(backing_mem) {
+			lo = mid
 		} else {
-			// This is the last free element when initializing the free list.
-			// This one points to the nil element because there are no
-			// more free elements.
-			elements.next_free[i] = 0
+			hi = mid - 1
 		}
+	}
+	max_elements := lo
+	assert(max_elements > 0, "backing_mem is too small to hold even 1 UI element")
+
+	carve :: proc(arena: ^mem.Arena, $T: typeid, count: int) -> []T {
+		s, err := make([]T, count, mem.arena_allocator(arena))
+		assert(err == .None)
+		return s
+	}
+
+	arena: mem.Arena
+	mem.arena_init(&arena, backing_mem)
+
+	slots := max_elements + 1
+	table_cap := math.next_power_of_two(max_elements * 2)
+
+	elements^ = {
+		elements     = carve(&arena, UI_Element, slots),
+		used         = carve(&arena, bool, slots),
+		gen          = carve(&arena, int, slots),
+		next_free    = carve(&arena, int, slots),
+		grow_scratch = carve(&arena, UI_Element_Ref, max_elements),
+		first_free   = 1,
+	}
+	init_key_table(&elements.key_table, carve(&arena, Key_Table_Entry, table_cap))
+
+	// Init the free list, starting at idx 1, since the 0th index is the nil instance.
+	// The last slot's next_free stays 0 (nil sentinel).
+	for i in 1 ..< slots - 1 {
+		elements.next_free[i] = i + 1
 	}
 }
 
@@ -177,7 +223,7 @@ attach_child :: proc(
 
 // Clears per-frame hierarchy links and frame-allocated names before frame_allocator resets.
 clear_hierarchy :: proc(elements: ^UI_Elements) {
-	for i in 1 ..< MAX_ELEMENTS {
+	for i in 1 ..< len(elements.elements) {
 		if elements.used[i] {
 			elem := &elements.elements[i]
 			elem.parent_idx = 0
@@ -193,7 +239,7 @@ clear_hierarchy :: proc(elements: ^UI_Elements) {
 is_valid_ref :: proc(elements: UI_Elements, ref: UI_Element_Ref) -> bool {
 	return(
 		ref.idx > 0 &&
-		ref.idx < MAX_ELEMENTS &&
+		ref.idx < len(elements.elements) &&
 		elements.used[ref.idx] &&
 		elements.gen[ref.idx] == ref.gen \
 	)
@@ -250,7 +296,7 @@ make_element_iterator :: proc(elements: ^UI_Elements) -> Elements_Iterator {
 
 @(require_results)
 next_element :: proc(iter: ^Elements_Iterator) -> (UI_Element_Ref, bool) {
-	for iter.idx < MAX_ELEMENTS {
+	for iter.idx < len(iter.elements.elements) {
 		current_idx := iter.idx
 		iter.idx += 1
 
@@ -285,7 +331,7 @@ next_child_element :: proc(iter: ^Child_Iterator) -> (UI_Element_Ref, bool) {
 		return NIL_REF, false
 	}
 
-	assert(iter.visited < MAX_ELEMENTS)
+	assert(iter.visited < len(iter.elements.elements))
 	iter.visited += 1
 
 	child_ref := make_element_ref(iter.elements^, iter.idx)
@@ -323,10 +369,15 @@ make_tree_iterator :: proc(
 	elements: ^UI_Elements,
 	root_ref: UI_Element_Ref,
 	order: Traversal_Order,
-	max_iters := MAX_ELEMENTS,
 ) -> Tree_Iterator {
-	root_idx := (elements != nil && is_valid_ref(elements^, root_ref)) ? root_ref.idx : 0
-	return {elements = elements, root_idx = root_idx, order = order, max_iters = max_iters}
+	it := Tree_Iterator{elements = elements, order = order}
+	if elements != nil {
+		if is_valid_ref(elements^, root_ref) {
+			it.root_idx = root_ref.idx
+		}
+		it.max_iters = len(elements.elements)
+	}
+	return it
 }
 
 @(require_results)
@@ -338,7 +389,8 @@ next_tree_element :: proc(it: ^Tree_Iterator) -> (ref: UI_Element_Ref, ok: bool)
 	can_step := it.elements != nil && it.root_idx != 0 && it.iter_count < it.max_iters && has_more
 
 	if can_step {
-		elems := &it.elements.elements
+		elems := it.elements.elements
+		max_hops := len(elems)
 
 		switch it.order {
 		case .Pre_Order, .Reverse_Post_Order:
@@ -354,7 +406,7 @@ next_tree_element :: proc(it: ^Tree_Iterator) -> (ref: UI_Element_Ref, ok: bool)
 					next_idx := 0
 					hops := 0
 
-					for climb_idx != it.root_idx && next_idx == 0 && hops < MAX_ELEMENTS {
+					for climb_idx != it.root_idx && next_idx == 0 && hops < max_hops {
 						node := &elems[climb_idx]
 						assert(node.parent_idx != 0, "non-root element has no parent")
 
@@ -371,7 +423,7 @@ next_tree_element :: proc(it: ^Tree_Iterator) -> (ref: UI_Element_Ref, ok: bool)
 						hops += 1
 					}
 
-					assert(hops < MAX_ELEMENTS, "cycle detected while climbing tree")
+					assert(hops < max_hops, "cycle detected while climbing tree")
 					it.curr_idx = next_idx
 				} else {
 					last_child := elems[first_child].prev_sibling_idx
@@ -386,20 +438,20 @@ next_tree_element :: proc(it: ^Tree_Iterator) -> (ref: UI_Element_Ref, ok: bool)
 			right_to_left := it.order == .Reverse_Pre_Order
 
 			descend_to_leaf :: proc(
-				elems: ^[MAX_ELEMENTS]UI_Element,
+				elems: []UI_Element,
 				start_idx: int,
 				right_to_left: bool,
 			) -> int {
 				idx := start_idx
 				hops := 0
-				for elems[idx].first_child_idx != 0 && hops < MAX_ELEMENTS {
+				for elems[idx].first_child_idx != 0 && hops < len(elems) {
 					first_child := elems[idx].first_child_idx
 					last_child := elems[first_child].prev_sibling_idx
 					idx = right_to_left ? last_child : first_child
 					hops += 1
 				}
-				assert(hops < MAX_ELEMENTS, "cycle detected while descending tree")
-				return (hops == MAX_ELEMENTS) ? 0 : idx
+				assert(hops < len(elems), "cycle detected while descending tree")
+				return (hops == len(elems)) ? 0 : idx
 			}
 
 			if is_first_step {
@@ -507,7 +559,7 @@ Tree_Edge :: struct {
 
 @(private)
 find_ref_by_name :: proc(elements: UI_Elements, name: string) -> UI_Element_Ref {
-	for i in 1 ..< MAX_ELEMENTS {
+	for i in 1 ..< len(elements.elements) {
 		if elements.used[i] && elements.elements[i].name == name {
 			return make_element_ref(elements, i)
 		}
@@ -518,8 +570,10 @@ find_ref_by_name :: proc(elements: UI_Elements, name: string) -> UI_Element_Ref 
 }
 
 @(private)
-build_test_tree :: proc(elements: ^UI_Elements, names: []string, edges: []Tree_Edge) {
-	init_ui_elements(elements)
+build_test_tree :: proc(elements: ^UI_Elements, names: []string, edges: []Tree_Edge) -> (backing: []u8) {
+	cap := max(len(names), 16)
+	backing = make([]u8, elements_memory_size(cap), context.allocator)
+	init_ui_elements(elements, backing)
 
 	for name, i in names {
 		for prev in names[:i] {
@@ -534,6 +588,7 @@ build_test_tree :: proc(elements: ^UI_Elements, names: []string, edges: []Tree_E
 		child_ref := find_ref_by_name(elements^, edge.child)
 		attach_child(elements, parent_ref, child_ref)
 	}
+	return
 }
 
 @(private)
@@ -545,13 +600,12 @@ check_children :: proc(
 	expected: []string,
 	loc := #caller_location,
 ) {
-	elements := new(UI_Elements)
-	defer free(elements)
+	elements: UI_Elements
+	backing := build_test_tree(&elements, names, edges)
+	defer delete(backing)
 
-	build_test_tree(elements, names, edges)
-
-	target_ref := find_ref_by_name(elements^, target)
-	iter := make_child_element_iterator(elements, target_ref)
+	target_ref := find_ref_by_name(elements, target)
+	iter := make_child_element_iterator(&elements, target_ref)
 
 	for expected_name in expected {
 		child, ok := next_child_element(&iter)
@@ -559,8 +613,8 @@ check_children :: proc(
 			return
 		}
 
-		testing.expect_value(t, get_name(elements^, child), expected_name, loc = loc)
-		testing.expect_value(t, get_parent(elements^, child), target_ref, loc = loc)
+		testing.expect_value(t, get_name(elements, child), expected_name, loc = loc)
+		testing.expect_value(t, get_parent(elements, child), target_ref, loc = loc)
 	}
 
 	// Verify exhaustion stays false across repeated calls
@@ -582,13 +636,12 @@ check_tree_traversal :: proc(
 	skip_names: []string = nil,
 	loc := #caller_location,
 ) {
-	elements := new(UI_Elements)
-	defer free(elements)
+	elements: UI_Elements
+	backing := build_test_tree(&elements, names, edges)
+	defer delete(backing)
 
-	build_test_tree(elements, names, edges)
-
-	start_ref := find_ref_by_name(elements^, start)
-	iter := make_tree_iterator(elements, start_ref, order)
+	start_ref := find_ref_by_name(elements, start)
+	iter := make_tree_iterator(&elements, start_ref, order)
 
 	for expected_name in expected {
 		elem, ok := next_tree_element(&iter)
@@ -596,7 +649,7 @@ check_tree_traversal :: proc(
 			return
 		}
 
-		elem_name := get_name(elements^, elem)
+		elem_name := get_name(elements, elem)
 		testing.expect_value(t, elem_name, expected_name, loc = loc)
 
 		for skip_name in skip_names {
@@ -648,31 +701,30 @@ check_remove_children :: proc(
 	expected_children: []string,
 	loc := #caller_location,
 ) {
-	elements := new(UI_Elements)
-	defer free(elements)
-
-	build_test_tree(elements, names, edges)
+	elements: UI_Elements
+	backing := build_test_tree(&elements, names, edges)
+	defer delete(backing)
 
 	for name in to_remove {
-		ref := find_ref_by_name(elements^, name)
-		remove_element(elements, ref)
+		ref := find_ref_by_name(elements, name)
+		remove_element(&elements, ref)
 		testing.expect(
 			t,
-			!is_valid_ref(elements^, ref),
+			!is_valid_ref(elements, ref),
 			"removed ref should be invalid",
 			loc = loc,
 		)
 	}
 
-	target_ref := find_ref_by_name(elements^, target)
-	iter := make_child_element_iterator(elements, target_ref)
+	target_ref := find_ref_by_name(elements, target)
+	iter := make_child_element_iterator(&elements, target_ref)
 
 	for expected_name in expected_children {
 		child, ok := next_child_element(&iter)
 		if !testing.expect(t, ok, "child iterator ended early after remove", loc = loc) {
 			return
 		}
-		testing.expect_value(t, get_name(elements^, child), expected_name, loc = loc)
+		testing.expect_value(t, get_name(elements, child), expected_name, loc = loc)
 	}
 
 	child, ok := next_child_element(&iter)
@@ -1141,31 +1193,32 @@ test_tree_iterator_skip_children_subtree_and_bottom_up :: proc(t: ^testing.T) {
 
 @(test)
 test_elements_iterator_and_generation_reuse :: proc(t: ^testing.T) {
-	elements := new(UI_Elements)
-	defer free(elements)
-	init_ui_elements(elements)
+	backing := make([]u8, elements_memory_size(16), context.allocator)
+	defer delete(backing)
+	elements: UI_Elements
+	init_ui_elements(&elements, backing)
 
-	check_live_elements(t, elements, nil)
+	check_live_elements(t, &elements, nil)
 
-	a := add_element(elements, {}, {}, "a")
-	b := add_element(elements, {}, {}, "b")
-	c := add_element(elements, {}, {}, "c")
-	check_live_elements(t, elements, {"a", "b", "c"})
+	a := add_element(&elements, {}, {}, "a")
+	b := add_element(&elements, {}, {}, "b")
+	c := add_element(&elements, {}, {}, "c")
+	check_live_elements(t, &elements, {"a", "b", "c"})
 
-	remove_element(elements, b)
-	testing.expect(t, !is_valid_ref(elements^, b))
-	check_live_elements(t, elements, {"a", "c"})
+	remove_element(&elements, b)
+	testing.expect(t, !is_valid_ref(elements, b))
+	check_live_elements(t, &elements, {"a", "c"})
 
 	// Reusing b's freed slot must bump generation so old ref b stays invalid
-	d := add_element(elements, {}, {}, "d")
-	testing.expect(t, is_valid_ref(elements^, d))
-	testing.expect(t, !is_valid_ref(elements^, b))
-	check_live_elements(t, elements, {"a", "d", "c"})
+	d := add_element(&elements, {}, {}, "d")
+	testing.expect(t, is_valid_ref(elements, d))
+	testing.expect(t, !is_valid_ref(elements, b))
+	check_live_elements(t, &elements, {"a", "d", "c"})
 
-	remove_element(elements, a)
-	remove_element(elements, c)
-	remove_element(elements, d)
-	check_live_elements(t, elements, nil)
+	remove_element(&elements, a)
+	remove_element(&elements, c)
+	remove_element(&elements, d)
+	check_live_elements(t, &elements, nil)
 }
 
 @(test)
@@ -1201,31 +1254,73 @@ expect_key_lookup :: proc(
 
 @(test)
 test_find_element_by_key_lifecycle :: proc(t: ^testing.T) {
-	elements := new(UI_Elements)
-	defer free(elements)
-	init_ui_elements(elements)
+	backing := make([]u8, elements_memory_size(16), context.allocator)
+	defer delete(backing)
+	elements: UI_Elements
+	init_ui_elements(&elements, backing)
 
 	ka := ui_key_from_string("a")
 	kb := ui_key_from_string("b")
 
-	anon := add_element(elements, ui_key_null(), {}, "anon")
-	a := add_element(elements, ka, {}, "a")
-	b := add_element(elements, kb, {}, "b")
+	anon := add_element(&elements, ui_key_null(), {}, "anon")
+	a := add_element(&elements, ka, {}, "a")
+	b := add_element(&elements, kb, {}, "b")
 
-	expect_key_lookup(t, elements^, ui_key_null(), NIL_REF)
-	expect_key_lookup(t, elements^, ka, a)
-	expect_key_lookup(t, elements^, kb, b)
+	expect_key_lookup(t, elements, ui_key_null(), NIL_REF)
+	expect_key_lookup(t, elements, ka, a)
+	expect_key_lookup(t, elements, kb, b)
 
-	remove_element(elements, a)
-	expect_key_lookup(t, elements^, ka, NIL_REF)
-	expect_key_lookup(t, elements^, kb, b)
+	remove_element(&elements, a)
+	expect_key_lookup(t, elements, ka, NIL_REF)
+	expect_key_lookup(t, elements, kb, b)
 
 	// Re-adding ka reuses the freed slot with a bumped generation
-	a2 := add_element(elements, ka, {}, "a2")
+	a2 := add_element(&elements, ka, {}, "a2")
 	testing.expect(t, a2 != a)
-	expect_key_lookup(t, elements^, ka, a2)
+	expect_key_lookup(t, elements, ka, a2)
 
-	remove_element(elements, anon)
-	remove_element(elements, a2)
-	remove_element(elements, b)
+	remove_element(&elements, anon)
+	remove_element(&elements, a2)
+	remove_element(&elements, b)
+}
+
+@(test)
+test_elements_configurable_capacity_and_exhaustion :: proc(t: ^testing.T) {
+	// Verify non-power-of-two and small capacities grant exact usable slots and handle exhaustion,
+	// even when backing_mem starts at an unaligned byte offset.
+	for cap in ([?]int{1, 3, 10}) {
+		raw := make([]u8, elements_memory_size(cap) + 1, context.allocator)
+		defer delete(raw)
+		elements: UI_Elements
+		init_ui_elements(&elements, raw[1:])
+
+		first_ref: UI_Element_Ref
+		for i in 0 ..< cap {
+			k := UI_Key{hash = hash_u64(u64(i + 1))}
+			ref := add_element(&elements, k, {}, "")
+			if i == 0 {
+				first_ref = ref
+			}
+			testing.expect(t, ref != NIL_REF, "expected slot allocation within capacity")
+			expect_key_lookup(t, elements, k, ref)
+		}
+
+		// Pool is full -> next allocation returns NIL_REF.
+		testing.expect_value(t, add_element(&elements, {}, {}, ""), NIL_REF)
+
+		// Removing one slot allows one more allocation.
+		remove_element(&elements, first_ref)
+		testing.expect(t, add_element(&elements, UI_Key{hash = hash_u64(999)}, {}, "") != NIL_REF)
+		testing.expect_value(t, add_element(&elements, {}, {}, ""), NIL_REF)
+	}
+
+	// Verify an arbitrary fixed byte budget derives the maximum capacity that fits.
+	budget := make([]u8, 64 * mem.Kilobyte, context.allocator)
+	defer delete(budget)
+	elements: UI_Elements
+	init_ui_elements(&elements, budget)
+	derived_cap := len(elements.elements) - 1
+	testing.expect(t, derived_cap > 0)
+	testing.expect(t, elements_memory_size(derived_cap) <= len(budget))
+	testing.expect(t, elements_memory_size(derived_cap + 1) > len(budget))
 }

@@ -56,7 +56,7 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 	)
 
 	text_input_comm := ui.text_input(ctx, &data.buf, name = "text_input")
-	text_input_scroll_region := ui.get_scroll_region(ctx.elements^, text_input_comm.element_ref)
+	text_input_scroll_region := ui.get_scroll_region(ctx.elements, text_input_comm.element_ref)
 
 	ui.begin_container(
 		ctx,
@@ -73,7 +73,7 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 		make_info_str(
 			data.scroll_region_str_buf,
 			"text_input",
-			ui.get_size(ctx.elements^, text_input_comm.element_ref),
+			ui.get_size(ctx.elements, text_input_comm.element_ref),
 			text_input_scroll_region,
 		),
 		{bg = base.fill_color(60, 60, 60), align = {x = .Center}},
@@ -112,6 +112,7 @@ main :: proc() {
 	app_memory := app.App_Memory {
 		app_arena_mem       = make([]u8, 10 * mem.Megabyte, arena_allocator),
 		frame_arena_mem     = make([]u8, 100 * mem.Kilobyte, arena_allocator),
+		elements_mem        = make([]u8, ui.elements_memory_size(1024), arena_allocator),
 		draw_command_buffer = make([]ui.Draw_Command, 1024, arena_allocator),
 		text_cache_mem      = make([]u8, 1 * mem.Megabyte, arena_allocator),
 	}

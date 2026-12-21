@@ -204,7 +204,7 @@ close_element :: proc(ctx: ^Context) {
 	ref, ok := small_array.pop_back_safe(&ctx.element_ref_stack)
 	assert(ok)
 	if ok {
-		ctx.current_parent_ref = get_parent(ctx.elements^, ref)
+		ctx.current_parent_ref = get_parent(ctx.elements, ref)
 	}
 }
 
@@ -232,8 +232,8 @@ open_element :: proc(
 
 	element_ref: UI_Element_Ref
 	if key != ui_key_null() {
-		if cached_ref, found := find_element_by_key(ctx.elements^, key); found {
-			cached := get_element_ptr(ctx.elements, cached_ref)
+		if cached_ref, found := find_element_by_key(ctx.elements, key); found {
+			cached := get_element_ptr(&ctx.elements, cached_ref)
 			fmt.assertf(
 				ctx.frame_idx > cached.last_frame_idx,
 				"adding two elements with the same id / key on the same frame is not allowed: " +
@@ -247,12 +247,16 @@ open_element :: proc(
 	}
 
 	if element_ref == NIL_REF {
-		element_ref = add_element(ctx.elements, key, final_config, "")
+		element_ref = add_element(&ctx.elements, key, final_config, "")
 	}
 
-	assert(element_ref != NIL_REF)
+	fmt.assertf(
+		element_ref != NIL_REF,
+		"exceeded element capacity (%d), provide a larger elements_mem buffer to ui.init",
+		len(ctx.elements.elements) - 1,
+	)
 
-	elem := get_element_ptr(ctx.elements, element_ref)
+	elem := get_element_ptr(&ctx.elements, element_ref)
 
 	if name != "" {
 		alloc_err: mem.Allocator_Error
@@ -281,7 +285,7 @@ open_element :: proc(
 	}
 
 	if ctx.current_parent_ref != NIL_REF {
-		attach_child(ctx.elements, ctx.current_parent_ref, element_ref)
+		attach_child(&ctx.elements, ctx.current_parent_ref, element_ref)
 	}
 
 	if !small_array.push_back(&ctx.element_ref_stack, element_ref) {
@@ -290,7 +294,7 @@ open_element :: proc(
 
 	ctx.current_parent_ref = element_ref
 
-	elem.last_comm = build_comm(&ctx.interaction, ctx.elements, element_ref)
+	elem.last_comm = build_comm(&ctx.interaction, &ctx.elements, element_ref)
 
 	return element_ref
 }
@@ -304,7 +308,7 @@ begin_container :: proc(
 ) -> Comm {
 	key := ui_key(ctx, id, loc)
 	element_ref := open_element(ctx, key, style, name = name)
-	return get_last_comm(ctx.elements^, element_ref)
+	return get_last_comm(ctx.elements, element_ref)
 }
 
 end_container :: proc(ctx: ^Context) {
@@ -434,7 +438,7 @@ resolve_grow_sizes_for_children :: proc(
 	available := content.size[axis]
 	flow_children := 0
 
-	sharing_buf: [MAX_ELEMENTS]UI_Element_Ref = ---
+	sharing_buf := elements.grow_scratch
 	sharing_count := 0
 
 	iter := make_child_element_iterator(elements, ref)
@@ -555,9 +559,9 @@ text_cache_target :: proc(
 // wrapping in wrap_text.
 @(require_results)
 measure_text_sizes :: proc(ctx: ^Context, root_ref: UI_Element_Ref) -> mem.Allocator_Error {
-	iter := make_tree_iterator(ctx.elements, root_ref, .Pre_Order)
+	iter := make_tree_iterator(&ctx.elements, root_ref, .Pre_Order)
 	for ref in next_tree_element(&iter) {
-		elem := get_element_ptr(ctx.elements, ref)
+		elem := get_element_ptr(&ctx.elements, ref)
 
 		if .Text in elem.config.content_flags {
 			text := elem.config.content.text_data.text
@@ -602,19 +606,19 @@ measure_text_sizes :: proc(ctx: ^Context, root_ref: UI_Element_Ref) -> mem.Alloc
 
 @(require_results)
 wrap_text :: proc(ctx: ^Context, root_ref: UI_Element_Ref) -> mem.Allocator_Error {
-	iter := make_tree_iterator(ctx.elements, root_ref, .Pre_Order)
+	iter := make_tree_iterator(&ctx.elements, root_ref, .Pre_Order)
 	for ref in next_tree_element(&iter) {
-		elem := get_element_ptr(ctx.elements, ref)
+		elem := get_element_ptr(&ctx.elements, ref)
 
 		if .Text in elem.config.content_flags {
 			inset := content_inset(elem.config.layout)
 			text_wrap_mode := elem.config.layout.text_wrap_mode
 
 			sizing_x_kind := elem.config.layout.sizing.x.kind
-			parent_ref := get_parent(ctx.elements^, ref)
+			parent_ref := get_parent(ctx.elements, ref)
 
 			if parent_ref != NIL_REF && sizing_x_kind == .Fit && text_wrap_mode != .None {
-				parent_available := content_box(ctx.elements, parent_ref).size
+				parent_available := content_box(&ctx.elements, parent_ref).size
 				margin_sum_x := get_margin_sum_for_axis(elem.config.layout.margin, .X)
 				if parent_available.x < elem.size.x + margin_sum_x {
 					elem.size.x = clamp_to_sizing(
@@ -624,7 +628,7 @@ wrap_text :: proc(ctx: ^Context, root_ref: UI_Element_Ref) -> mem.Allocator_Erro
 				}
 			}
 
-			wrap_width := content_box(ctx.elements, ref).size.x
+			wrap_width := content_box(&ctx.elements, ref).size.x
 
 			// Stage 2: wrap shaped text (Stage 1 already ran in measure_text_sizes).
 			wrap_params := textpkg.Wrap_Params {
@@ -987,9 +991,9 @@ update_clip_rect :: proc(
 }
 
 update_layout_geometry :: proc(ctx: ^Context, root_ref: UI_Element_Ref) {
-	iter := make_tree_iterator(ctx.elements, root_ref, .Pre_Order)
+	iter := make_tree_iterator(&ctx.elements, root_ref, .Pre_Order)
 	for ref in next_tree_element(&iter) {
-		elem := get_element_ptr(ctx.elements, ref)
+		elem := get_element_ptr(&ctx.elements, ref)
 		base.animate_vec2(
 			&elem.scroll_region.offset,
 			elem.scroll_region.target_offset,
@@ -997,17 +1001,17 @@ update_layout_geometry :: proc(ctx: ^Context, root_ref: UI_Element_Ref) {
 			20.0,
 		)
 
-		update_scroll_region(ctx.elements, ref)
-		position_flow_children(ctx.elements, ref)
-		position_anchored_children(ctx.elements, ref)
-		update_clip_rect(ctx.elements, ref, ctx.window_size)
+		update_scroll_region(&ctx.elements, ref)
+		position_flow_children(&ctx.elements, ref)
+		position_anchored_children(&ctx.elements, ref)
+		update_clip_rect(&ctx.elements, ref, ctx.window_size)
 	}
 }
 
 // Helper to get an element ref by key.
 @(require_results)
 get_element_by_key :: proc(ctx: ^Context, key: UI_Key) -> (UI_Element_Ref, bool) {
-	return find_element_by_key(ctx.elements^, key)
+	return find_element_by_key(ctx.elements, key)
 }
 
 // Helper to print all the elements in the hierarchy

@@ -13,9 +13,9 @@ Test_Environment :: struct {
 	ctx:                   Context,
 	input:                 base.Input,
 	text_measurement:      textpkg.Text_Measurement,
-	persistent_allocator:  mem.Allocator,
 	frame_arena:           virtual.Arena,
 	frame_arena_allocator: mem.Allocator,
+	elements_mem:          []u8,
 	draw_command_buffer:   []Draw_Command,
 	text_cache_mem:        []u8,
 }
@@ -23,6 +23,8 @@ Test_Environment :: struct {
 setup_test_environment :: proc(
 	window_size: [2]i32,
 	text_cache_size := 80 * mem.Kilobyte,
+	max_elements := 256,
+	draw_command_cap := 1024,
 ) -> ^Test_Environment {
 	env := new(Test_Environment)
 
@@ -30,22 +32,21 @@ setup_test_environment :: proc(
 	env.text_measurement = textpkg.mock_text_measurement
 
 	// Setup arenas and allocators
-	env.persistent_allocator = context.allocator
-
 	env.frame_arena = virtual.Arena{}
 	frame_arena_alloc_err := virtual.arena_init_static(&env.frame_arena)
 	assert(frame_arena_alloc_err == .None)
 	env.frame_arena_allocator = virtual.arena_allocator(&env.frame_arena)
 
-	env.draw_command_buffer = make([]Draw_Command, 1024, context.allocator)
+	env.elements_mem = make([]u8, elements_memory_size(max_elements), context.allocator)
+	env.draw_command_buffer = make([]Draw_Command, draw_command_cap, context.allocator)
 	env.text_cache_mem = make([]u8, text_cache_size, context.allocator)
 
 	init(
 		&env.ctx,
 		&env.input,
 		&env.text_measurement,
-		env.persistent_allocator,
 		env.frame_arena_allocator,
+		env.elements_mem,
 		env.draw_command_buffer,
 		env.text_cache_mem,
 		window_size,
@@ -56,8 +57,8 @@ setup_test_environment :: proc(
 }
 
 cleanup_test_environment :: proc(env: ^Test_Environment) {
-	deinit(&env.ctx)
 	virtual.arena_destroy(&env.frame_arena)
+	delete(env.elements_mem)
 	delete(env.draw_command_buffer)
 	delete(env.text_cache_mem)
 	free(env)
@@ -105,7 +106,7 @@ check_layout :: proc(
 	build_spec(&env.ctx, spec)
 	end(&env.ctx)
 
-	child_count := count_children(env.ctx.elements, env.ctx.root_element_ref)
+	child_count := count_children(&env.ctx.elements, env.ctx.root_element_ref)
 	if testing.expectf(
 		t,
 		child_count == 1,
@@ -113,8 +114,8 @@ check_layout :: proc(
 		child_count,
 		loc = loc,
 	) {
-		first_child := get_first_child(env.ctx.elements^, env.ctx.root_element_ref)
-		expect_layout(t, env.ctx.elements, first_child, expected, loc = loc)
+		first_child := get_first_child(env.ctx.elements, env.ctx.root_element_ref)
+		expect_layout(t, &env.ctx.elements, first_child, expected, loc = loc)
 	}
 }
 

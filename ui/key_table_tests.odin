@@ -9,9 +9,13 @@ Test_Entry :: struct {
 }
 
 @(private = "file")
+MAX_TEST_TABLE_CAP :: 8
+
+@(private = "file")
 @(require_results)
-build_test_table :: proc($N: int, initial: []Test_Entry) -> Key_Table(N) {
-	table: Key_Table(N)
+build_test_table :: proc(backing: []Key_Table_Entry, initial: []Test_Entry) -> Key_Table {
+	table: Key_Table
+	init_key_table(&table, backing)
 	for entry in initial {
 		err := key_table_insert(&table, ui_key_from_string(entry.id), entry.slot)
 		assert(err == .None)
@@ -22,7 +26,7 @@ build_test_table :: proc($N: int, initial: []Test_Entry) -> Key_Table(N) {
 @(private = "file")
 check_table :: proc(
 	t: ^testing.T,
-	table: Key_Table($N),
+	table: Key_Table,
 	expected: []Test_Entry,
 	loc := #caller_location,
 ) {
@@ -59,20 +63,22 @@ check_table :: proc(
 @(private = "file")
 check_insert :: proc(
 	t: ^testing.T,
-	$N: int,
+	n: int,
 	initial: []Test_Entry,
 	entry: Test_Entry,
 	expected_err: Key_Table_Error,
 	expected: []Test_Entry,
 	loc := #caller_location,
 ) {
-	table := build_test_table(N, initial)
+	backing: [MAX_TEST_TABLE_CAP]Key_Table_Entry
+	assert(n <= len(backing))
+	table := build_test_table(backing[:n], initial)
 	err := key_table_insert(&table, ui_key_from_string(entry.id), entry.slot)
 	testing.expectf(
 		t,
 		err == expected_err,
-		"N=%d, inserting %q -> %v: expected error %v, got %v",
-		N,
+		"n=%d, inserting %q -> %v: expected error %v, got %v",
+		n,
 		entry.id,
 		entry.slot,
 		expected_err,
@@ -86,21 +92,23 @@ check_insert :: proc(
 @(private = "file")
 check_find :: proc(
 	t: ^testing.T,
-	$N: int,
+	n: int,
 	initial: []Test_Entry,
 	id: string,
 	expected_slot: int,
 	expected_found: bool,
 	loc := #caller_location,
 ) {
-	table := build_test_table(N, initial)
+	backing: [MAX_TEST_TABLE_CAP]Key_Table_Entry
+	assert(n <= len(backing))
+	table := build_test_table(backing[:n], initial)
 	key := ui_key_null() if id == "" else ui_key_from_string(id)
 	slot, found := key_table_find(table, key)
 	testing.expectf(
 		t,
 		slot == expected_slot && found == expected_found,
-		"N=%d, finding %q: expected (%v, %v), got (%v, %v)",
-		N,
+		"n=%d, finding %q: expected (%v, %v), got (%v, %v)",
+		n,
 		id,
 		expected_slot,
 		expected_found,
@@ -114,21 +122,23 @@ check_find :: proc(
 @(private = "file")
 check_remove :: proc(
 	t: ^testing.T,
-	$N: int,
+	n: int,
 	initial: []Test_Entry,
 	id: string,
 	expected_removed: bool,
 	expected: []Test_Entry,
 	loc := #caller_location,
 ) {
-	table := build_test_table(N, initial)
+	backing: [MAX_TEST_TABLE_CAP]Key_Table_Entry
+	assert(n <= len(backing))
+	table := build_test_table(backing[:n], initial)
 	key := ui_key_null() if id == "" else ui_key_from_string(id)
 	removed := key_table_remove(&table, key)
 	testing.expectf(
 		t,
 		removed == expected_removed,
-		"N=%d, removing %q: expected %v, got %v",
-		N,
+		"n=%d, removing %q: expected %v, got %v",
+		n,
 		id,
 		expected_removed,
 		removed,
@@ -139,8 +149,8 @@ check_remove :: proc(
 	testing.expectf(
 		t,
 		!found && slot == 0,
-		"N=%d, %q should not be found after remove, got (%v, %v)",
-		N,
+		"n=%d, %q should not be found after remove, got (%v, %v)",
+		n,
 		id,
 		slot,
 		found,
@@ -224,7 +234,9 @@ test_key_table_remove :: proc(t: ^testing.T) {
 
 @(test)
 test_key_table_reinsert :: proc(t: ^testing.T) {
-	table: Key_Table(8)
+	backing: [8]Key_Table_Entry
+	table: Key_Table
+	init_key_table(&table, backing[:])
 	key := ui_key_from_string("reused")
 
 	testing.expect_value(t, key_table_insert(&table, key, 1), Key_Table_Error.None)
@@ -238,7 +250,9 @@ test_key_table_reinsert :: proc(t: ^testing.T) {
 
 @(test)
 test_key_table_churn :: proc(t: ^testing.T) {
-	table: Key_Table(8)
+	backing: [8]Key_Table_Entry
+	table: Key_Table
+	init_key_table(&table, backing[:])
 
 	// Keep one anchor key alive while churning 8 rounds x 4 keys through a size-8 table.
 	anchor := ui_key_from_string("anchor")

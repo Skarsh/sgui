@@ -88,7 +88,7 @@ Command_Shape :: struct {
 
 draw_element :: proc(ctx: ^Context, ref: UI_Element_Ref) {
 	draw_state := &ctx.draw_state
-	elem := get_element_ptr(ctx.elements, ref)
+	elem := get_element_ptr(&ctx.elements, ref)
 
 	draw_state.current_clip_rect = elem.clip_rect
 
@@ -132,7 +132,7 @@ draw_element :: proc(ctx: ^Context, ref: UI_Element_Ref) {
 		}
 	}
 
-	rect := element_rect(ctx.elements, ref)
+	rect := element_rect(&ctx.elements, ref)
 
 	if base.fill_is_visible(final_bg_fill) {
 		draw_rect(draw_state, rect, final_bg_fill, elem.config.layout.border_radius, z_index = 0)
@@ -154,7 +154,7 @@ draw_element :: proc(ctx: ^Context, ref: UI_Element_Ref) {
 
 	if .Text in content_flags {
 		text_layout := elem.text_layout_cache_entry.layout
-		start_pos := text_origin(ctx.elements, ref, text_layout)
+		start_pos := text_origin(&ctx.elements, ref, text_layout)
 		selection := elem.text_state.selection
 
 		is_focused := elem.key != ui_key_null() && ctx.interaction.focused_id == elem.key
@@ -234,20 +234,20 @@ draw_all_elements :: proc(ctx: ^Context, root_ref: UI_Element_Ref) {
 	}
 
 	// Each element takes at most 3 steps: pushed by parent, entered, and exited.
-	MAX_STEPS :: 3 * MAX_ELEMENTS
+	max_steps := 3 * len(ctx.elements.elements)
 
 	stack: small_array.Small_Array(ELEMENT_STACK_SIZE, Draw_Frame)
 	push_ok := small_array.push_back(&stack, Draw_Frame{ref = root_ref})
 	assert(push_ok)
 
 	steps := 0
-	for small_array.len(stack) > 0 && steps < MAX_STEPS {
+	for small_array.len(stack) > 0 && steps < max_steps {
 		top := small_array.get_ptr(&stack, small_array.len(stack) - 1)
 
 		if !top.entered {
 			// Enter: draw content before any children
 			top.entered = true
-			top.child_iter = make_child_element_iterator(ctx.elements, top.ref)
+			top.child_iter = make_child_element_iterator(&ctx.elements, top.ref)
 			draw_element(ctx, top.ref)
 		} else if child_ref, has_child := next_child_element(&top.child_iter); has_child {
 			// Descend: push next child; we'll return to `top` once that subtree exits.
@@ -260,14 +260,14 @@ draw_all_elements :: proc(ctx: ^Context, root_ref: UI_Element_Ref) {
 
 			// Draw the border after children so it sits over them, while staying at
 			// z_index = 0 so later siblings (like popups) still cover it.
-			elem := get_element_ptr(ctx.elements, frame.ref)
+			elem := get_element_ptr(&ctx.elements, frame.ref)
 			border := elem.config.layout.border
 			border_sum := border.left + border.right + border.top + border.bottom
 			if border_sum > EPSILON && base.fill_is_visible(elem.config.border_fill) {
 				ctx.draw_state.current_clip_rect = elem.clip_rect
 				draw_rect(
 					&ctx.draw_state,
-					element_rect(ctx.elements, frame.ref),
+					element_rect(&ctx.elements, frame.ref),
 					base.TRANSPARENT,
 					elem.config.layout.border_radius,
 					border,
@@ -286,7 +286,7 @@ draw_all_elements :: proc(ctx: ^Context, root_ref: UI_Element_Ref) {
 				}
 				draw_rect(
 					&ctx.draw_state,
-					element_rect(ctx.elements, frame.ref),
+					element_rect(&ctx.elements, frame.ref),
 					base.TRANSPARENT,
 					focus_radius,
 					Border{2, 2, 2, 2},
@@ -297,7 +297,7 @@ draw_all_elements :: proc(ctx: ^Context, root_ref: UI_Element_Ref) {
 		}
 		steps += 1
 	}
-	assert(steps < MAX_STEPS, "iteration bound exceeded in draw_all_elements")
+	assert(steps < max_steps, "iteration bound exceeded in draw_all_elements")
 }
 
 draw_rect :: proc(

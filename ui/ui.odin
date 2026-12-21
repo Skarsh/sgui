@@ -48,27 +48,26 @@ reset_epoch_arena_if_needed :: proc(ea: ^Epoch_Arena) {
 }
 
 Context :: struct {
-	persistent_allocator: mem.Allocator,
-	frame_allocator:      mem.Allocator,
-	font_stack:           small_array.Small_Array(STYLE_STACK_SIZE, int),
-	text_color_stack:     small_array.Small_Array(STYLE_STACK_SIZE, base.Fill),
-	theme:                Theme,
+	frame_allocator:    mem.Allocator,
+	font_stack:         small_array.Small_Array(STYLE_STACK_SIZE, int),
+	text_color_stack:   small_array.Small_Array(STYLE_STACK_SIZE, base.Fill),
+	theme:              Theme,
 	// Id stack for making unique keys
-	id_stack:             small_array.Small_Array(ID_STACK_SIZE, u64),
-	draw_state:           Draw_State,
-	interaction:          Interaction,
-	frame_idx:            u64,
-	total_ns:             u64,
-	dt_ns:                u64,
-	dt:                   f32,
-	text_system:          textpkg.Text_System,
-	text_shape_cache:     Epoch_Arena,
-	text_wrap_cache:      Epoch_Arena,
-	window_size:          [2]i32,
-	elements:             ^UI_Elements,
-	current_parent_ref:   UI_Element_Ref,
-	root_element_ref:     UI_Element_Ref,
-	element_ref_stack:    small_array.Small_Array(ELEMENT_STACK_SIZE, UI_Element_Ref),
+	id_stack:           small_array.Small_Array(ID_STACK_SIZE, u64),
+	draw_state:         Draw_State,
+	interaction:        Interaction,
+	frame_idx:          u64,
+	total_ns:           u64,
+	dt_ns:              u64,
+	dt:                 f32,
+	text_system:        textpkg.Text_System,
+	text_shape_cache:   Epoch_Arena,
+	text_wrap_cache:    Epoch_Arena,
+	window_size:        [2]i32,
+	elements:           UI_Elements,
+	current_parent_ref: UI_Element_Ref,
+	root_element_ref:   UI_Element_Ref,
+	element_ref_stack:  small_array.Small_Array(ELEMENT_STACK_SIZE, UI_Element_Ref),
 }
 
 Content_Flag :: enum {
@@ -94,8 +93,8 @@ init :: proc(
 	ctx: ^Context,
 	input: ^base.Input,
 	text_measurement: ^textpkg.Text_Measurement,
-	persistent_allocator: mem.Allocator,
 	frame_allocator: mem.Allocator,
+	elements_mem: []u8,
 	draw_command_buffer: []Draw_Command,
 	text_cache_mem: []u8,
 	screen_size: [2]i32,
@@ -106,16 +105,11 @@ init :: proc(
 	ctx.interaction = Interaction {
 		input = input,
 	}
-	ctx.persistent_allocator = persistent_allocator
 	ctx.frame_allocator = frame_allocator
 	ctx.window_size = screen_size
 	ctx.theme = default_theme()
 
-	// TODO(Thomas): Not sure if allocating LAOTs array using persistent allocator is the best
-	// option, might be to have usage code specify the max number of elements, then pass in a
-	// statically allocated array.
-	ctx.elements = new(UI_Elements, persistent_allocator)
-	init_ui_elements(ctx.elements)
+	init_ui_elements(&ctx.elements, elements_mem)
 
 	textpkg.init_text_system(&ctx.text_system, text_measurement^, font_configs)
 
@@ -130,12 +124,6 @@ init :: proc(
 
 window_resize :: proc(ctx: ^Context, window_size: base.Vector2i32) {
 	ctx.window_size = window_size
-}
-
-deinit :: proc(ctx: ^Context) {
-	// TODO(Thomas): The elements should probably be statically allocated and provided by the user
-	// so this is just temporary while refactoring to LAOTs is being done.
-	free(ctx.elements, ctx.persistent_allocator)
 }
 
 begin :: proc(ctx: ^Context) {
@@ -160,7 +148,7 @@ begin :: proc(ctx: ^Context) {
 		process_interaction(ctx)
 	}
 
-	clear_hierarchy(ctx.elements)
+	clear_hierarchy(&ctx.elements)
 	ctx.root_element_ref = NIL_REF
 	small_array.clear(&ctx.id_stack)
 
@@ -201,7 +189,7 @@ end :: proc(ctx: ^Context) {
 	)
 	if open_count > 1 {
 		top_ref := small_array.get(ctx.element_ref_stack, open_count - 1)
-		top_elem := get_element_ptr(ctx.elements, top_ref)
+		top_elem := get_element_ptr(&ctx.elements, top_ref)
 		fmt.assertf(
 			false,
 			"expected only the root element to be open at the end of the frame, got %v open (top: %q)",
@@ -225,27 +213,27 @@ end :: proc(ctx: ^Context) {
 	assert(measure_text_alloc_err == .None)
 
 	// Measure intrinsic widths
-	measure_intrinsic_size_for_axis(ctx.elements, ctx.root_element_ref, .X)
+	measure_intrinsic_size_for_axis(&ctx.elements, ctx.root_element_ref, .X)
 
 	// Resolve dependent widths
-	resolve_dependent_sizes_for_axis(ctx.elements, ctx.root_element_ref, .X)
+	resolve_dependent_sizes_for_axis(&ctx.elements, ctx.root_element_ref, .X)
 
 	// Wrap text
 	wrap_text_alloc_err := wrap_text(ctx, ctx.root_element_ref)
 	assert(wrap_text_alloc_err == .None)
 
 	// Measure intrinsic heights
-	measure_intrinsic_size_for_axis(ctx.elements, ctx.root_element_ref, .Y)
+	measure_intrinsic_size_for_axis(&ctx.elements, ctx.root_element_ref, .Y)
 
 	// Resolve dependent heights
-	resolve_dependent_sizes_for_axis(ctx.elements, ctx.root_element_ref, .Y)
+	resolve_dependent_sizes_for_axis(&ctx.elements, ctx.root_element_ref, .Y)
 
 	update_layout_geometry(ctx, ctx.root_element_ref)
 
 	draw_all_elements(ctx, ctx.root_element_ref)
 
 	prune_stale_interaction(ctx)
-	prune_dead_elements(ctx.elements, ctx.frame_idx)
+	prune_dead_elements(&ctx.elements, ctx.frame_idx)
 }
 
 // Prunes dead elements from the pool.

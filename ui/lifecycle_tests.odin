@@ -43,11 +43,11 @@ test_fixed_sizing_updates_cached_element :: proc(t: ^testing.T) {
 	end(ctx)
 
 	// Verify Frame 1
-	if count_children(ctx.elements, ctx.root_element_ref) != 1 {
+	if count_children(&ctx.elements, ctx.root_element_ref) != 1 {
 		testing.fail_now(t, "Frame 1: Element 'resizable_box' not found")
 	}
-	elem_f1 := get_first_child(ctx.elements^, ctx.root_element_ref)
-	testing.expect_value(t, get_size(ctx.elements^, elem_f1).y, 100)
+	elem_f1 := get_first_child(ctx.elements, ctx.root_element_ref)
+	testing.expect_value(t, get_size(ctx.elements, elem_f1).y, 100)
 
 	// --- Frame 2: Update Configuration ---
 	data.element_height = 50
@@ -57,11 +57,11 @@ test_fixed_sizing_updates_cached_element :: proc(t: ^testing.T) {
 	end(ctx)
 
 	// Verify Frame 2
-	if count_children(ctx.elements, ctx.root_element_ref) != 1 {
+	if count_children(&ctx.elements, ctx.root_element_ref) != 1 {
 		testing.fail_now(t, "Frame 2: Element 'resizable_box' not found")
 	}
-	elem_f2 := get_first_child(ctx.elements^, ctx.root_element_ref)
-	size_y := get_size(ctx.elements^, elem_f2).y
+	elem_f2 := get_first_child(ctx.elements, ctx.root_element_ref)
+	size_y := get_size(ctx.elements, elem_f2).y
 
 	if !base.approx_equal(size_y, 50, EPSILON) {
 		testing.fail_now(
@@ -132,19 +132,19 @@ test_capabilities :: proc(t: ^testing.T) {
 	close_element(ctx)
 	end(ctx)
 
-	if count_children(ctx.elements, ctx.root_element_ref) != 3 {
+	if count_children(&ctx.elements, ctx.root_element_ref) != 3 {
 		testing.fail_now(t, "expected three elements under root")
 	}
 
-	iter := make_child_element_iterator(ctx.elements, ctx.root_element_ref)
+	iter := make_child_element_iterator(&ctx.elements, ctx.root_element_ref)
 	child_0, ok_0 := next_child_element(&iter)
 	child_1, ok_1 := next_child_element(&iter)
 	child_2, ok_2 := next_child_element(&iter)
 	assert(ok_0 && ok_1 && ok_2)
 
-	check_capability_flags(t, ctx.elements^, child_0, {.Focusable})
-	check_capability_flags(t, ctx.elements^, child_1, Capability_Flags{})
-	check_capability_flags(t, ctx.elements^, child_2, {.Focusable, .Clickable})
+	check_capability_flags(t, ctx.elements, child_0, {.Focusable})
+	check_capability_flags(t, ctx.elements, child_1, Capability_Flags{})
+	check_capability_flags(t, ctx.elements, child_2, {.Focusable, .Clickable})
 }
 
 @(test)
@@ -181,27 +181,27 @@ test_typography_stacks_inheritance_and_override :: proc(t: ^testing.T) {
 	pop_font(ctx)
 	end(ctx)
 
-	iter := make_child_element_iterator(ctx.elements, ctx.root_element_ref)
+	iter := make_child_element_iterator(&ctx.elements, ctx.root_element_ref)
 	c0, _ := next_child_element(&iter)
 	c1, _ := next_child_element(&iter)
 	c2, _ := next_child_element(&iter)
 	c3, _ := next_child_element(&iter)
 	c4, _ := next_child_element(&iter)
 
-	testing.expect_value(t, get_config(ctx.elements^, c0).layout.font_id, 0)
-	testing.expect_value(t, get_config(ctx.elements^, c0).text_fill, ctx.theme.text.text_color)
+	testing.expect_value(t, get_config(ctx.elements, c0).layout.font_id, 0)
+	testing.expect_value(t, get_config(ctx.elements, c0).text_fill, ctx.theme.text.text_color)
 
-	testing.expect_value(t, get_config(ctx.elements^, c1).layout.font_id, 2)
-	testing.expect_value(t, get_config(ctx.elements^, c1).text_fill, outer_color)
+	testing.expect_value(t, get_config(ctx.elements, c1).layout.font_id, 2)
+	testing.expect_value(t, get_config(ctx.elements, c1).text_fill, outer_color)
 
-	testing.expect_value(t, get_config(ctx.elements^, c2).layout.font_id, 5)
-	testing.expect_value(t, get_config(ctx.elements^, c2).text_fill, inner_color)
+	testing.expect_value(t, get_config(ctx.elements, c2).layout.font_id, 5)
+	testing.expect_value(t, get_config(ctx.elements, c2).text_fill, inner_color)
 
-	testing.expect_value(t, get_config(ctx.elements^, c3).layout.font_id, 9)
-	testing.expect_value(t, get_config(ctx.elements^, c3).text_fill, override_color)
+	testing.expect_value(t, get_config(ctx.elements, c3).layout.font_id, 9)
+	testing.expect_value(t, get_config(ctx.elements, c3).text_fill, override_color)
 
-	testing.expect_value(t, get_config(ctx.elements^, c4).layout.font_id, 2)
-	testing.expect_value(t, get_config(ctx.elements^, c4).text_fill, outer_color)
+	testing.expect_value(t, get_config(ctx.elements, c4).layout.font_id, 2)
+	testing.expect_value(t, get_config(ctx.elements, c4).text_fill, outer_color)
 }
 
 @(test)
@@ -223,27 +223,27 @@ test_scroll_implies_clip_and_allows_override :: proc(t: ^testing.T) {
 	text(ctx, "hello", {capabilities = Capability_Flags{}}, name = "text_cleared_caps")
 	end(ctx)
 
-	iter := make_child_element_iterator(ctx.elements, ctx.root_element_ref)
+	iter := make_child_element_iterator(&ctx.elements, ctx.root_element_ref)
 	c0, _ := next_child_element(&iter)
 	c1, _ := next_child_element(&iter)
 	c2, _ := next_child_element(&iter)
 	c3, _ := next_child_element(&iter)
 	c4, _ := next_child_element(&iter)
 
-	testing.expect_value(t, get_config(ctx.elements^, c0).scroll, Axis_Set{})
-	testing.expect_value(t, get_config(ctx.elements^, c0).clip, Axis_Set{})
+	testing.expect_value(t, get_config(ctx.elements, c0).scroll, Axis_Set{})
+	testing.expect_value(t, get_config(ctx.elements, c0).clip, Axis_Set{})
 
-	testing.expect_value(t, get_config(ctx.elements^, c1).scroll, Axis_Set{.Y})
-	testing.expect_value(t, get_config(ctx.elements^, c1).clip, Axis_Set{.X, .Y})
+	testing.expect_value(t, get_config(ctx.elements, c1).scroll, Axis_Set{.Y})
+	testing.expect_value(t, get_config(ctx.elements, c1).clip, Axis_Set{.X, .Y})
 
-	testing.expect_value(t, get_config(ctx.elements^, c2).scroll, Axis_Set{.Y})
-	testing.expect_value(t, get_config(ctx.elements^, c2).clip, Axis_Set{.Y})
+	testing.expect_value(t, get_config(ctx.elements, c2).scroll, Axis_Set{.Y})
+	testing.expect_value(t, get_config(ctx.elements, c2).clip, Axis_Set{.Y})
 
-	testing.expect_value(t, get_config(ctx.elements^, c3).scroll, Axis_Set{.Y})
-	testing.expect_value(t, get_config(ctx.elements^, c3).clip, Axis_Set{})
+	testing.expect_value(t, get_config(ctx.elements, c3).scroll, Axis_Set{.Y})
+	testing.expect_value(t, get_config(ctx.elements, c3).clip, Axis_Set{})
 
-	testing.expect_value(t, get_config(ctx.elements^, c4).content_flags, Content_Flags{.Text})
-	testing.expect_value(t, get_config(ctx.elements^, c4).capability_flags, Capability_Flags{})
+	testing.expect_value(t, get_config(ctx.elements, c4).content_flags, Content_Flags{.Text})
+	testing.expect_value(t, get_config(ctx.elements, c4).capability_flags, Capability_Flags{})
 }
 
 @(test)
@@ -275,18 +275,18 @@ test_style_unions_and_partial_align_override :: proc(t: ^testing.T) {
 	close_element(ctx)
 	end(ctx)
 
-	iter := make_child_element_iterator(ctx.elements, ctx.root_element_ref)
+	iter := make_child_element_iterator(&ctx.elements, ctx.root_element_ref)
 	c0, _ := next_child_element(&iter)
 	c1, _ := next_child_element(&iter)
 
-	cfg0 := get_config(ctx.elements^, c0)
+	cfg0 := get_config(ctx.elements, c0)
 	testing.expect_value(t, cfg0.layout.sizing[base.Axis2.X], fixed(100))
 	testing.expect_value(t, cfg0.layout.padding, Padding{10, 10, 10, 10})
 	testing.expect_value(t, cfg0.layout.border_radius, base.Vec4{8, 8, 8, 8})
 	testing.expect_value(t, cfg0.layout.text_alignment_x, base.Alignment_X.Center)
 	testing.expect_value(t, cfg0.layout.text_alignment_y, base.Alignment_Y.Center)
 
-	cfg1 := get_config(ctx.elements^, c1)
+	cfg1 := get_config(ctx.elements, c1)
 	testing.expect_value(t, cfg1.layout.sizing[base.Axis2.X], fixed(0))
 	testing.expect_value(
 		t,
@@ -390,8 +390,8 @@ check_text_cache :: proc(
 		text(ctx, frame.content, frame.style, name = "item")
 		end(ctx)
 
-		child := get_first_child(ctx.elements^, ctx.root_element_ref)
-		actual_size := get_size(ctx.elements^, child)
+		child := get_first_child(ctx.elements, ctx.root_element_ref)
+		actual_size := get_size(ctx.elements, child)
 		testing.expectf(
 			t,
 			actual_size == frame.expected_size,
@@ -469,29 +469,60 @@ test_text_cache_epoch_reset_and_recovery :: proc(t: ^testing.T) {
 }
 
 @(test)
-test_zero_persistent_allocations_after_init :: proc(t: ^testing.T) {
+test_zero_heap_allocations_during_frames :: proc(t: ^testing.T) {
 	test_env := setup_test_environment(DEFAULT_TESTING_WINDOW_SIZE)
 	defer cleanup_test_environment(test_env)
 	ctx := &test_env.ctx
 
 	track: mem.Tracking_Allocator
-	mem.tracking_allocator_init(&track, ctx.persistent_allocator)
+	mem.tracking_allocator_init(&track, context.allocator)
 	defer mem.tracking_allocator_destroy(&track)
-	orig_persistent := ctx.persistent_allocator
-	ctx.persistent_allocator = mem.tracking_allocator(&track)
-	defer ctx.persistent_allocator = orig_persistent
 
-	for frame in 0 ..< 4 {
-		begin(ctx)
-		begin_container(ctx, {direction = .Column}, name = "panel")
-		push_id(ctx, frame)
-		text(ctx, "hello world", {width = 80, text_wrap = .Wrap}, name = "dynamic_text")
-		button(ctx, "click", name = "dynamic_btn")
-		pop_id(ctx)
-		spacer(ctx, name = "gap")
-		end_container(ctx)
-		end(ctx)
+	{
+		context.allocator = mem.tracking_allocator(&track)
+		for frame in 0 ..< 4 {
+			begin(ctx)
+			begin_container(ctx, {direction = .Column}, name = "panel")
+			push_id(ctx, frame)
+			text(ctx, "hello world", {width = 80, text_wrap = .Wrap}, name = "dynamic_text")
+			button(ctx, "click", name = "dynamic_btn")
+			pop_id(ctx)
+			spacer(ctx, name = "gap")
+			end_container(ctx)
+			end(ctx)
+		}
 	}
 
 	testing.expect_value(t, track.total_allocation_count, i64(0))
+}
+
+@(test)
+test_large_element_count_and_grow_layout :: proc(t: ^testing.T) {
+	ITEM_COUNT :: 1500
+	env := setup_test_environment(
+		{3000, 100},
+		max_elements = 2000,
+		draw_command_cap = 4096,
+	)
+	defer cleanup_test_environment(env)
+	ctx := &env.ctx
+
+	begin(ctx)
+	begin_container(ctx, {width = 3000, height = 100, direction = .Row}, id = "row")
+	for i in 0 ..< ITEM_COUNT {
+		push_id(ctx, i)
+		container(ctx, {width = grow(), height = 50, bg = base.fill_color(200, 200, 200)})
+		pop_id(ctx)
+	}
+	end_container(ctx)
+	end(ctx)
+
+	row_ref, found := get_element_by_key(ctx, ui_key_from_string("row"))
+	testing.expect(t, found)
+	testing.expect_value(t, count_children(&ctx.elements, row_ref), ITEM_COUNT)
+
+	// Each of the 1500 Grow children should share 3000px equally (2px each).
+	first_item := get_first_child(ctx.elements, row_ref)
+	testing.expect(t, base.approx_equal(get_size(ctx.elements, first_item).x, 2.0, EPSILON))
+	testing.expect_value(t, len(draw_commands(ctx)), ITEM_COUNT)
 }

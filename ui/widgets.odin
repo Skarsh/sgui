@@ -23,9 +23,9 @@ text :: proc(
 ) {
 	key := ui_key(ctx, id, loc)
 	ref := open_element(ctx, key, style, ctx.theme.text, name = name)
-	element_equip_text(ctx.elements, ref, text)
+	element_equip_text(&ctx.elements, ref, text)
 
-	elem := get_element_ptr(ctx.elements, ref)
+	elem := get_element_ptr(&ctx.elements, ref)
 	if .Selectable in elem.config.capability_flags {
 		// TODO(Thomas): Think about whether changing the capabilities
 		// like a side-effect here is good, or if we just assert / log instead?
@@ -47,9 +47,9 @@ button :: proc(
 ) -> Comm {
 	key := ui_key(ctx, id, loc)
 	ref := open_element(ctx, key, style, ctx.theme.button, name = name)
-	element_equip_text(ctx.elements, ref, text)
+	element_equip_text(&ctx.elements, ref, text)
 
-	elem := get_element_ptr(ctx.elements, ref)
+	elem := get_element_ptr(&ctx.elements, ref)
 	apply_keyboard_activation(ctx, elem)
 
 	close_element(ctx)
@@ -156,8 +156,8 @@ slider_impl :: proc(
 	root_ref := open_element(ctx, ui_key(ctx, id, loc), style.root, root_defaults, name = name)
 	track_ref := open_element(ctx, ui_key_null(), style.track, track_defaults)
 
-	root := get_element_ptr(ctx.elements, root_ref)
-	track := get_element_ptr(ctx.elements, track_ref)
+	root := get_element_ptr(&ctx.elements, root_ref)
+	track := get_element_ptr(&ctx.elements, track_ref)
 
 	// 2. Compute track travel bounds and update value from mouse or keyboard input.
 	inset := content_inset(track.config.layout)
@@ -226,7 +226,7 @@ slider_impl :: proc(
 	thumb_defaults.align = {.Center, .Top} if is_vert else {.Left, .Center}
 
 	thumb_ref := open_element(ctx, ui_key_null(), style.thumb, thumb_defaults)
-	thumb := get_element_ptr(ctx.elements, thumb_ref)
+	thumb := get_element_ptr(&ctx.elements, thumb_ref)
 	thumb.last_comm.held = root.last_comm.held
 	thumb.config.layout.relative_position[axis] = start_space + thumb_offset
 
@@ -249,7 +249,7 @@ scrollbar :: proc(
 	comm := Comm{}
 
 	if target != NIL_REF {
-		target_elem := get_element_ptr(ctx.elements, target)
+		target_elem := get_element_ptr(&ctx.elements, target)
 		scroll := &target_elem.scroll_region
 
 		if scroll.max_offset[axis] > 1.0 + EPSILON && scroll.content_size[axis] > EPSILON {
@@ -354,7 +354,7 @@ text_input :: proc(
 ) -> Comm {
 	key := ui_key(ctx, id, loc)
 	ref := open_element(ctx, key, style, ctx.theme.text_input, name = name)
-	elem := get_element_ptr(ctx.elements, ref)
+	elem := get_element_ptr(&ctx.elements, ref)
 
 	state := &elem.text_state
 	textpkg.text_edit_set_buffer(state, buffer)
@@ -368,7 +368,7 @@ text_input :: proc(
 	assert(text_alloc_err == .None)
 
 	// TODO(Thomas): Styling should be flexible
-	element_equip_text(ctx.elements, ref, text_view)
+	element_equip_text(&ctx.elements, ref, text_view)
 
 	elem.last_comm.text = text_view
 	close_element(ctx)
@@ -390,7 +390,7 @@ checkbox :: proc(
 ) -> Comm {
 	key := ui_key(ctx, id, loc)
 	ref := open_element(ctx, key, style, ctx.theme.checkbox, name = name)
-	elem := get_element_ptr(ctx.elements, ref)
+	elem := get_element_ptr(&ctx.elements, ref)
 
 	apply_keyboard_activation(ctx, elem)
 	if elem.last_comm.clicked {
@@ -399,7 +399,7 @@ checkbox :: proc(
 	}
 
 	if checked^ {
-		element_equip_shape(ctx.elements, ref, shape_data)
+		element_equip_shape(&ctx.elements, ref, shape_data)
 	}
 
 	close_element(ctx)
@@ -416,8 +416,8 @@ image :: proc(
 ) -> Comm {
 	key := ui_key(ctx, id, loc)
 	ref := open_element(ctx, key, style, ctx.theme.image, name = name)
-	element_equip_image(ctx.elements, ref, texture_id)
+	element_equip_image(&ctx.elements, ref, texture_id)
 	close_element(ctx)
 
-	return get_last_comm(ctx.elements^, ref)
+	return get_last_comm(ctx.elements, ref)
 }

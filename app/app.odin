@@ -30,6 +30,7 @@ App :: struct {
 App_Memory :: struct {
 	app_arena_mem:       []u8,
 	frame_arena_mem:     []u8,
+	elements_mem:        []u8,
 	draw_command_buffer: []ui.Draw_Command,
 	text_cache_mem:      []u8,
 }
@@ -46,6 +47,11 @@ App_Config :: struct {
 }
 
 init :: proc(app_config: App_Config) -> (^App, bool) {
+
+	if len(app_config.memory.elements_mem) < ui.elements_memory_size(1) {
+		log.error("Elements memory is too small to hold even 1 UI element")
+		return nil, false
+	}
 
 	if len(app_config.memory.draw_command_buffer) == 0 {
 		log.error("Draw command buffer cannot be empty")
@@ -83,6 +89,9 @@ init :: proc(app_config: App_Config) -> (^App, bool) {
 	if !app_arena_ok {
 		return nil, false
 	}
+	defer if !success {
+		free_all(app_allocator)
+	}
 
 	frame_allocator, frame_arena_ok := init_arena(
 		&app.frame_arena,
@@ -91,6 +100,9 @@ init :: proc(app_config: App_Config) -> (^App, bool) {
 	)
 	if !frame_arena_ok {
 		return nil, false
+	}
+	defer if !success {
+		free_all(frame_allocator)
 	}
 
 	if atlas_err := font.init_atlas(
@@ -101,8 +113,6 @@ init :: proc(app_config: App_Config) -> (^App, bool) {
 		frame_allocator,
 	); atlas_err != .None {
 		log.errorf("Failed to initialize font atlas: %v", atlas_err)
-		free_all(frame_allocator)
-		free_all(app_allocator)
 		return nil, false
 	}
 	app.text_measurement = font.text_measurement()
@@ -128,7 +138,6 @@ init :: proc(app_config: App_Config) -> (^App, bool) {
 	assert(scratch_free_err == .None)
 
 	if !backend_init_ok {
-		free_all(app_allocator)
 		return nil, false
 	}
 
@@ -136,8 +145,8 @@ init :: proc(app_config: App_Config) -> (^App, bool) {
 		&app.ui_ctx,
 		&app.input,
 		&app.text_measurement,
-		app.persistent_allocator,
 		frame_allocator,
+		app_config.memory.elements_mem,
 		app_config.memory.draw_command_buffer,
 		app_config.memory.text_cache_mem,
 		app_config.window_size,
@@ -150,7 +159,6 @@ init :: proc(app_config: App_Config) -> (^App, bool) {
 }
 
 deinit :: proc(app: ^App) {
-	ui.deinit(&app.ui_ctx)
 	backend.deinit(&app.backend_ctx)
 	free_all(virtual.arena_allocator(&app.app_arena))
 	free(app, app.persistent_allocator)
