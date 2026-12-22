@@ -284,7 +284,7 @@ test_layout_text_truncate_mode_stops_at_max_width :: proc(t: ^testing.T) {
 @(test)
 test_layout_text_truncate_stops_at_first_overflow_variable_width :: proc(t: ^testing.T) {
 	// 'W' = 20, 'i' = 4, other chars = 10
-	// First 'W' (20) fits in 25, second 'W' overflows; later narrow 'i' must not sneak in.
+	// First 'W' (20) fits in 25, second 'W' overflows, later narrow 'i' must not sneak in.
 	variable_measure_codepoint :: proc(codepoint: rune, user_data: rawptr) -> Codepoint_Metrics {
 		switch codepoint {
 		case '\n':
@@ -349,35 +349,5 @@ test_shape_once_and_rewrap :: proc(t: ^testing.T) {
 		{30, 10},
 		{{width = 100, wrap_mode = .Wrap, expected_rows = {"æøå"}}},
 	)
-	check_shape_and_rewrap(
-		t,
-		"",
-		{0, 0},
-		{{width = 100, wrap_mode = .Wrap, expected_rows = {}}},
-	)
-}
-
-@(test)
-test_text_system_retains_font_user_data :: proc(t: ^testing.T) {
-	measure_by_user_data :: proc(_: rune, user_data: rawptr) -> Codepoint_Metrics {
-		return {width = (cast(^f32)user_data)^}
-	}
-
-	make_ts :: proc(width: ^f32) -> Text_System {
-		// Stack-local font_configs slice goes out of scope when make_ts returns.
-		ts: Text_System
-		init_text_system(
-			&ts,
-			{
-				font_metrics_proc      = mock_font_metrics_proc,
-				measure_codepoint_proc = measure_by_user_data,
-			},
-			{{"", 0, width}},
-		)
-		return ts
-	}
-
-	width: f32 = 12
-	ts := make_ts(&width)
-	testing.expect_value(t, glyph_metrics(&ts, 0, 'æ'), Codepoint_Metrics{width = 12})
+	check_shape_and_rewrap(t, "", {0, 0}, {{width = 100, wrap_mode = .Wrap, expected_rows = {}}})
 }

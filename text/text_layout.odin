@@ -200,9 +200,10 @@ shaping :: proc(
 @(require_results)
 is_linebreak_candidate :: proc(r: rune) -> (kind: Linebreak_Kind, ok: bool) {
 	if unicode.is_white_space(r) {
-		return .Word, true
+		kind = .Word
+		ok = true
 	}
-	return {}, false
+	return
 }
 
 @(private = "file")
@@ -222,10 +223,7 @@ count_linebreak_candidates :: proc(glyphs: []Glyph) -> (count: int) {
 // could / should happen before shaping, where we produce the Glyphs.
 // Using glyph here now just makes it easy to have a pipeline setup
 // that can replace the old text setup
-find_linebreak_candidates :: proc(
-	glyphs: []Glyph,
-	linebreak_candidates: []Linebreak_Candidate,
-) {
+find_linebreak_candidates :: proc(glyphs: []Glyph, linebreak_candidates: []Linebreak_Candidate) {
 	idx := 0
 	for glyph, glyph_idx in glyphs {
 		if kind, ok := is_linebreak_candidate(glyph.codepoint); ok {
@@ -518,7 +516,11 @@ shape_text :: proc(
 	candidate_count := count_linebreak_candidates(glyphs)
 	linebreak_candidates: []Linebreak_Candidate
 	if candidate_count > 0 {
-		linebreak_candidates = non_zero_make([]Linebreak_Candidate, candidate_count, allocator) or_return
+		linebreak_candidates = non_zero_make(
+			[]Linebreak_Candidate,
+			candidate_count,
+			allocator,
+		) or_return
 	}
 	find_linebreak_candidates(glyphs, linebreak_candidates)
 
@@ -552,7 +554,11 @@ wrap_shaped_text :: proc(
 		if len(shaped.glyphs) <= STACK_ROWS {
 			rows_scratch = stack_rows[:len(shaped.glyphs)]
 		} else {
-			rows_scratch = non_zero_make([]Positioned_Row, len(shaped.glyphs), scratch_allocator) or_return
+			rows_scratch = non_zero_make(
+				[]Positioned_Row,
+				len(shaped.glyphs),
+				scratch_allocator,
+			) or_return
 		}
 		row_count := layout_rows(
 			shaped.paragraphs,
@@ -602,7 +608,12 @@ layout_text :: proc(
 		alignment_x     = params.alignment_x,
 		wrap_mode       = params.wrap_mode,
 	}
-	layout, alloc_err = wrap_shaped_text(shaped, wrap_params, persistent_allocator, frame_allocator)
+	layout, alloc_err = wrap_shaped_text(
+		shaped,
+		wrap_params,
+		persistent_allocator,
+		frame_allocator,
+	)
 	return
 }
 
