@@ -26,7 +26,11 @@ test_text_input_scrolls_horizontally_to_keep_caret_in_view :: proc(t: ^testing.T
 
 	storage: [64]u8
 	buf := textpkg.make_fixed_text_buffer(storage[:], "012345678901234")
-	input_style := Style{width = 100, height = 20, padding = 0}
+	input_style := Style {
+		width   = 100,
+		height  = 20,
+		padding = 0,
+	}
 
 	run_frame :: proc(ctx: ^Context, buf: ^textpkg.Text_Buffer, style: Style) {
 		begin(ctx)
@@ -43,8 +47,14 @@ test_text_input_scrolls_horizontally_to_keep_caret_in_view :: proc(t: ^testing.T
 
 	// Frame 2: click to focus and press End -> caret moves to 150px,
 	// viewport scrolls right by 50px so text draws at x = -50.
-	_ = base.apply_input_event(&env.input, base.Mouse_Button_Event{x = 5, y = 5, button = .Left, down = true})
-	_ = base.apply_input_event(&env.input, base.Mouse_Button_Event{x = 5, y = 5, button = .Left, down = false})
+	_ = base.apply_input_event(
+		&env.input,
+		base.Mouse_Button_Event{x = 5, y = 5, button = .Left, down = true},
+	)
+	_ = base.apply_input_event(
+		&env.input,
+		base.Mouse_Button_Event{x = 5, y = 5, button = .Left, down = false},
+	)
 	_ = base.apply_input_event(&env.input, base.Keyboard_Event{key = .End, down = true})
 	run_frame(ctx, &buf, input_style)
 	x1, ok1 := first_text_draw_x(ctx)
@@ -75,7 +85,10 @@ collect_rect_commands :: proc(ctx: ^Context, buf: []Command_Rect) -> []Command_R
 
 @(private = "file")
 send_mouse_button :: proc(input: ^base.Input, x, y: i32, down: bool) {
-	_ = base.apply_input_event(input, base.Mouse_Button_Event{x = x, y = y, button = .Left, down = down})
+	_ = base.apply_input_event(
+		input,
+		base.Mouse_Button_Event{x = x, y = y, button = .Left, down = down},
+	)
 }
 
 @(private = "file")
@@ -91,7 +104,10 @@ send_key_event :: proc(
 	mod: base.Keymod_Set = {},
 	repeat: bool = false,
 ) {
-	_ = base.apply_input_event(input, base.Keyboard_Event{key = key, mod = mod, down = down, repeat = repeat})
+	_ = base.apply_input_event(
+		input,
+		base.Keyboard_Event{key = key, mod = mod, down = down, repeat = repeat},
+	)
 }
 
 @(private = "file")
@@ -126,9 +142,9 @@ test_slider_fill_tracks_thumb_center_and_hides_at_zero :: proc(t: ^testing.T) {
 	fill_bg := base.fill_color(60, 140, 230)
 	thumb_bg := base.fill_color(240, 240, 240)
 	style := Slider_Style {
-		root  = {width = 200},
+		root = {width = 200},
 		track = {height = 8, bg = track_bg, radius = 4},
-		fill  = {bg = fill_bg},
+		fill = {bg = fill_bg},
 		thumb = {width = 20, height = 20, bg = thumb_bg, radius = 10},
 	}
 
@@ -172,7 +188,7 @@ test_slider_hitbox_accepts_clicks_above_thin_track_and_on_fill :: proc(t: ^testi
 	ctx := &env.ctx
 
 	style := Slider_Style {
-		root  = {width = 200},
+		root = {width = 200},
 		track = {height = 8},
 		thumb = {width = 20, height = 20},
 	}
@@ -205,7 +221,7 @@ test_slider_vertical_fill_and_transparent_fill_opt_out :: proc(t: ^testing.T) {
 	buf: [8]Command_Rect
 	val: f32 = 25
 	vert_style := Slider_Style {
-		root  = {height = 200},
+		root = {height = 200},
 		track = {width = 8},
 		thumb = {width = 20, height = 20},
 	}
@@ -227,7 +243,12 @@ test_slider_vertical_fill_and_transparent_fill_opt_out :: proc(t: ^testing.T) {
 	run_slider_frame(
 		ctx,
 		&val,
-		{root = {width = 200}, track = {height = 20}, fill = {bg = base.TRANSPARENT}, thumb = {width = 20, height = 20}},
+		{
+			root = {width = 200},
+			track = {height = 20},
+			fill = {bg = base.TRANSPARENT},
+			thumb = {width = 20, height = 20},
+		},
 		id = "no_fill",
 	)
 	testing.expect_value(t, len(collect_rect_commands(ctx, buf[:])), 2)
@@ -249,7 +270,12 @@ test_null_key_child_does_not_steal_click_from_keyed_parent :: proc(t: ^testing.T
 		_ = open_element(
 			ctx,
 			ui_key_null(),
-			{width = 100, height = 40, bg = base.fill_color(80, 80, 80), capabilities = Capability_Flags{.Clickable, .Hot_Animation}},
+			{
+				width = 100,
+				height = 40,
+				bg = base.fill_color(80, 80, 80),
+				capabilities = Capability_Flags{.Clickable, .Hot_Animation},
+			},
 		)
 		close_element(ctx)
 		end_container(ctx)
@@ -260,7 +286,11 @@ test_null_key_child_does_not_steal_click_from_keyed_parent :: proc(t: ^testing.T
 
 	_ = run_frame(ctx)
 	send_mouse_button(&env.input, 50, 20, true)
-	testing.expect(t, run_frame(ctx).held, "expected keyed parent to receive press through null-key child")
+	testing.expect(
+		t,
+		run_frame(ctx).held,
+		"expected keyed parent to receive press through null-key child",
+	)
 }
 
 @(test)
@@ -297,7 +327,7 @@ test_slider_step_quantization :: proc(t: ^testing.T) {
 	ctx := &env.ctx
 
 	style := Slider_Style {
-		root  = {width = 200},
+		root = {width = 200},
 		track = {height = 8},
 		thumb = {width = 20, height = 20},
 	}
@@ -329,7 +359,7 @@ test_slider_thumb_grab_preserves_offset_without_jumping :: proc(t: ^testing.T) {
 
 	// 300px root with 100px wide thumb (like a scrollbar) -> travel_len = 200.
 	style := Slider_Style {
-		root  = {width = 300},
+		root = {width = 300},
 		track = {height = 20},
 		thumb = {width = 100, height = 20},
 	}
@@ -382,7 +412,16 @@ test_tab_focus_cycling_focus_ring_and_keyboard_controls :: proc(t: ^testing.T) {
 		begin_container(ctx, {direction = .Column, gap = 8})
 		btn := button(ctx, "Go", id = "btn")
 		cb := checkbox(ctx, &s.checked, Shape_Data{}, id = "cb")
-		sld := slider(ctx, &s.slider_val, 0, 100, .X, style = {root = {width = 200}}, step = 5, id = "sld")
+		sld := slider(
+			ctx,
+			&s.slider_val,
+			0,
+			100,
+			.X,
+			style = {root = {width = 200}},
+			step = 5,
+			id = "sld",
+		)
 		txt := text_input(ctx, &s.text_buf, {width = 120, height = 24}, id = "txt")
 		end_container(ctx)
 		end(ctx)
@@ -436,13 +475,13 @@ test_tab_focus_cycling_focus_ring_and_keyboard_controls :: proc(t: ^testing.T) {
 		expected: f32,
 	}
 	slider_steps := [?]Slider_Key_Step {
-		{.Right, {},               false, 55},
-		{.Right, {},               true,  60},
+		{.Right, {}, false, 55},
+		{.Right, {}, true, 60},
 		{.Right, base.KMOD_LSHIFT, false, 100},
-		{.Left,  {},               false, 95},
-		{.Left,  {},               true,  90},
-		{.Home,  {},               false, 0},
-		{.End,   {},               false, 100},
+		{.Left, {}, false, 95},
+		{.Left, {}, true, 90},
+		{.Home, {}, false, 0},
+		{.End, {}, false, 100},
 	}
 	for s in slider_steps {
 		send_key_event(&env.input, s.key, true, s.mod, s.repeat)
@@ -503,18 +542,18 @@ test_button_keyboard_press_feedback_and_cancel :: proc(t: ^testing.T) {
 	}
 	steps := [?]Step {
 		// Tab focuses button A.
-		{.Tab,    true,  false, {active = true}, {}},
-		// Space down holds A with click_color; repeat does not click; release clicks.
-		{.Space,  true,  false, {active = true, held = true}, {}},
-		{.Space,  true,  true,  {active = true, held = true}, {}},
-		{.Space,  false, false, {active = true, clicked = true}, {}},
+		{.Tab, true, false, {active = true}, {}},
+		// Space down holds A with click_color, repeat does not click, release clicks.
+		{.Space, true, false, {active = true, held = true}, {}},
+		{.Space, true, true, {active = true, held = true}, {}},
+		{.Space, false, false, {active = true, clicked = true}, {}},
 		// Tabbing away while holding Space cancels the click.
-		{.Space,  true,  false, {active = true, held = true}, {}},
-		{.Tab,    true,  false, {}, {active = true}},
-		{.Space,  false, false, {}, {active = true}},
-		// Return clicks and holds on press; repeat does not re-fire; release clears held.
-		{.Return, true,  false, {}, {active = true, held = true, clicked = true}},
-		{.Return, true,  true,  {}, {active = true, held = true}},
+		{.Space, true, false, {active = true, held = true}, {}},
+		{.Tab, true, false, {}, {active = true}},
+		{.Space, false, false, {}, {active = true}},
+		// Return clicks and holds on press, repeat does not re-fire, release clears held.
+		{.Return, true, false, {}, {active = true, held = true, clicked = true}},
+		{.Return, true, true, {}, {active = true, held = true}},
 		{.Return, false, false, {}, {active = true}},
 	}
 
@@ -526,8 +565,22 @@ test_button_keyboard_press_feedback_and_cancel :: proc(t: ^testing.T) {
 
 		actual_a := Btn_State{a.active, a.held, a.clicked}
 		actual_b := Btn_State{b.active, b.held, b.clicked}
-		testing.expectf(t, actual_a == step.a, "step %d button A: expected %v, got %v", i, step.a, actual_a)
-		testing.expectf(t, actual_b == step.b, "step %d button B: expected %v, got %v", i, step.b, actual_b)
+		testing.expectf(
+			t,
+			actual_a == step.a,
+			"step %d button A: expected %v, got %v",
+			i,
+			step.a,
+			actual_a,
+		)
+		testing.expectf(
+			t,
+			actual_b == step.b,
+			"step %d button B: expected %v, got %v",
+			i,
+			step.b,
+			actual_b,
+		)
 
 		if step.a.held {
 			rects := collect_rect_commands(ctx, buf[:])

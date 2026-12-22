@@ -72,19 +72,11 @@ wants_text_input :: proc(ctx: ^Context) -> bool {
 
 @(private = "file")
 @(require_results)
-find_live_element :: proc(
-	ctx: ^Context,
-	key: UI_Key,
-) -> (
-	ref: UI_Element_Ref,
-	elem: ^UI_Element,
-	ok: bool,
-) {
+find_live_element_ref :: proc(ctx: ^Context, key: UI_Key) -> (ref: UI_Element_Ref, ok: bool) {
 	if found_ref, found := find_element_by_key(ctx.elements, key); found {
 		candidate := get_element_ptr(&ctx.elements, found_ref)
 		if candidate.last_frame_idx == ctx.frame_idx {
 			ref = found_ref
-			elem = candidate
 			ok = true
 		}
 	}
@@ -98,7 +90,8 @@ update_keyboard_capture :: proc(ctx: ^Context) {
 	is_editable := false
 	is_selectable_text := false
 
-	if _, focused, ok := find_live_element(ctx, interaction.focused_id); ok {
+	if focused_ref, ok := find_live_element_ref(ctx, interaction.focused_id); ok {
+		focused := get_element_ptr(&ctx.elements, focused_ref)
 		if .Selectable in focused.config.capability_flags {
 			switch _ in focused.text_state.variant {
 			case textpkg.Text_Edit_State:
@@ -123,14 +116,14 @@ prune_stale_interaction :: proc(ctx: ^Context) {
 	interaction := &ctx.interaction
 
 	for btn in TRACKED_MOUSE_BUTTONS {
-		if _, _, ok := find_live_element(ctx, interaction.pressed_ids[btn]); !ok {
+		if _, ok := find_live_element_ref(ctx, interaction.pressed_ids[btn]); !ok {
 			interaction.pressed_ids[btn] = {}
 		}
 	}
-	if _, _, ok := find_live_element(ctx, interaction.hot_id); !ok {
+	if _, ok := find_live_element_ref(ctx, interaction.hot_id); !ok {
 		interaction.hot_id = {}
 	}
-	if _, _, ok := find_live_element(ctx, interaction.last_click_id); !ok {
+	if _, ok := find_live_element_ref(ctx, interaction.last_click_id); !ok {
 		interaction.last_click_id = {}
 	}
 
@@ -502,7 +495,8 @@ process_interaction :: proc(ctx: ^Context) {
 	}
 
 	// Step 4: Dispatch mouse and keyboard input to focused selectable text.
-	if focused_ref, focused, ok := find_live_element(ctx, interaction.focused_id); ok {
+	if focused_ref, ok := find_live_element_ref(ctx, interaction.focused_id); ok {
+		focused := get_element_ptr(elements, focused_ref)
 		if .Selectable in focused.config.capability_flags && focused.text_state.variant != nil {
 			textpkg.text_state_clamp_selection(&focused.text_state)
 			dispatch_mouse_to_focused(ctx, focused_ref)
@@ -573,7 +567,9 @@ build_comm :: proc(
 	ref: UI_Element_Ref,
 ) -> Comm {
 	elem := get_element_ptr(elements, ref)
-	comm := Comm{element_ref = ref}
+	comm := Comm {
+		element_ref = ref,
+	}
 
 	// Interaction ids use the null key to mean "nothing", so null-key elements
 	// never match any interaction state.
