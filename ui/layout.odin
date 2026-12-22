@@ -201,10 +201,14 @@ calculate_element_size_for_axis :: proc(
 }
 
 close_element :: proc(ctx: ^Context) {
-	ref, ok := small_array.pop_back_safe(&ctx.element_ref_stack)
+	_, ok := small_array.pop_back_safe(&ctx.element_ref_stack)
 	assert(ok)
-	if ok {
-		ctx.current_parent_ref = get_parent(ctx.elements, ref)
+
+	count := small_array.len(ctx.element_ref_stack)
+	if count > 0 {
+		ctx.current_parent_ref = small_array.get(ctx.element_ref_stack, count - 1)
+	} else {
+		ctx.current_parent_ref = NIL_REF
 	}
 }
 
