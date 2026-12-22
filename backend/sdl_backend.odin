@@ -7,10 +7,12 @@ import sdl "vendor:sdl2"
 
 import "../base"
 
+@(require_results)
 sdl_get_perf_counter :: proc() -> u64 {
 	return sdl.GetPerformanceCounter()
 }
 
+@(require_results)
 sdl_get_perf_freq :: proc() -> u64 {
 	return sdl.GetPerformanceFrequency()
 }
