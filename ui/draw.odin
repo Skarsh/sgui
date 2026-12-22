@@ -203,7 +203,10 @@ draw_element :: proc(ctx: ^Context, ref: UI_Element_Ref) {
 			// This works, but maybe there is a cleaner solution, something
 			// like paragraphs always producing one row, even if it's empty??
 			if len(text_layout.rows) == 0 {
-				caret_height = textpkg.font_line_height(&ctx.text_system, elem.config.layout.font_id)
+				caret_height = textpkg.font_line_height(
+					&ctx.text_system,
+					elem.config.layout.font_id,
+				)
 				caret_pos.y -= caret_height / 2
 			}
 
@@ -250,7 +253,7 @@ draw_all_elements :: proc(ctx: ^Context, root_ref: UI_Element_Ref) {
 			top.child_iter = make_child_element_iterator(&ctx.elements, top.ref)
 			draw_element(ctx, top.ref)
 		} else if child_ref, has_child := next_child_element(&top.child_iter); has_child {
-			// Descend: push next child; we'll return to `top` once that subtree exits.
+			// Descend: push next child, we'll return to `top` once that subtree exits.
 			child_push_ok := small_array.push_back(&stack, Draw_Frame{ref = child_ref})
 			assert(child_push_ok, "tree depth exceeded ELEMENT_STACK_SIZE in draw_all_elements")
 		} else {

@@ -25,7 +25,6 @@ Text_Layout_Cache_Entry :: struct {
 	shape_epoch:  u64,
 	shape_params: Shape_Params,
 	shaped:       textpkg.Shaped_Text,
-
 	wrap_epoch:   u64,
 	wrap_params:  textpkg.Wrap_Params,
 	// layout.glyphs is a non-owning view into shaped.glyphs.

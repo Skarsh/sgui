@@ -78,7 +78,12 @@ test_apply_input_event_mouse :: proc(t: ^testing.T) {
 	check_input(
 		t,
 		{Mouse_Button_Event{30, 40, .Left, true}, Mouse_Button_Event{35, 45, .Left, false}},
-		{mouse_pos = {35, 45}, mouse_delta = {5, 5}, mouse_pressed = {.Left}, mouse_released = {.Left}},
+		{
+			mouse_pos = {35, 45},
+			mouse_delta = {5, 5},
+			mouse_pressed = {.Left},
+			mouse_released = {.Left},
+		},
 	)
 
 	// Scroll accumulates
@@ -114,11 +119,12 @@ test_apply_input_event_keyboard :: proc(t: ^testing.T) {
 @(test)
 test_clear_input_resets_per_frame_state :: proc(t: ^testing.T) {
 	input: Input
-	for event in ([]Event {
+	events := []Event {
 		Keyboard_Event{key = .Backspace, down = true, repeat = true},
 		Mouse_Motion_Event{100, 100},
 		Mouse_Motion_Event{115, 90},
-	}) {
+	}
+	for event in events {
 		_ = apply_input_event(&input, event)
 	}
 	testing.expect(t, !is_key_pressed(input, .Backspace))
@@ -127,10 +133,15 @@ test_clear_input_resets_per_frame_state :: proc(t: ^testing.T) {
 	expect_input(
 		t,
 		&input,
-		{mouse_pos = {115, 90}, mouse_delta = {15, -10}, key_down = {.Backspace}, key_repeated = {.Backspace}},
+		{
+			mouse_pos = {115, 90},
+			mouse_delta = {15, -10},
+			key_down = {.Backspace},
+			key_repeated = {.Backspace},
+		},
 	)
 
-	// Per-frame flags and mouse_delta clear; held state and mouse_pos survive.
+	// Per-frame flags and mouse_delta clear, held state and mouse_pos survive.
 	clear_input(&input)
 	testing.expect(t, !is_key_pressed_or_repeated(input, .Backspace))
 	expect_input(t, &input, {mouse_pos = {115, 90}, key_down = {.Backspace}})

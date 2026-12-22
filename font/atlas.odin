@@ -171,7 +171,7 @@ deinit_atlas :: proc(atlas: ^Atlas, allocator := context.allocator) {
 @(require_results)
 text_measurement :: proc() -> textpkg.Text_Measurement {
 	return textpkg.Text_Measurement {
-		font_metrics_proc      = stb_font_metrics,
+		font_metrics_proc = stb_font_metrics,
 		measure_codepoint_proc = stb_measure_codepoint,
 	}
 }
@@ -235,7 +235,7 @@ pack_fonts :: proc(
 		}
 	}
 
-	// Every rect fit; rasterization cannot fail.
+	// Every rect fit, rasterization cannot fail.
 	offset = 0
 	for &desc, i in atlas.font_descs {
 		render_ok := stbtt.PackFontRangesRenderIntoRects(
@@ -293,7 +293,14 @@ get_glyph_quad :: proc(
 ) {
 	assert(font_id >= 0 && font_id < len(atlas.font_descs), "font_id is out of range")
 	desc := &atlas.font_descs[font_id]
-	return packed_glyph_quad(&desc.packed_chars[0], atlas.bitmap.width, atlas.bitmap.height, codepoint, x, y)
+	return packed_glyph_quad(
+		&desc.packed_chars[0],
+		atlas.bitmap.width,
+		atlas.bitmap.height,
+		codepoint,
+		x,
+		y,
+	)
 }
 
 // Creates an iterator that yields positioned Glyph_Quads for a Command_Text's
@@ -310,13 +317,13 @@ make_glyph_iterator :: proc(
 	desc := &atlas.font_descs[font_id]
 	return Glyph_Iterator {
 		packed_chars = &desc.packed_chars[0],
-		atlas_width  = atlas.bitmap.width,
+		atlas_width = atlas.bitmap.width,
 		atlas_height = atlas.bitmap.height,
-		glyphs       = glyphs,
-		index        = 0,
-		x            = x,
-		y            = y + desc.font_metrics.ascent,
-		tab_width    = base.calculate_tab_width(desc.font_metrics.space_width),
+		glyphs = glyphs,
+		index = 0,
+		x = x,
+		y = y + desc.font_metrics.ascent,
+		tab_width = base.calculate_tab_width(desc.font_metrics.space_width),
 	}
 }
 

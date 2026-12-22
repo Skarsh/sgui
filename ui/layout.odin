@@ -267,7 +267,7 @@ open_element :: proc(
 	}
 
 	// Reset animations if this element was absent on the previous frame
-	// (check before updating last_frame_idx; using + 1 avoids u64 underflow at frame 0)
+	// (check before updating last_frame_idx, using + 1 avoids u64 underflow at frame 0)
 	was_absent := elem.last_frame_idx + 1 < ctx.frame_idx
 	if was_absent {
 		elem.hot = 0

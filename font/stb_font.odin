@@ -67,9 +67,9 @@ compute_font_metrics :: proc(font_info: ^stbtt.fontinfo, font_size: f32) -> Font
 	stbtt.GetCodepointHMetrics(font_info, ' ', &space_advance, nil)
 
 	return Font_Metrics {
-		ascent      = f32(ascent) * scale,
-		descent     = f32(descent) * scale,
-		line_gap    = f32(line_gap) * scale,
+		ascent = f32(ascent) * scale,
+		descent = f32(descent) * scale,
+		line_gap = f32(line_gap) * scale,
 		space_width = f32(space_advance) * scale,
 	}
 }
@@ -79,8 +79,8 @@ stb_font_metrics :: proc(user_data: rawptr) -> textpkg.Font_Metrics {
 	desc := cast(^Font_Desc)user_data
 	m := desc.font_metrics
 	return textpkg.Font_Metrics {
-		ascent      = m.ascent,
-		descent     = m.descent,
+		ascent = m.ascent,
+		descent = m.descent,
 		line_height = m.ascent - m.descent + m.line_gap,
 	}
 }
@@ -92,7 +92,7 @@ stb_measure_codepoint :: proc(codepoint: rune, user_data: rawptr) -> textpkg.Cod
 
 	switch codepoint {
 	case '\n':
-		// Newline has no visual width; the renderer skips it.
+	// Newline has no visual width, the renderer skips it.
 	case '\t':
 		// Tab width comes from ' ', matching the renderer.
 		metrics.width = base.calculate_tab_width(desc.font_metrics.space_width)
@@ -100,7 +100,10 @@ stb_measure_codepoint :: proc(codepoint: rune, user_data: rawptr) -> textpkg.Cod
 		// Look up the same packed glyph (or '?' fallback) that get_glyph_quad renders.
 		pc_idx, _ := packed_char_index(codepoint)
 		pc := desc.packed_chars[pc_idx]
-		metrics = {width = pc.xadvance, left_bearing = pc.xoff}
+		metrics = {
+			width        = pc.xadvance,
+			left_bearing = pc.xoff,
+		}
 	}
 
 	return metrics

@@ -276,7 +276,7 @@ test_grow_cross_axis_accounts_for_child_margins :: proc(t: ^testing.T) {
 
 @(test)
 test_fit_cross_axis_accounts_for_child_margins :: proc(t: ^testing.T) {
-	// The Fit parent fits the child plus its margins; the child keeps its own height.
+	// The Fit parent fits the child plus its margins, the child keeps its own height.
 	check_layout(
 		t,
 		Element_Spec {

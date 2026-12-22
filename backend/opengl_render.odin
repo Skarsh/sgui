@@ -350,7 +350,7 @@ opengl_render_end :: proc(render_data: ^OpenGL_Render_Data, command_queue: []ui.
 	resolution := base.Vec2{f32(render_data.window_size.x), f32(render_data.window_size.y)}
 	shader_set_vec2(render_data.shader, "u_resolution", &resolution)
 
-	// Bind the font atlas once per frame (Texture_0 is dedicated to the font atlas;
+	// Bind the font atlas once per frame (Texture_0 is dedicated to the font atlas
 	// image textures use Texture_1).
 	opengl_active_texture(.Texture_0)
 	opengl_bind_texture(render_data.font_texture.id)
