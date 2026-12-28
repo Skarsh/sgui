@@ -220,6 +220,7 @@ open_element :: proc(
 	style: Style = {},
 	default_style: Style = {},
 	name: string = "",
+	detached: bool = false,
 ) -> UI_Element_Ref {
 	final_config := resolve_style(ctx, style, default_style)
 
@@ -288,7 +289,7 @@ open_element :: proc(
 		elem.size.y = final_config.layout.sizing.y.value
 	}
 
-	if ctx.current_parent_ref != NIL_REF {
+	if ctx.current_parent_ref != NIL_REF && !detached {
 		attach_child(&ctx.elements, ctx.current_parent_ref, element_ref)
 	}
 
@@ -1023,6 +1024,6 @@ print_element_hierarchy :: proc(elements: ^UI_Elements, root_ref: UI_Element_Ref
 	iter := make_tree_iterator(elements, root_ref, .Pre_Order)
 	for ref in next_tree_element(&iter) {
 		elem := get_element_ptr(elements, ref)
-		log.infof("id: %v, size: %v, pos: %v", elem.name, elem.size, elem.position)
+		log.infof("name: %v, size: %v, pos: %v", elem.name, elem.size, elem.position)
 	}
 }

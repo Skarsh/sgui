@@ -67,6 +67,7 @@ Context :: struct {
 	current_parent_ref: UI_Element_Ref,
 	root_element_ref:   UI_Element_Ref,
 	element_ref_stack:  small_array.Small_Array(ELEMENT_STACK_SIZE, UI_Element_Ref),
+	layers:             small_array.Small_Array(MAX_LAYERS, Layer),
 }
 
 Content_Flag :: enum {
@@ -150,6 +151,7 @@ begin :: proc(ctx: ^Context) {
 	clear_hierarchy(&ctx.elements)
 	ctx.root_element_ref = NIL_REF
 	small_array.clear(&ctx.id_stack)
+	small_array.clear(&ctx.layers)
 
 	ctx.frame_idx += 1
 
@@ -168,6 +170,9 @@ begin :: proc(ctx: ^Context) {
 		Style{width = f32(ctx.window_size.x), height = f32(ctx.window_size.y)},
 		name = "root",
 	)
+
+	push_ok := small_array.push_back(&ctx.layers, Layer{root_ref = ctx.root_element_ref})
+	assert(push_ok)
 }
 
 end :: proc(ctx: ^Context) {
@@ -207,29 +212,33 @@ end :: proc(ctx: ^Context) {
 	close_element(ctx)
 	assert(ctx.current_parent_ref == NIL_REF)
 
-	// Measure text sizes, intrinsic sizes of the text elements
-	measure_text_alloc_err := measure_text_sizes(ctx, ctx.root_element_ref)
-	assert(measure_text_alloc_err == .None)
+	for layer in small_array.slice(&ctx.layers) {
+		// Measure text sizes, intrinsic sizes of the text elements
+		measure_text_alloc_err := measure_text_sizes(ctx, layer.root_ref)
+		assert(measure_text_alloc_err == .None)
 
-	// Measure intrinsic widths
-	measure_intrinsic_size_for_axis(&ctx.elements, ctx.root_element_ref, .X)
+		// Measure intrinsic widths
+		measure_intrinsic_size_for_axis(&ctx.elements, layer.root_ref, .X)
 
-	// Resolve dependent widths
-	resolve_dependent_sizes_for_axis(&ctx.elements, ctx.root_element_ref, .X)
+		// Resolve dependent widths
+		resolve_dependent_sizes_for_axis(&ctx.elements, layer.root_ref, .X)
 
-	// Wrap text
-	wrap_text_alloc_err := wrap_text(ctx, ctx.root_element_ref)
-	assert(wrap_text_alloc_err == .None)
+		// Wrap text
+		wrap_text_alloc_err := wrap_text(ctx, layer.root_ref)
+		assert(wrap_text_alloc_err == .None)
 
-	// Measure intrinsic heights
-	measure_intrinsic_size_for_axis(&ctx.elements, ctx.root_element_ref, .Y)
+		// Measure intrinsic heights
+		measure_intrinsic_size_for_axis(&ctx.elements, layer.root_ref, .Y)
 
-	// Resolve dependent heights
-	resolve_dependent_sizes_for_axis(&ctx.elements, ctx.root_element_ref, .Y)
+		// Resolve dependent heights
+		resolve_dependent_sizes_for_axis(&ctx.elements, layer.root_ref, .Y)
 
-	update_layout_geometry(ctx, ctx.root_element_ref)
+		update_layout_geometry(ctx, layer.root_ref)
+	}
 
-	draw_all_elements(ctx, ctx.root_element_ref)
+	for layer in small_array.slice(&ctx.layers) {
+		draw_all_elements(ctx, layer.root_ref)
+	}
 
 	prune_stale_interaction(ctx)
 	prune_dead_elements(&ctx.elements, ctx.frame_idx)
