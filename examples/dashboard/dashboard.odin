@@ -179,7 +179,11 @@ build_sidebar :: proc(ctx: ^ui.Context, data: ^Data, theme: Theme) {
 		name = "user_section",
 	)
 	// Avatar placeholder
-	ui.container(ctx, {width = 36, height = 36, bg = theme.accent_primary, radius = 18}, name = "avatar")
+	ui.container(
+		ctx,
+		{width = 36, height = 36, bg = theme.accent_primary, radius = 18},
+		name = "avatar",
+	)
 	// User info - grows to fill remaining space
 	ui.begin_container(ctx, {width = ui.grow(), direction = .Column, gap = 2}, name = "user_info")
 	ui.text(ctx, "John Doe", name = "user_name")
@@ -462,13 +466,7 @@ form_field :: proc(
 
 }
 
-slider_field :: proc(
-	ctx: ^ui.Context,
-	name: string,
-	label: string,
-	value: ^f32,
-	theme: Theme,
-) {
+slider_field :: proc(ctx: ^ui.Context, name: string, label: string, value: ^f32, theme: Theme) {
 	ui.push_id(ctx, name)
 	defer ui.pop_id(ctx)
 
@@ -491,9 +489,9 @@ slider_field :: proc(
 		0.0,
 		1.0,
 		style = {
-			root  = {width = ui.grow(3)},
+			root = {width = ui.grow(3)},
 			track = {height = 8, bg = theme.bg_input, radius = 4},
-			fill  = {bg = theme.accent_primary},
+			fill = {bg = theme.accent_primary},
 		},
 		name = fmt.aprintf("%s_slider", name, allocator = ctx.frame_allocator),
 	)
@@ -571,13 +569,7 @@ build_settings_panel :: proc(ctx: ^ui.Context, data: ^Data, theme: Theme, name: 
 
 }
 
-toggle_setting :: proc(
-	ctx: ^ui.Context,
-	label: string,
-	value: ^bool,
-	theme: Theme,
-	name: string,
-) {
+toggle_setting :: proc(ctx: ^ui.Context, label: string, value: ^bool, theme: Theme, name: string) {
 	ui.push_id(ctx, name)
 	defer ui.pop_id(ctx)
 	ui.begin_container(
@@ -681,15 +673,15 @@ main :: proc() {
 	}
 
 	config := app.App_Config {
-		title = "Dashboard Demo - Weighted Grow Factors",
-		window_size = {1200, 800},
+		title        = "Dashboard Demo - Weighted Grow Factors",
+		window_size  = {1200, 800},
 		font_configs = {
 			base.Font_Config{"data/fonts/JetBrains_Mono/JetBrainsMono-Regular.ttf", 24, nil},
 		},
 		platform_api = backend.create_sdl_platform_api(),
-		window_api = backend.create_sdl_window_api(),
-		allocator = context.allocator,
-		memory = app_memory,
+		window_api   = backend.create_sdl_window_api(),
+		allocator    = context.allocator,
+		memory       = app_memory,
 	}
 
 	my_app, my_app_ok := app.init(config)

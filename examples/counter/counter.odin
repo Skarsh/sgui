@@ -108,15 +108,15 @@ main :: proc() {
 	}
 
 	config := app.App_Config {
-		title = "Counter App",
-		window_size = {640, 480},
+		title        = "Counter App",
+		window_size  = {640, 480},
 		font_configs = {
 			base.Font_Config{"data/fonts/JetBrains_Mono/JetBrainsMono-Regular.ttf", 48, nil},
 		},
 		platform_api = backend.create_sdl_platform_api(),
-		window_api = backend.create_sdl_window_api(),
-		memory = app_memory,
-		allocator = context.allocator,
+		window_api   = backend.create_sdl_window_api(),
+		memory       = app_memory,
+		allocator    = context.allocator,
 	}
 
 	my_app, my_app_ok := app.init(config)
