@@ -533,7 +533,23 @@ resolve_dependent_sizes_for_axis :: proc(
 	elements: ^UI_Elements,
 	root_ref: UI_Element_Ref,
 	axis: base.Axis2,
+	window_size: [2]i32,
 ) {
+
+	element := get_element_ptr(elements, root_ref)
+	sizing := element.config.layout.sizing[axis]
+	switch sizing.kind {
+	case .Grow:
+		element.size[axis] = clamp_to_sizing(
+			f32(window_size[axis]) - get_margin_sum_for_axis(element.config.layout.margin, axis),
+			sizing,
+		)
+	case .Percentage:
+		element.size[axis] = clamp_to_sizing(f32(window_size[axis]) * sizing.value, sizing)
+	case .Fit, .Fixed:
+	// Do nothing
+	}
+
 	iter := make_tree_iterator(elements, root_ref, .Pre_Order)
 	for ref in next_tree_element(&iter) {
 		if get_first_child(elements^, ref) != NIL_REF {

@@ -167,8 +167,9 @@ begin :: proc(ctx: ^Context) {
 	ctx.root_element_ref = open_element(
 		ctx,
 		ui_key_current_loc(),
-		Style{width = f32(ctx.window_size.x), height = f32(ctx.window_size.y)},
+		Style{width = pct(1.0), height = pct(1.0)},
 		name = "root",
+		detached = true,
 	)
 
 	push_ok := small_array.push_back(&ctx.layers, Layer{root_ref = ctx.root_element_ref})
@@ -221,7 +222,7 @@ end :: proc(ctx: ^Context) {
 		measure_intrinsic_size_for_axis(&ctx.elements, layer.root_ref, .X)
 
 		// Resolve dependent widths
-		resolve_dependent_sizes_for_axis(&ctx.elements, layer.root_ref, .X)
+		resolve_dependent_sizes_for_axis(&ctx.elements, layer.root_ref, .X, ctx.window_size)
 
 		// Wrap text
 		wrap_text_alloc_err := wrap_text(ctx, layer.root_ref)
@@ -231,7 +232,7 @@ end :: proc(ctx: ^Context) {
 		measure_intrinsic_size_for_axis(&ctx.elements, layer.root_ref, .Y)
 
 		// Resolve dependent heights
-		resolve_dependent_sizes_for_axis(&ctx.elements, layer.root_ref, .Y)
+		resolve_dependent_sizes_for_axis(&ctx.elements, layer.root_ref, .Y, ctx.window_size)
 
 		update_layout_geometry(ctx, layer.root_ref)
 	}
