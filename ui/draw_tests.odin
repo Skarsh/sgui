@@ -4,6 +4,10 @@ import "core:testing"
 
 import base "../base"
 
+// TODO(Thomas): These tests are not good, they leak internal details.
+// Should be replaced by a proper snapshot testing and/or replay system instead.
+// Just for basic checks for now.
+
 @(test)
 test_draw_command_buffer_uses_full_capacity :: proc(t: ^testing.T) {
 	command_buffer: [1]Draw_Command
