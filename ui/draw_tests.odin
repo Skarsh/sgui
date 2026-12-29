@@ -48,7 +48,11 @@ test_background_draws_only_when_fill_is_visible :: proc(t: ^testing.T) {
 	begin(ctx)
 	container(ctx, {width = 50, height = 50}, name = "no_fill")
 	container(ctx, {width = 50, height = 50, bg = base.TRANSPARENT}, name = "transparent")
-	container(ctx, {width = 50, height = 50, bg = base.fill_color(100, 120, 140)}, name = "visible")
+	container(
+		ctx,
+		{width = 50, height = 50, bg = base.fill_color(100, 120, 140)},
+		name = "visible",
+	)
 	end(ctx)
 
 	cmds := draw_commands(ctx)
