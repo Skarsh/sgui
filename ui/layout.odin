@@ -979,35 +979,36 @@ update_clip_rect :: proc(
 ) {
 	elem := get_element_ptr(elements, ref)
 	parent_ref := get_parent(elements^, ref)
+	parent_clip: base.Rect
 
-	// root element
 	if parent_ref == NIL_REF {
-		elem.clip_rect = base.Rect{0, 0, window_size.x, window_size.y}
+		parent_clip = base.Rect{0, 0, window_size.x, window_size.y}
 	} else {
-		parent := get_element_ptr(elements, parent_ref)
-		clip_axes := elem.config.clip
+		parent_clip = get_element_ptr(elements, parent_ref).clip_rect
+	}
 
-		if clip_axes != {} {
-			new_constraint := element_rect(elements, ref)
+	clip_axes := elem.config.clip
 
-			// NOTE(Thomas): If X clipping is disabled, we ignore the element's width constraint
-			// and use the parent's width constraint instead.
-			if .X not_in clip_axes {
-				new_constraint.x = parent.clip_rect.x
-				new_constraint.w = parent.clip_rect.w
-			}
+	if clip_axes != {} {
+		new_constraint := element_rect(elements, ref)
 
-			// NOTE(Thomas): If Y clipping is disabled, we ignore the element's height constraint
-			// and use the parent's height constraint instead.
-			if .Y not_in clip_axes {
-				new_constraint.y = parent.clip_rect.y
-				new_constraint.h = parent.clip_rect.h
-			}
-
-			elem.clip_rect = base.intersect_rects(parent.clip_rect, new_constraint)
-		} else {
-			elem.clip_rect = parent.clip_rect
+		// NOTE(Thomas): If X clipping is disabled, we ignore the element's width constraint
+		// and use the parent's width constraint instead.
+		if .X not_in clip_axes {
+			new_constraint.x = parent_clip.x
+			new_constraint.w = parent_clip.w
 		}
+
+		// NOTE(Thomas): If Y clipping is disabled, we ignore the element's height constraint
+		// and use the parent's height constraint instead.
+		if .Y not_in clip_axes {
+			new_constraint.y = parent_clip.y
+			new_constraint.h = parent_clip.h
+		}
+
+		elem.clip_rect = base.intersect_rects(parent_clip, new_constraint)
+	} else {
+		elem.clip_rect = parent_clip
 	}
 }
 

@@ -55,7 +55,12 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 
 		layer_comm := ui.begin_layer(
 			ctx,
-			ui.Style{width = ui.pct(1.0), height = ui.pct(1.0), bg = {0, 0, 0, 160}},
+			ui.Style {
+				width  = ui.fixed(300),
+				height = ui.fixed(300),
+				bg     = {0, 0, 0, 160},
+				clip = {.X, .Y},
+			},
 			name = "layer",
 		)
 
@@ -75,6 +80,10 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 
 		ui.button(ctx, "Dark", ui.Style{bg = BUTTON_BG, width = ui.grow()})
 		ui.button(ctx, "Light", ui.Style{bg = BUTTON_BG, width = ui.grow()})
+		ui.text(
+			ctx,
+			"Text to see if clip rects works\n This should overflow at some point.\n Does it?\n What about now?",
+		)
 
 		ui.end_container(ctx)
 
@@ -147,7 +156,7 @@ main :: proc() {
 
 	my_app, my_app_ok := app.init(config)
 	if !my_app_ok {
-		log.error("FAiled to initialize GUI application")
+		log.error("Failed to initialize GUI application")
 		return
 	}
 	defer app.deinit(my_app)
