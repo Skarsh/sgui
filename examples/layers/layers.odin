@@ -56,9 +56,9 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 		layer_comm := ui.begin_layer(
 			ctx,
 			ui.Style {
-				width  = ui.fixed(300),
+				width = ui.fixed(300),
 				height = ui.fixed(300),
-				bg     = {0, 0, 0, 160},
+				bg = {0, 0, 0, 160},
 				clip = {.X, .Y},
 			},
 			name = "layer",
@@ -94,7 +94,6 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 
 	ui.button(ctx, "Item 2", ui.Style{bg = BUTTON_BG, width = ui.grow()})
 
-
 	ui.end_container(ctx) // Sidebar
 
 	// Main panel
@@ -107,10 +106,7 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 
 	ui.end_container(ctx) // wrapper
 
-
 	ui.end(ctx)
-
-	ui.print_element_hierarchy(&ctx.elements, layer_ref)
 }
 
 update_and_draw :: proc(ctx: ^ui.Context, data: ^Data) -> bool {
