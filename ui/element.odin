@@ -370,7 +370,10 @@ make_tree_iterator :: proc(
 	root_ref: UI_Element_Ref,
 	order: Traversal_Order,
 ) -> Tree_Iterator {
-	it := Tree_Iterator{elements = elements, order = order}
+	it := Tree_Iterator {
+		elements = elements,
+		order    = order,
+	}
 	if elements != nil {
 		if is_valid_ref(elements^, root_ref) {
 			it.root_idx = root_ref.idx
@@ -570,7 +573,13 @@ find_ref_by_name :: proc(elements: UI_Elements, name: string) -> UI_Element_Ref 
 }
 
 @(private)
-build_test_tree :: proc(elements: ^UI_Elements, names: []string, edges: []Tree_Edge) -> (backing: []u8) {
+build_test_tree :: proc(
+	elements: ^UI_Elements,
+	names: []string,
+	edges: []Tree_Edge,
+) -> (
+	backing: []u8,
+) {
 	cap := max(len(names), 16)
 	backing = make([]u8, elements_memory_size(cap), context.allocator)
 	init_ui_elements(elements, backing)
@@ -708,12 +717,7 @@ check_remove_children :: proc(
 	for name in to_remove {
 		ref := find_ref_by_name(elements, name)
 		remove_element(&elements, ref)
-		testing.expect(
-			t,
-			!is_valid_ref(elements, ref),
-			"removed ref should be invalid",
-			loc = loc,
-		)
+		testing.expect(t, !is_valid_ref(elements, ref), "removed ref should be invalid", loc = loc)
 	}
 
 	target_ref := find_ref_by_name(elements, target)
@@ -1296,7 +1300,9 @@ test_elements_configurable_capacity_and_exhaustion :: proc(t: ^testing.T) {
 
 		first_ref: UI_Element_Ref
 		for i in 0 ..< cap {
-			k := UI_Key{hash = hash_u64(u64(i + 1))}
+			k := UI_Key {
+				hash = hash_u64(u64(i + 1)),
+			}
 			ref := add_element(&elements, k, {}, "")
 			if i == 0 {
 				first_ref = ref
