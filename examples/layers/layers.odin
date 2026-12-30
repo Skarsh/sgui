@@ -109,11 +109,37 @@ build_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 	ui.end(ctx)
 }
 
+build_simple_anchor_ui :: proc(ctx: ^ui.Context, data: ^Data) {
+	ui.begin(ctx)
+
+
+	button_comm := ui.button(
+		ctx,
+		"Button",
+		ui.Style{width = ui.fit(), height = ui.fit(), bg = BUTTON_BG},
+	)
+
+	if button_comm.clicked {
+		data.dropdown_opened = true
+	}
+
+	if data.dropdown_opened {
+		// new layer with a button that has target anchor point bottom-left
+		// and self anchor point top-right
+		ui.begin_layer(ctx, target = button_comm.element_ref)
+		ui.end_layer(ctx)
+	}
+
+	ui.end(ctx)
+
+}
+
 update_and_draw :: proc(ctx: ^ui.Context, data: ^Data) -> bool {
 	if base.is_key_pressed(ctx.interaction.input^, base.Key.Escape) {
 		return false
 	}
-	build_ui(ctx, data)
+	//build_ui(ctx, data)
+	build_simple_anchor_ui(ctx, data)
 	return true
 }
 

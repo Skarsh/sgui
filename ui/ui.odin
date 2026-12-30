@@ -178,14 +178,16 @@ begin :: proc(ctx: ^Context) {
 
 end :: proc(ctx: ^Context) {
 	// Order of the operations we need to follow:
-	// 1. Measure text sizes
-	// 2. Measure intrinsic widths
-	// 3. Resolve dependent sizes widths
-	// 4. Wrap text
-	// 5. Measure intrinsic heights
-	// 6. Resolve dependent sizes heights
-	// 7. Positions
-	// 8. Draw commands
+	// First layer pass
+	//      1. Measure text sizes
+	//      2. Measure intrinsic widths
+	//      3. Resolve dependent sizes widths
+	//      4. Wrap text
+	//      5. Measure intrinsic heights
+	//      6. Resolve dependent sizes heights
+	//      7. Positions
+	// Second layer pass
+	//      8. Draw commands
 
 	open_count := small_array.len(ctx.element_ref_stack)
 	assert(
