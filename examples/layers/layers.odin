@@ -123,15 +123,28 @@ build_simple_anchor_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 		data.dropdown_opened = true
 	}
 
+	layer_comm: ui.Comm
 	if data.dropdown_opened {
 		// new layer with a button that has target anchor point bottom-left
 		// and self anchor point top-right
-		ui.begin_layer(ctx, target = button_comm.element_ref)
+		layer_comm = ui.begin_layer(
+			ctx,
+			name = "Layer Root",
+			target = button_comm.element_ref,
+			target_anchor_point = {.Left, .Bottom},
+			self_anchor_point = {.Left, .Top},
+			offset = {10, 10},
+		)
+		ui.button(
+			ctx,
+			"Layer Child",
+			ui.Style{width = ui.fit(), height = ui.fit(), bg = BUTTON_BG},
+			name = "Layer child",
+		)
 		ui.end_layer(ctx)
 	}
 
 	ui.end(ctx)
-
 }
 
 update_and_draw :: proc(ctx: ^ui.Context, data: ^Data) -> bool {

@@ -54,16 +54,27 @@ position_layer :: proc(ctx: ^Context, layer: Layer) {
 	root_ref := layer.root_ref
 
 	elem := get_element_ptr(&ctx.elements, root_ref)
-	target_pos := get_position(ctx.elements, layer.target)
+	target := layer.target
 
-	target_alignment_factors := get_alignment_factors(
-		layer.target_anchor_point.x,
-		layer.target_anchor_point.y,
-	)
+	if target != NIL_REF {
+		target_pos := get_position(ctx.elements, layer.target)
+		target_size := get_size(ctx.elements, layer.target)
 
-	// CONTINUE HERE:
-	// Calculate where the target anchor point position is
-	// then the self anchor point position. Then the new root
-	// elem position for the layer should follow this equation:
-	// layer_pos = target_point - self_point + offset
+		target_alignment_factors := get_alignment_factors(
+			layer.target_anchor_point.x,
+			layer.target_anchor_point.y,
+		)
+
+		target_anchor_point_pos := target_pos + target_size * target_alignment_factors
+
+		self_alignment_factors := get_alignment_factors(
+			layer.self_anchor_point.x,
+			layer.self_anchor_point.y,
+		)
+
+		self_local_anchor_point_pos := elem.size * self_alignment_factors
+		layer_pos := target_anchor_point_pos - self_local_anchor_point_pos + layer.offset
+
+		elem.position = layer_pos
+	}
 }

@@ -236,6 +236,8 @@ end :: proc(ctx: ^Context) {
 		// Resolve dependent heights
 		resolve_dependent_sizes_for_axis(&ctx.elements, layer.root_ref, .Y, ctx.window_size)
 
+		position_layer(ctx, layer)
+
 		update_layout_geometry(ctx, layer.root_ref)
 	}
 
