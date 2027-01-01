@@ -522,9 +522,7 @@ flush_quads :: proc(render_data: ^OpenGL_Render_Data, quad_count: ^i32) {
 	gl.BindVertexArray(render_data.vao)
 	shader_use_program(render_data.shader)
 
-	model := linalg.Matrix4f32(1.0)
-	transform := render_data.proj * model
-	shader_set_mat4(render_data.shader, "transform", &transform)
+	shader_set_mat4(render_data.shader, "transform", &render_data.proj)
 
 	gl.DrawElementsInstanced(gl.TRIANGLES, 6, gl.UNSIGNED_INT, nil, quad_count^)
 
