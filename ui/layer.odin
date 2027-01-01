@@ -33,10 +33,7 @@ begin_layer :: proc(
 ) -> Comm {
 	key := ui_key(ctx, id, loc)
 	element_ref := open_element(ctx, key, style, name = name, detached = true)
-	push_ok := small_array.push_back(
-		&ctx.layers,
-		Layer{root_ref = element_ref, anchor = anchor},
-	)
+	push_ok := small_array.push_back(&ctx.layers, Layer{root_ref = element_ref, anchor = anchor})
 	assert(push_ok)
 	return get_last_comm(ctx.elements, element_ref)
 }
