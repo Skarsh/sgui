@@ -130,10 +130,12 @@ build_simple_anchor_ui :: proc(ctx: ^ui.Context, data: ^Data) {
 		layer_comm = ui.begin_layer(
 			ctx,
 			name = "Layer Root",
-			target = button_comm.element_ref,
-			target_anchor_point = {.Left, .Bottom},
-			self_anchor_point = {.Left, .Top},
-			offset = {10, 10},
+			//target = button_comm.element_ref,
+			//target_anchor_point = {.Left, .Bottom},
+			//self_anchor_point = {.Left, .Top},
+			//offset = {10, 10},
+			target_anchor_point = {.Center, .Center},
+			self_anchor_point = {.Center, .Center},
 		)
 		ui.button(
 			ctx,

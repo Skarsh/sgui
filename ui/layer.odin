@@ -56,25 +56,31 @@ position_layer :: proc(ctx: ^Context, layer: Layer) {
 	elem := get_element_ptr(&ctx.elements, root_ref)
 	target := layer.target
 
-	if target != NIL_REF {
-		target_pos := get_position(ctx.elements, layer.target)
-		target_size := get_size(ctx.elements, layer.target)
+	target_pos: base.Vec2 = {0, 0}
+	target_size: base.Vec2 = {f32(ctx.window_size.x), f32(ctx.window_size.y)}
 
-		target_alignment_factors := get_alignment_factors(
-			layer.target_anchor_point.x,
-			layer.target_anchor_point.y,
-		)
-
-		target_anchor_point_pos := target_pos + target_size * target_alignment_factors
-
-		self_alignment_factors := get_alignment_factors(
-			layer.self_anchor_point.x,
-			layer.self_anchor_point.y,
-		)
-
-		self_local_anchor_point_pos := elem.size * self_alignment_factors
-		layer_pos := target_anchor_point_pos - self_local_anchor_point_pos + layer.offset
-
-		elem.position = layer_pos
+	if is_valid_ref(ctx.elements, layer.target) {
+		target_elem := get_element_ptr(&ctx.elements, target)
+		if target_elem.last_frame_idx == ctx.frame_idx {
+			target_pos = target_elem.position
+			target_size = target_elem.size
+		}
 	}
+
+	target_alignment_factors := get_alignment_factors(
+		layer.target_anchor_point.x,
+		layer.target_anchor_point.y,
+	)
+
+	target_anchor_point_pos := target_pos + target_size * target_alignment_factors
+
+	self_alignment_factors := get_alignment_factors(
+		layer.self_anchor_point.x,
+		layer.self_anchor_point.y,
+	)
+
+	self_local_anchor_point_pos := elem.size * self_alignment_factors
+	layer_pos := target_anchor_point_pos - self_local_anchor_point_pos + layer.offset
+
+	elem.position = layer_pos
 }
