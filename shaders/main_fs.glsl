@@ -1,6 +1,6 @@
 #version 430 core
 
-// Rect fiill
+// Rect fill
 in vec4 v_color_start;
 in vec4 v_color_end;
 in vec2 v_gradient_dir;
@@ -80,6 +80,9 @@ vec4 calcGradientColor(vec4 color_start, vec4 color_end, vec2 dir, vec2 half_siz
     // NOTE(Thomas): We use abs(u) here to ensure that max_proj will be positive, since
     // this is essentially the max length, and negative length doesn't make sense.
     float max_proj = dot(half_size, abs(u));
+    if (max_proj <= 0.0001) {
+        return color_start;
+    }
 
     float t = (proj + max_proj) / (2.0 * max_proj);
 
@@ -143,7 +146,7 @@ void render_rect() {
         float d_inner = sdfRectVariableRadius(v_local_pos - border_offset, inner_half_size, inner_radius);
 
         float alpha_border = sdfAlpha(d_border);
-        float alpha_inner = sdfAlpha(d_inner);
+        float alpha_inner = (inner_half_size.x > 0.0 && inner_half_size.y > 0.0) ? sdfAlpha(d_inner) : 0.0;
 
         vec4 border_color = calcGradientColor(
             v_border_color_start,
