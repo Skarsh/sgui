@@ -21,18 +21,18 @@ jobs:
             runner: ubuntu-latest
             install-deps: |
               sudo apt-get update
-              sudo apt-get install -y libsdl2-dev libsdl2-image-dev
+              sudo apt-get install -y libsdl2-dev
             exe-ext: ""
 
           - os: macOS
             runner: macos-latest
-            install-deps: brew install sdl2 sdl2_image
+            install-deps: brew install sdl2
             exe-ext: ""
 
           - os: Windows
             runner: windows-latest
             install-deps: |
-              vcpkg install sdl2:x64-windows sdl2-image:x64-windows
+              vcpkg install sdl2:x64-windows
               vcpkg integrate install
             exe-ext: ".exe"
 
